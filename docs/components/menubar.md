@@ -16,9 +16,15 @@ export default function ExampleMenubar() {
         <Menu.Portal>
           <Menu.Positioner class="menu-positioner" sideOffset={4}>
             <Menu.Popup class="menu-popup">
-              <Menu.Item class="menu-item" onClick={handleClick}>New</Menu.Item>
-              <Menu.Item class="menu-item" onClick={handleClick}>Open</Menu.Item>
-              <Menu.Item class="menu-item" onClick={handleClick}>Save</Menu.Item>
+              <Menu.Item class="menu-item" onClick={handleClick}>
+                New
+              </Menu.Item>
+              <Menu.Item class="menu-item" onClick={handleClick}>
+                Open
+              </Menu.Item>
+              <Menu.Item class="menu-item" onClick={handleClick}>
+                Save
+              </Menu.Item>
 
               <Menu.SubmenuRoot>
                 <Menu.SubmenuTrigger class="menu-item menu-submenu-trigger">
@@ -26,18 +32,30 @@ export default function ExampleMenubar() {
                   <CaretRightIcon />
                 </Menu.SubmenuTrigger>
                 <Menu.Portal>
-                  <Menu.Positioner class="menu-positioner" sideOffset={-4} alignOffset={-4}>
+                  <Menu.Positioner
+                    class="menu-positioner"
+                    sideOffset={-4}
+                    alignOffset={-4}
+                  >
                     <Menu.Popup class="menu-popup">
-                      <Menu.Item class="menu-item" onClick={handleClick}>PDF</Menu.Item>
-                      <Menu.Item class="menu-item" onClick={handleClick}>PNG</Menu.Item>
-                      <Menu.Item class="menu-item" onClick={handleClick}>SVG</Menu.Item>
+                      <Menu.Item class="menu-item" onClick={handleClick}>
+                        PDF
+                      </Menu.Item>
+                      <Menu.Item class="menu-item" onClick={handleClick}>
+                        PNG
+                      </Menu.Item>
+                      <Menu.Item class="menu-item" onClick={handleClick}>
+                        SVG
+                      </Menu.Item>
                     </Menu.Popup>
                   </Menu.Positioner>
                 </Menu.Portal>
               </Menu.SubmenuRoot>
 
               <Menu.Separator class="menu-separator" />
-              <Menu.Item class="menu-item" onClick={handleClick}>Print</Menu.Item>
+              <Menu.Item class="menu-item" onClick={handleClick}>
+                Print
+              </Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>
@@ -48,9 +66,15 @@ export default function ExampleMenubar() {
         <Menu.Portal>
           <Menu.Positioner class="menu-positioner" sideOffset={4}>
             <Menu.Popup class="menu-popup">
-              <Menu.Item class="menu-item" onClick={handleClick}>Cut</Menu.Item>
-              <Menu.Item class="menu-item" onClick={handleClick}>Copy</Menu.Item>
-              <Menu.Item class="menu-item" onClick={handleClick}>Paste</Menu.Item>
+              <Menu.Item class="menu-item" onClick={handleClick}>
+                Cut
+              </Menu.Item>
+              <Menu.Item class="menu-item" onClick={handleClick}>
+                Copy
+              </Menu.Item>
+              <Menu.Item class="menu-item" onClick={handleClick}>
+                Paste
+              </Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>
@@ -61,10 +85,16 @@ export default function ExampleMenubar() {
         <Menu.Portal>
           <Menu.Positioner class="menu-positioner" sideOffset={4}>
             <Menu.Popup class="menu-popup">
-              <Menu.Item class="menu-item" onClick={handleClick}>Zoom In</Menu.Item>
-              <Menu.Item class="menu-item" onClick={handleClick}>Zoom Out</Menu.Item>
+              <Menu.Item class="menu-item" onClick={handleClick}>
+                Zoom In
+              </Menu.Item>
+              <Menu.Item class="menu-item" onClick={handleClick}>
+                Zoom Out
+              </Menu.Item>
               <Menu.Separator class="menu-separator" />
-              <Menu.Item class="menu-item" onClick={handleClick}>Full Screen</Menu.Item>
+              <Menu.Item class="menu-item" onClick={handleClick}>
+                Full Screen
+              </Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>
@@ -84,7 +114,13 @@ function handleClick(event: MouseEvent) {
 
 function CaretRightIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" style={{ display: "block" }}>
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      style={{ display: "block" }}
+    >
       <path d="M6 12V4l4.5 4z" />
     </svg>
   );
@@ -191,18 +227,18 @@ import { Menubar } from "@werkright/solid-base-ui/menubar";
 
 The container for the menus. Renders a `<div>` element with `role="menubar"`.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| loopFocus | `boolean` | `true` | Whether focus wraps around from the last trigger to the first with the arrow keys. |
-| modal | `boolean` | `true` | Whether the menus lock page scroll while open. Overrides `modal` of each menu. |
-| disabled | `boolean` | `false` | Whether the whole menubar is disabled. |
-| orientation | `"horizontal" \| "vertical"` | `"horizontal"` | The orientation of the menubar. |
+| Prop        | Type                         | Default        | Description                                                                                                                                                                                 |
+| :---------- | :--------------------------- | :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| loopFocus   | `boolean`                    | `true`         | Whether focus wraps around from the last trigger to the first with the arrow keys.                                                                                                          |
+| modal       | `boolean`                    | `true`         | Whether the menus are modal while open. Page scroll is locked and an internal backdrop blocks pointer interaction outside the popup, except on the menubar. Overrides `modal` of each menu. |
+| disabled    | `boolean`                    | `false`        | Whether the whole menubar is disabled.                                                                                                                                                      |
+| orientation | `"horizontal" \| "vertical"` | `"horizontal"` | The orientation of the menubar.                                                                                                                                                             |
 
-| Attribute | Description |
-| :--- | :--- |
-| data-orientation | The orientation of the menubar, `"horizontal"` or `"vertical"`. |
-| data-has-submenu-open | Present when any menu in the bar is open. |
-| data-modal | Present when the menubar is modal. |
+| Attribute             | Description                                                     |
+| :-------------------- | :-------------------------------------------------------------- |
+| data-orientation      | The orientation of the menubar, `"horizontal"` or `"vertical"`. |
+| data-has-submenu-open | Present when any menu in the bar is open.                       |
+| data-modal            | Present when the menubar is modal.                              |
 
 `Menubar.State` is `{ orientation: "horizontal" | "vertical"; modal: boolean; hasSubmenuOpen: boolean }`.
 

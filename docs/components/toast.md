@@ -104,7 +104,9 @@ The `--toast-swipe-movement-x` and `--toast-swipe-movement-y` CSS variables hold
 .Toast {
   transform: scale(calc(max(0, 1 - (var(--toast-index) * 0.1))))
     translateX(var(--toast-swipe-movement-x))
-    translateY(calc(var(--toast-swipe-movement-y) + (var(--toast-index) * -20%)));
+    translateY(
+      calc(var(--toast-swipe-movement-y) + (var(--toast-index) * -20%))
+    );
 }
 ```
 
@@ -122,10 +124,12 @@ The `data-swipe-direction` attribute tells you which way the toast was swiped, s
   }
   /* --offset-y is defined in the examples below from --toast-offset-y, --toast-index and the swipe movement */
   &[data-swipe-direction="left"] {
-    transform: translateX(calc(var(--toast-swipe-movement-x) - 150%)) translateY(var(--offset-y));
+    transform: translateX(calc(var(--toast-swipe-movement-x) - 150%))
+      translateY(var(--offset-y));
   }
   &[data-swipe-direction="right"] {
-    transform: translateX(calc(var(--toast-swipe-movement-x) + 150%)) translateY(var(--offset-y));
+    transform: translateX(calc(var(--toast-swipe-movement-x) + 150%))
+      translateY(var(--offset-y));
   }
 }
 ```
@@ -254,7 +258,8 @@ function ToastList() {
     scale(var(--scale));
 
   &[data-expanded] {
-    transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--offset-y));
+    transform: translateX(var(--toast-swipe-movement-x))
+      translateY(var(--offset-y));
     height: var(--toast-height);
   }
 
@@ -274,10 +279,12 @@ function ToastList() {
       transform: translateY(calc(var(--toast-swipe-movement-y) - 150%));
     }
     &[data-swipe-direction="left"] {
-      transform: translateX(calc(var(--toast-swipe-movement-x) - 150%)) translateY(var(--offset-y));
+      transform: translateX(calc(var(--toast-swipe-movement-x) - 150%))
+        translateY(var(--offset-y));
     }
     &[data-swipe-direction="right"] {
-      transform: translateX(calc(var(--toast-swipe-movement-x) + 150%)) translateY(var(--offset-y));
+      transform: translateX(calc(var(--toast-swipe-movement-x) + 150%))
+        translateY(var(--offset-y));
     }
     &[data-swipe-direction="down"] {
       transform: translateY(calc(var(--toast-swipe-movement-y) + 150%));
@@ -568,7 +575,8 @@ The position of the toasts is controlled by your own CSS. Change the `.Viewport`
 .Toast {
   /* Same as the basic example, with these changes. */
   --offset-y: calc(
-    var(--toast-offset-y) + (var(--toast-index) * var(--gap)) + var(--toast-swipe-movement-y)
+    var(--toast-offset-y) + (var(--toast-index) * var(--gap)) +
+      var(--toast-swipe-movement-y)
   );
   top: 0;
   right: 0;
@@ -712,7 +720,8 @@ function PromiseDemo() {
       {
         loading: "Loading data...",
         success: (data) => `Success: ${data}`,
-        error: (error) => `Error: ${error instanceof Error ? error.message : String(error)}`,
+        error: (error) =>
+          `Error: ${error instanceof Error ? error.message : String(error)}`,
       },
     );
   }
@@ -938,29 +947,29 @@ Provides a context for creating and managing toasts. Renders no element.
 
 A portal element that moves the viewport to a different part of the DOM. By default it is appended to `<body>`. Renders a `<div>` element with the `data-base-ui-portal` attribute. Nothing is rendered on the server.
 
-| Prop      | Type                                                                                           | Default | Description                                                |
-| :-------- | :--------------------------------------------------------------------------------------------- | :------ | :--------------------------------------------------------- |
-| container | `HTMLElement \| ShadowRoot \| (() => HTMLElement \| ShadowRoot \| null) \| null`               | -       | A parent element, or a function returning one, to render the portal element into. |
-| class     | `string \| ((state: Toast.Portal.State) => string \| undefined)`                               | -       | CSS class, or a function that returns a class from state.  |
-| style     | `JSX.CSSProperties \| ((state: Toast.Portal.State) => JSX.CSSProperties \| undefined)`         | -       | Style, or a function that returns a style from state.      |
-| render    | `((props: HTMLProps, state: Toast.Portal.State) => JSX.Element) \| keyof JSX.IntrinsicElements` | -       | Replaces the element. Use the function form for SSR.       |
+| Prop      | Type                                                                                            | Default | Description                                                                       |
+| :-------- | :---------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------- |
+| container | `HTMLElement \| ShadowRoot \| (() => HTMLElement \| ShadowRoot \| null) \| null`                | -       | A parent element, or a function returning one, to render the portal element into. |
+| class     | `string \| ((state: Toast.Portal.State) => string \| undefined)`                                | -       | CSS class, or a function that returns a class from state.                         |
+| style     | `JSX.CSSProperties \| ((state: Toast.Portal.State) => JSX.CSSProperties \| undefined)`          | -       | Style, or a function that returns a style from state.                             |
+| render    | `((props: HTMLProps, state: Toast.Portal.State) => JSX.Element) \| keyof JSX.IntrinsicElements` | -       | Replaces the element. Use the function form for SSR.                              |
 
 ### Viewport
 
 A container for the toasts. Renders a `<div>` element with `role="region"`, `aria-live="polite"` and `aria-label="Notifications"` (each can be overridden by props).
 
-| Prop   | Type                                                                                             | Default | Description                                               |
-| :----- | :----------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------- |
-| class  | `string \| ((state: Toast.Viewport.State) => string \| undefined)`                               | -       | CSS class, or a function that returns a class from state. |
-| style  | `JSX.CSSProperties \| ((state: Toast.Viewport.State) => JSX.CSSProperties \| undefined)`         | -       | Style, or a function that returns a style from state.     |
+| Prop   | Type                                                                                              | Default | Description                                               |
+| :----- | :------------------------------------------------------------------------------------------------ | :------ | :-------------------------------------------------------- |
+| class  | `string \| ((state: Toast.Viewport.State) => string \| undefined)`                                | -       | CSS class, or a function that returns a class from state. |
+| style  | `JSX.CSSProperties \| ((state: Toast.Viewport.State) => JSX.CSSProperties \| undefined)`          | -       | Style, or a function that returns a style from state.     |
 | render | `((props: HTMLProps, state: Toast.Viewport.State) => JSX.Element) \| keyof JSX.IntrinsicElements` | -       | Replaces the element. Use the function form for SSR.      |
 
-| Attribute     | Type | Description                                    |
-| :------------ | :--- | :--------------------------------------------- |
+| Attribute     | Type | Description                                                                |
+| :------------ | :--- | :------------------------------------------------------------------------- |
 | data-expanded | -    | Present when the toasts in the viewport are expanded (hovered or focused). |
 
-| Variable                   | Type     | Description                                           |
-| :------------------------- | :------- | :---------------------------------------------------- |
+| Variable                   | Type     | Description                                             |
+| :------------------------- | :------- | :------------------------------------------------------ |
 | `--toast-frontmost-height` | `number` | Height of the frontmost toast in pixels, once measured. |
 
 ```ts
@@ -974,31 +983,31 @@ type ToastViewportState = {
 
 Groups all parts of one toast. Renders a `<div>` element with `role="dialog"` (`role="alertdialog"` for high priority toasts). Press <kbd>Escape</kbd> inside it to close the toast.
 
-| Prop             | Type                                                                                         | Default             | Description                                            |
-| :--------------- | :------------------------------------------------------------------------------------------- | :------------------ | :----------------------------------------------------- |
-| toast (required) | `Toast.Root.ToastObject`                                                                     | -                   | The toast to render.                                   |
-| swipeDirection   | `"up" \| "down" \| "left" \| "right" \| ("up" \| "down" \| "left" \| "right")[]`             | `["down", "right"]` | Directions in which the toast can be swiped to dismiss. |
-| class            | `string \| ((state: Toast.Root.State) => string \| undefined)`                               | -                   | CSS class, or a function that returns a class from state. |
-| style            | `JSX.CSSProperties \| ((state: Toast.Root.State) => JSX.CSSProperties \| undefined)`         | -                   | Style, or a function that returns a style from state.  |
-| render           | `((props: HTMLProps, state: Toast.Root.State) => JSX.Element) \| keyof JSX.IntrinsicElements` | -                   | Replaces the element. Use the function form for SSR.   |
+| Prop             | Type                                                                                          | Default             | Description                                               |
+| :--------------- | :-------------------------------------------------------------------------------------------- | :------------------ | :-------------------------------------------------------- |
+| toast (required) | `Toast.Root.ToastObject`                                                                      | -                   | The toast to render.                                      |
+| swipeDirection   | `"up" \| "down" \| "left" \| "right" \| ("up" \| "down" \| "left" \| "right")[]`              | `["down", "right"]` | Directions in which the toast can be swiped to dismiss.   |
+| class            | `string \| ((state: Toast.Root.State) => string \| undefined)`                                | -                   | CSS class, or a function that returns a class from state. |
+| style            | `JSX.CSSProperties \| ((state: Toast.Root.State) => JSX.CSSProperties \| undefined)`          | -                   | Style, or a function that returns a style from state.     |
+| render           | `((props: HTMLProps, state: Toast.Root.State) => JSX.Element) \| keyof JSX.IntrinsicElements` | -                   | Replaces the element. Use the function form for SSR.      |
 
-| Attribute            | Type                                  | Description                                              |
-| :------------------- | :------------------------------------ | :------------------------------------------------------- |
-| data-expanded        | -                                     | Present when the toasts in the viewport are expanded.    |
-| data-limited         | -                                     | Present when the toast exceeded the provider's `limit`.  |
-| data-swipe-direction | `"up" \| "down" \| "left" \| "right"` | The direction the toast is being or was swiped.          |
-| data-swiping         | -                                     | Present while the toast is being swiped.                 |
-| data-type            | `string`                              | The type of the toast.                                   |
-| data-starting-style  | -                                     | Present when the toast begins animating in.              |
-| data-ending-style    | -                                     | Present when the toast is animating out.                 |
+| Attribute            | Type                                  | Description                                             |
+| :------------------- | :------------------------------------ | :------------------------------------------------------ |
+| data-expanded        | -                                     | Present when the toasts in the viewport are expanded.   |
+| data-limited         | -                                     | Present when the toast exceeded the provider's `limit`. |
+| data-swipe-direction | `"up" \| "down" \| "left" \| "right"` | The direction the toast is being or was swiped.         |
+| data-swiping         | -                                     | Present while the toast is being swiped.                |
+| data-type            | `string`                              | The type of the toast.                                  |
+| data-starting-style  | -                                     | Present when the toast begins animating in.             |
+| data-ending-style    | -                                     | Present when the toast is animating out.                |
 
-| Variable                   | Type     | Description                                                     |
-| :------------------------- | :------- | :-------------------------------------------------------------- |
-| `--toast-height`           | `number` | Measured natural height of the toast in pixels.                 |
-| `--toast-index`            | `number` | Index of the toast in the list. `0` is the frontmost toast.     |
+| Variable                   | Type     | Description                                                       |
+| :------------------------- | :------- | :---------------------------------------------------------------- |
+| `--toast-height`           | `number` | Measured natural height of the toast in pixels.                   |
+| `--toast-index`            | `number` | Index of the toast in the list. `0` is the frontmost toast.       |
 | `--toast-offset-y`         | `number` | Vertical offset in pixels of the toast in the list when expanded. |
-| `--toast-swipe-movement-x` | `number` | Horizontal swipe movement in pixels.                            |
-| `--toast-swipe-movement-y` | `number` | Vertical swipe movement in pixels.                              |
+| `--toast-swipe-movement-x` | `number` | Horizontal swipe movement in pixels.                              |
+| `--toast-swipe-movement-y` | `number` | Vertical swipe movement in pixels.                                |
 
 ```ts
 type ToastRootState = {
@@ -1021,16 +1030,16 @@ type ToastRootState = {
 
 A container for the contents of a toast. Renders a `<div>` element. It watches its size and keeps `--toast-height` up to date.
 
-| Prop   | Type                                                                                            | Default | Description                                               |
-| :----- | :---------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------- |
-| class  | `string \| ((state: Toast.Content.State) => string \| undefined)`                               | -       | CSS class, or a function that returns a class from state. |
-| style  | `JSX.CSSProperties \| ((state: Toast.Content.State) => JSX.CSSProperties \| undefined)`         | -       | Style, or a function that returns a style from state.     |
+| Prop   | Type                                                                                             | Default | Description                                               |
+| :----- | :----------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------- |
+| class  | `string \| ((state: Toast.Content.State) => string \| undefined)`                                | -       | CSS class, or a function that returns a class from state. |
+| style  | `JSX.CSSProperties \| ((state: Toast.Content.State) => JSX.CSSProperties \| undefined)`          | -       | Style, or a function that returns a style from state.     |
 | render | `((props: HTMLProps, state: Toast.Content.State) => JSX.Element) \| keyof JSX.IntrinsicElements` | -       | Replaces the element. Use the function form for SSR.      |
 
-| Attribute     | Type | Description                                                    |
-| :------------ | :--- | :------------------------------------------------------------- |
+| Attribute     | Type | Description                                                        |
+| :------------ | :--- | :----------------------------------------------------------------- |
 | data-behind   | -    | Present when the toast is behind the frontmost toast in the stack. |
-| data-expanded | -    | Present when the toast viewport is expanded.                   |
+| data-expanded | -    | Present when the toast viewport is expanded.                       |
 
 ```ts
 type ToastContentState = {
@@ -1045,10 +1054,10 @@ type ToastContentState = {
 
 A title that labels the toast. Renders an `<h2>` element. Without children it shows the toast's `title`. It renders nothing when both are empty.
 
-| Prop   | Type                                                                                          | Default | Description                                               |
-| :----- | :-------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------- |
-| class  | `string \| ((state: Toast.Title.State) => string \| undefined)`                               | -       | CSS class, or a function that returns a class from state. |
-| style  | `JSX.CSSProperties \| ((state: Toast.Title.State) => JSX.CSSProperties \| undefined)`         | -       | Style, or a function that returns a style from state.     |
+| Prop   | Type                                                                                           | Default | Description                                               |
+| :----- | :--------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------- |
+| class  | `string \| ((state: Toast.Title.State) => string \| undefined)`                                | -       | CSS class, or a function that returns a class from state. |
+| style  | `JSX.CSSProperties \| ((state: Toast.Title.State) => JSX.CSSProperties \| undefined)`          | -       | Style, or a function that returns a style from state.     |
 | render | `((props: HTMLProps, state: Toast.Title.State) => JSX.Element) \| keyof JSX.IntrinsicElements` | -       | Replaces the element. Use the function form for SSR.      |
 
 | Attribute | Type     | Description            |
@@ -1059,10 +1068,10 @@ A title that labels the toast. Renders an `<h2>` element. Without children it sh
 
 A description of the toast. Renders a `<p>` element. Without children it shows the toast's `description`. It renders nothing when both are empty.
 
-| Prop   | Type                                                                                                | Default | Description                                               |
-| :----- | :-------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------- |
-| class  | `string \| ((state: Toast.Description.State) => string \| undefined)`                               | -       | CSS class, or a function that returns a class from state. |
-| style  | `JSX.CSSProperties \| ((state: Toast.Description.State) => JSX.CSSProperties \| undefined)`         | -       | Style, or a function that returns a style from state.     |
+| Prop   | Type                                                                                                 | Default | Description                                               |
+| :----- | :--------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------- |
+| class  | `string \| ((state: Toast.Description.State) => string \| undefined)`                                | -       | CSS class, or a function that returns a class from state. |
+| style  | `JSX.CSSProperties \| ((state: Toast.Description.State) => JSX.CSSProperties \| undefined)`          | -       | Style, or a function that returns a style from state.     |
 | render | `((props: HTMLProps, state: Toast.Description.State) => JSX.Element) \| keyof JSX.IntrinsicElements` | -       | Replaces the element. Use the function form for SSR.      |
 
 | Attribute | Type     | Description            |
@@ -1073,13 +1082,13 @@ A description of the toast. Renders a `<p>` element. Without children it shows t
 
 Performs an action when clicked. Renders a `<button>` element. The toast's `actionProps` are merged onto it, and `actionProps.children` replaces its own children. It renders nothing when it has no content.
 
-| Prop         | Type                                                                                           | Default | Description                                                                         |
-| :----------- | :--------------------------------------------------------------------------------------------- | :------ | :---------------------------------------------------------------------------------- |
-| nativeButton | `boolean`                                                                                      | `true`  | Whether the rendered element is a native `<button>`. Set to `false` when `render` returns another element. |
-| disabled     | `boolean`                                                                                      | `false` | Whether the button ignores user interaction.                                        |
-| class        | `string \| ((state: Toast.Action.State) => string \| undefined)`                               | -       | CSS class, or a function that returns a class from state.                           |
-| style        | `JSX.CSSProperties \| ((state: Toast.Action.State) => JSX.CSSProperties \| undefined)`         | -       | Style, or a function that returns a style from state.                               |
-| render       | `((props: HTMLProps, state: Toast.Action.State) => JSX.Element) \| keyof JSX.IntrinsicElements` | -       | Replaces the element. Use the function form for SSR.                                |
+| Prop         | Type                                                                                            | Default | Description                                                                                                |
+| :----------- | :---------------------------------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------- |
+| nativeButton | `boolean`                                                                                       | `true`  | Whether the rendered element is a native `<button>`. Set to `false` when `render` returns another element. |
+| disabled     | `boolean`                                                                                       | `false` | Whether the button ignores user interaction.                                                               |
+| class        | `string \| ((state: Toast.Action.State) => string \| undefined)`                                | -       | CSS class, or a function that returns a class from state.                                                  |
+| style        | `JSX.CSSProperties \| ((state: Toast.Action.State) => JSX.CSSProperties \| undefined)`          | -       | Style, or a function that returns a style from state.                                                      |
+| render       | `((props: HTMLProps, state: Toast.Action.State) => JSX.Element) \| keyof JSX.IntrinsicElements` | -       | Replaces the element. Use the function form for SSR.                                                       |
 
 | Attribute | Type     | Description            |
 | :-------- | :------- | :--------------------- |
@@ -1089,13 +1098,13 @@ Performs an action when clicked. Renders a `<button>` element. The toast's `acti
 
 Closes the toast when clicked. Renders a `<button>` element. It is `aria-hidden` while the stack is collapsed and the button is not focused.
 
-| Prop         | Type                                                                                          | Default | Description                                                                         |
-| :----------- | :-------------------------------------------------------------------------------------------- | :------ | :---------------------------------------------------------------------------------- |
-| nativeButton | `boolean`                                                                                     | `true`  | Whether the rendered element is a native `<button>`. Set to `false` when `render` returns another element. |
-| disabled     | `boolean`                                                                                     | `false` | Whether the button ignores user interaction.                                        |
-| class        | `string \| ((state: Toast.Close.State) => string \| undefined)`                               | -       | CSS class, or a function that returns a class from state.                           |
-| style        | `JSX.CSSProperties \| ((state: Toast.Close.State) => JSX.CSSProperties \| undefined)`         | -       | Style, or a function that returns a style from state.                               |
-| render       | `((props: HTMLProps, state: Toast.Close.State) => JSX.Element) \| keyof JSX.IntrinsicElements` | -       | Replaces the element. Use the function form for SSR.                                |
+| Prop         | Type                                                                                           | Default | Description                                                                                                |
+| :----------- | :--------------------------------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------- |
+| nativeButton | `boolean`                                                                                      | `true`  | Whether the rendered element is a native `<button>`. Set to `false` when `render` returns another element. |
+| disabled     | `boolean`                                                                                      | `false` | Whether the button ignores user interaction.                                                               |
+| class        | `string \| ((state: Toast.Close.State) => string \| undefined)`                                | -       | CSS class, or a function that returns a class from state.                                                  |
+| style        | `JSX.CSSProperties \| ((state: Toast.Close.State) => JSX.CSSProperties \| undefined)`          | -       | Style, or a function that returns a style from state.                                                      |
+| render       | `((props: HTMLProps, state: Toast.Close.State) => JSX.Element) \| keyof JSX.IntrinsicElements` | -       | Replaces the element. Use the function form for SSR.                                                       |
 
 | Attribute | Type     | Description            |
 | :-------- | :------- | :--------------------- |
@@ -1105,41 +1114,41 @@ Closes the toast when clicked. Renders a `<button>` element. It is `aria-hidden`
 
 Positions the toast against its anchor. Renders a `<div>` element as a manual popover in the top layer, placed with CSS anchor positioning. Each prop falls back to the matching field of the toast's `positionerProps`.
 
-| Prop               | Type                                                                                               | Default      | Description                                                                          |
-| :----------------- | :------------------------------------------------------------------------------------------------- | :----------- | :----------------------------------------------------------------------------------- |
-| toast (required)   | `Toast.Root.ToastObject`                                                                           | -            | The toast this positioner belongs to.                                                |
-| anchor             | `Element \| null`                                                                                  | -            | The element to position the toast against. It must be an `HTMLElement` to show.      |
-| side               | `Side`                                                                                             | `"top"`      | Which side of the anchor to place the toast on. The browser may flip it to avoid collisions. |
-| align              | `Align`                                                                                            | `"center"`   | How to align the toast relative to the side.                                         |
-| sideOffset         | `number`                                                                                           | `0`          | Distance between the anchor and the toast in pixels.                                 |
-| alignOffset        | `number`                                                                                           | `0`          | Additional offset along the alignment axis in pixels.                                |
-| collisionAvoidance | `{ side?: "flip" \| "none"; align?: "shift" \| "flip" \| "none" } \| "none"`                       | -            | `"none"` or `side: "none"` turns off flipping. Otherwise the browser tries flipped placements. |
-| collisionPadding   | `number`                                                                                           | `5`          | Space kept between the toast and the viewport edge before it flips.                  |
-| arrowPadding       | `number`                                                                                           | `5`          | Minimum distance between the arrow and the edges of the toast.                       |
-| sticky             | `boolean`                                                                                          | `false`      | Keeps the toast visible after its anchor is scrolled out of view.                    |
-| collisionBoundary  | `unknown`                                                                                          | -            | Accepted for compatibility, ignored. The toast always collides with the viewport.    |
-| disableAnchorTracking | `boolean`                                                                                       | -            | Accepted for compatibility, ignored. The browser keeps tracking the anchor.          |
-| positionMethod     | `"absolute" \| "fixed"`                                                                            | `"absolute"` | The CSS `position` of the positioner.                                                |
-| class              | `string \| ((state: Toast.Positioner.State) => string \| undefined)`                               | -            | CSS class, or a function that returns a class from state.                            |
-| style              | `JSX.CSSProperties \| ((state: Toast.Positioner.State) => JSX.CSSProperties \| undefined)`         | -            | Style, or a function that returns a style from state.                                |
-| render             | `((props: HTMLProps, state: Toast.Positioner.State) => JSX.Element) \| keyof JSX.IntrinsicElements` | -            | Replaces the element. Use the function form for SSR.                                 |
+| Prop                  | Type                                                                                                      | Default                | Description                                                                                                                                                                                        |
+| :-------------------- | :-------------------------------------------------------------------------------------------------------- | :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| toast (required)      | `Toast.Root.ToastObject`                                                                                  | -                      | The toast this positioner belongs to.                                                                                                                                                              |
+| anchor                | `Element \| null`                                                                                         | -                      | The element to position the toast against. It must be an `HTMLElement` to show.                                                                                                                    |
+| side                  | `Side`                                                                                                    | `"top"`                | Which side of the anchor to place the toast on. The browser may flip it to avoid collisions.                                                                                                       |
+| align                 | `Align`                                                                                                   | `"center"`             | How to align the toast relative to the side.                                                                                                                                                       |
+| sideOffset            | `number`                                                                                                  | `0`                    | Distance between the anchor and the toast in pixels.                                                                                                                                               |
+| alignOffset           | `number`                                                                                                  | `0`                    | Additional offset along the alignment axis in pixels.                                                                                                                                              |
+| collisionAvoidance    | `{ side?: "flip" \| "shift" \| "none"; align?: "shift" \| "flip" \| "none" } \| "none"`                   |                        | `side` flips to the opposite side (default), shifts along the side axis or does neither. `align` other than `"none"` shifts the popup along the anchor into the boundary. `"none"` turns off both. |
+| collisionPadding      | `number \| { top?: number; right?: number; bottom?: number; left?: number }`                              | `5`                    | Space kept between the popup and the boundary edges, when shifting and before flipping.                                                                                                            |
+| arrowPadding          | `number`                                                                                                  | `5`                    | Minimum distance between the arrow and the edges of the toast.                                                                                                                                     |
+| sticky                | `boolean`                                                                                                 | `false`                | Keeps the popup in view after its anchor scrolls out of view. Otherwise it leaves with the anchor.                                                                                                 |
+| collisionBoundary     | `Element \| Element[] \| { x: number; y: number; width: number; height: number } \| "clipping-ancestors"` | `"clipping-ancestors"` | The area the popup is shifted into, cut to the viewport.                                                                                                                                           |
+| disableAnchorTracking | `boolean`                                                                                                 | `false`                | Stops measuring again on scroll and element resize. The browser still moves the popup with its anchor, only the shift and the CSS variables keep their last values.                                |
+| positionMethod        | `"absolute" \| "fixed"`                                                                                   | `"absolute"`           | The CSS `position` of the positioner.                                                                                                                                                              |
+| class                 | `string \| ((state: Toast.Positioner.State) => string \| undefined)`                                      | -                      | CSS class, or a function that returns a class from state.                                                                                                                                          |
+| style                 | `JSX.CSSProperties \| ((state: Toast.Positioner.State) => JSX.CSSProperties \| undefined)`                | -                      | Style, or a function that returns a style from state.                                                                                                                                              |
+| render                | `((props: HTMLProps, state: Toast.Positioner.State) => JSX.Element) \| keyof JSX.IntrinsicElements`       | -                      | Replaces the element. Use the function form for SSR.                                                                                                                                               |
 
-| Attribute          | Type                                                                        | Description                                         |
-| :----------------- | :-------------------------------------------------------------------------- | :-------------------------------------------------- |
-| data-anchor-hidden | -                                                                           | Present when the anchor is scrolled out of view or clipped by an ancestor. |
-| data-align         | `"start" \| "center" \| "end"`                                              | How the toast is aligned relative to the side.      |
-| data-side          | `"top" \| "bottom" \| "left" \| "right" \| "inline-end" \| "inline-start"` | The side of the anchor the toast is placed on.      |
-| data-starting-style | -                                                                          | Present when the toast begins animating in.         |
-| data-ending-style  | -                                                                           | Present when the toast is animating out.            |
+| Attribute           | Type                                                                       | Description                                                                |
+| :------------------ | :------------------------------------------------------------------------- | :------------------------------------------------------------------------- |
+| data-anchor-hidden  | -                                                                          | Present when the anchor is scrolled out of view or clipped by an ancestor. |
+| data-align          | `"start" \| "center" \| "end"`                                             | How the toast is aligned relative to the side.                             |
+| data-side           | `"top" \| "bottom" \| "left" \| "right" \| "inline-end" \| "inline-start"` | The side of the anchor the toast is placed on.                             |
+| data-starting-style | -                                                                          | Present when the toast begins animating in.                                |
+| data-ending-style   | -                                                                          | Present when the toast is animating out.                                   |
 
-| Variable             | Type     | Description                                                   |
-| :------------------- | :------- | :------------------------------------------------------------ |
-| `--toast-index`      | `number` | Index of the toast in the list.                               |
-| `--anchor-width`     | `number` | The anchor's width.                                           |
-| `--anchor-height`    | `number` | The anchor's height.                                          |
-| `--available-width`  | `number` | The width between the anchor and the edge of the viewport.    |
-| `--available-height` | `number` | The height between the anchor and the edge of the viewport.   |
-| `--transform-origin` | `string` | The point the toast grows from, for animations.               |
+| Variable             | Type     | Description                                                 |
+| :------------------- | :------- | :---------------------------------------------------------- |
+| `--toast-index`      | `number` | Index of the toast in the list.                             |
+| `--anchor-width`     | `number` | The anchor's width.                                         |
+| `--anchor-height`    | `number` | The anchor's height.                                        |
+| `--available-width`  | `number` | The width between the anchor and the edge of the viewport.  |
+| `--available-height` | `number` | The height between the anchor and the edge of the viewport. |
+| `--transform-origin` | `string` | The point the toast grows from, for animations.             |
 
 ```ts
 type ToastPositionerState = {
@@ -1159,17 +1168,17 @@ type Align = "start" | "center" | "end";
 
 An arrow pointing at the toast's anchor. Renders a `<div>` element with `aria-hidden="true"`. It sets its own `position: absolute` and offsets so it sits on the toast edge facing the anchor, centered on the anchor where it fits.
 
-| Prop   | Type                                                                                          | Default | Description                                               |
-| :----- | :-------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------- |
-| class  | `string \| ((state: Toast.Arrow.State) => string \| undefined)`                               | -       | CSS class, or a function that returns a class from state. |
-| style  | `JSX.CSSProperties \| ((state: Toast.Arrow.State) => JSX.CSSProperties \| undefined)`         | -       | Style, or a function that returns a style from state.     |
+| Prop   | Type                                                                                           | Default | Description                                               |
+| :----- | :--------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------- |
+| class  | `string \| ((state: Toast.Arrow.State) => string \| undefined)`                                | -       | CSS class, or a function that returns a class from state. |
+| style  | `JSX.CSSProperties \| ((state: Toast.Arrow.State) => JSX.CSSProperties \| undefined)`          | -       | Style, or a function that returns a style from state.     |
 | render | `((props: HTMLProps, state: Toast.Arrow.State) => JSX.Element) \| keyof JSX.IntrinsicElements` | -       | Replaces the element. Use the function form for SSR.      |
 
-| Attribute       | Type                                                                        | Description                                     |
-| :-------------- | :-------------------------------------------------------------------------- | :---------------------------------------------- |
-| data-uncentered | -                                                                           | Present when the arrow cannot be centered on the anchor. |
-| data-align      | `"start" \| "center" \| "end"`                                              | How the toast is aligned relative to the side.  |
-| data-side       | `"top" \| "bottom" \| "left" \| "right" \| "inline-end" \| "inline-start"` | The side of the anchor the toast is placed on.  |
+| Attribute       | Type                                                                       | Description                                              |
+| :-------------- | :------------------------------------------------------------------------- | :------------------------------------------------------- |
+| data-uncentered | -                                                                          | Present when the arrow cannot be centered on the anchor. |
+| data-align      | `"start" \| "center" \| "end"`                                             | How the toast is aligned relative to the side.           |
+| data-side       | `"top" \| "bottom" \| "left" \| "right" \| "inline-end" \| "inline-start"` | The side of the anchor the toast is placed on.           |
 
 ```ts
 type ToastArrowState = {
@@ -1191,19 +1200,22 @@ const toastManager = Toast.useToastManager();
 `toasts` is a reactive getter. Read it as `toastManager.toasts` inside JSX, a memo or an effect, and do not destructure it.
 
 ```ts
-type UseToastManagerReturnValue<Data extends object = Record<string, unknown>> = {
-  readonly toasts: ToastObject<Data>[];
-  add: <T extends Data = Data>(options: ToastManagerAddOptions<T>) => string;
-  close: (id?: string) => void;
-  update: <T extends Data = Data>(
-    id: string,
-    updates: ToastManagerUpdateOptions<T> | ((previous: ToastObject<T>) => ToastManagerUpdateOptions<T>),
-  ) => void;
-  promise: <Value, T extends Data = Data>(
-    promise: Promise<Value>,
-    options: ToastManagerPromiseOptions<Value, T>,
-  ) => Promise<Value>;
-};
+type UseToastManagerReturnValue<Data extends object = Record<string, unknown>> =
+  {
+    readonly toasts: ToastObject<Data>[];
+    add: <T extends Data = Data>(options: ToastManagerAddOptions<T>) => string;
+    close: (id?: string) => void;
+    update: <T extends Data = Data>(
+      id: string,
+      updates:
+        | ToastManagerUpdateOptions<T>
+        | ((previous: ToastObject<T>) => ToastManagerUpdateOptions<T>),
+    ) => void;
+    promise: <Value, T extends Data = Data>(
+      promise: Promise<Value>,
+      options: ToastManagerPromiseOptions<Value, T>,
+    ) => Promise<Value>;
+  };
 ```
 
 #### add
@@ -1214,7 +1226,10 @@ Creates a toast and adds it to the front of the list. Returns the toast id, whic
 function App() {
   const toastManager = Toast.useToastManager();
   return (
-    <button type="button" onClick={() => toastManager.add({ description: "Hello, world!" })}>
+    <button
+      type="button"
+      onClick={() => toastManager.add({ description: "Hello, world!" })}
+    >
       Add toast
     </button>
   );
@@ -1273,7 +1288,10 @@ Each state also accepts an update options object.
 ```ts
 const result = toastManager.promise(task, {
   loading: { title: "Loading...", description: "The promise is loading." },
-  success: { title: "Success", description: "The promise resolved successfully." },
+  success: {
+    title: "Success",
+    description: "The promise resolved successfully.",
+  },
   error: {
     title: "Error",
     description: "The promise rejected.",
@@ -1373,7 +1391,10 @@ type ToastManagerPromiseOptions<Value, Data extends object> = {
 Every prop of `Toast.Positioner` except `toast`, including `class`, `style` and `render`.
 
 ```ts
-type ToastManagerPositionerProps = Omit<Toast.Positioner.Props, "anchor" | "toast"> & {
+type ToastManagerPositionerProps = Omit<
+  Toast.Positioner.Props,
+  "anchor" | "toast"
+> & {
   /** An element to position the toast against. */
   anchor?: Element | null;
 };
@@ -1384,7 +1405,7 @@ type ToastManagerPositionerProps = Omit<Toast.Positioner.Props, "anchor" | "toas
 - `useToastManager().toasts` is a reactive getter on the returned object. Read it through the object (`toastManager.toasts`) so it stays reactive. Destructuring it as in the React docs reads it once.
 - `ToastObject.ref` is a plain `{ current }` object instead of a React ref, and `actionProps` takes Solid button attributes.
 - The default `Data` type of `ToastObject`, `ToastManager` and `useToastManager` is `Record<string, unknown>` instead of `any`, so custom data needs a type argument or a type guard.
-- `Toast.Positioner` is a manual popover placed by CSS anchor positioning, not Floating UI. As a result `collisionBoundary` and `disableAnchorTracking` are accepted but have no effect, `sideOffset` and `alignOffset` take numbers only (no offset function), `collisionPadding` is a single number, and `collisionAvoidance` has no `fallbackAxisSide`. Collision handling uses the browser's `position-try-fallbacks`. Only `"none"` (or `side: "none"`) changes it, the `align` key is accepted but the browser picks the fallback.
+- `Toast.Positioner` is a manual popover placed by CSS anchor positioning, not Floating UI. `sideOffset` and `alignOffset` take numbers only (no offset function). The browser flips sides through `position-try-fallbacks`, then a measure pass shifts the popup into `collisionBoundary` less `collisionPadding` like Floating UI's `shift` and `limitShift`, and moves the arrow and `--transform-origin` with it. `collisionAvoidance.align` set to `"flip"` shifts like `"shift"` and only swaps start and end when the browser's inline flip fits, `fallbackAxisSide` is not supported, and `disableAnchorTracking` only pauses the measure pass because the browser always tracks the anchor.
 - `Toast.Positioner` also sets `--toast-index` and the `data-starting-style` and `data-ending-style` attributes.
 - `Toast.Positioner` only shows when the anchor is an `HTMLElement`, because the popover is opened with it as the `source`.
 - `Toast.Portal` takes an element, a shadow root, a function returning one, or `null` as `container`. A ref object is not accepted, pass a function that returns the element instead.

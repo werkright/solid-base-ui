@@ -139,8 +139,8 @@ export function createPopupStore(
   });
   const [arrowUncentered, setArrowUncentered] = createSignal(false);
   const [anchorHidden, setAnchorHidden] = createSignal(false);
-  /** Space kept between the arrow and the popup's edges, set by the positioner. */
-  const arrowPadding = { current: 5 };
+  /** The positioner's props, read by the measure pass. */
+  const placement: { current: Placement } = { current: {} };
   let lastReason: OpenChangeReason = "none";
   let closing = 0;
   // Plain mirrors for imperative code, so setters never read signals inside effect callbacks.
@@ -240,114 +240,26 @@ export function createPopupStore(
     const element = positioner();
     if (!anchor || !element || !isOpenNow || !element.matches(":popover-open"))
       return;
-    const a = anchor.getBoundingClientRect();
-    const p = element.getBoundingClientRect();
-    const measured: Side =
-      p.top >= a.bottom - 1
-        ? "bottom"
-        : p.bottom <= a.top + 1
-          ? "top"
-          : p.left >= a.right - 1
-            ? "right"
-            : "left";
-    // Base UI reports logical sides as requested, so map the measured physical side back.
-    const logical = /(^|\s)inline-(start|end)\b/.test(
-      element.style.getPropertyValue("position-area"),
-    );
-    const rtl = getComputedStyle(element).direction === "rtl";
-    setSide(
-      logical && (measured === "left" || measured === "right")
-        ? (measured === "right") !== rtl
-          ? "inline-end"
-          : "inline-start"
-        : measured,
-    );
-    const vertical = measured === "top" || measured === "bottom";
-    const [start, end, size] = vertical
-      ? [p.left - a.left, p.right - a.right, a.width]
-      : [p.top - a.top, p.bottom - a.bottom, a.height];
-    setAlign(
-      Math.abs(start) < 1
-        ? "start"
-        : Math.abs(end) < 1
-          ? "end"
-          : size
-            ? "center"
-            : "center",
-    );
-    const style = element.style;
-    style.setProperty("--anchor-width", `${a.width}px`);
-    style.setProperty("--anchor-height", `${a.height}px`);
-    style.setProperty("--positioner-width", `${p.width}px`);
-    style.setProperty("--positioner-height", `${p.height}px`);
-    style.setProperty(
-      "--available-height",
-      `${measured === "bottom" ? innerHeight - a.bottom : measured === "top" ? a.top : innerHeight}px`,
-    );
-    style.setProperty(
-      "--available-width",
-      `${measured === "right" ? innerWidth - a.right : measured === "left" ? a.left : innerWidth}px`,
-    );
-    const originX =
-      measured === "left"
-        ? p.width
-        : measured === "right"
-          ? 0
-          : a.left + a.width / 2 - p.left;
-    const originY =
-      measured === "top"
-        ? p.height
-        : measured === "bottom"
-          ? 0
-          : a.top + a.height / 2 - p.top;
-    style.setProperty("--transform-origin", `${originX}px ${originY}px`);
-    setAnchorHidden(isClipped(anchor, a));
-    const arrowElement = arrow();
-    if (!arrowElement) return;
-    const extent = vertical
-      ? arrowElement.offsetWidth
-      : arrowElement.offsetHeight;
-    const length = vertical ? p.width : p.height;
-    const center = vertical
-      ? a.left + a.width / 2 - p.left - extent / 2
-      : a.top + a.height / 2 - p.top - extent / 2;
-    const padding = arrowPadding.current;
-    const offset = Math.min(
-      Math.max(center, padding),
-      Math.max(padding, length - extent - padding),
-    );
-    setArrowUncentered(Math.abs(offset - center) > 0.5);
-    setArrowStyle({
-      position: "absolute",
-      [vertical ? "left" : "top"]: `${offset}px`,
-    });
+    const placed = placePopup(anchor, element, arrow(), placement.current);
+    setSide(placed.side);
+    setAlign(placed.align);
+    setAnchorHidden(placed.anchorHidden);
+    setArrowUncentered(placed.uncentered);
+    setArrowStyle({ position: "absolute", ...placed.arrow });
   };
-
   createEffect(
     () =>
       mounted()
         ? { anchor: trigger(), element: positioner(), arrow: arrow() }
         : null,
-    (targets) => {
-      if (!targets) return;
-      let frame = 0;
-      const schedule = () => {
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(measure);
-      };
-      schedule();
-      const observer = new ResizeObserver(schedule);
-      if (targets.anchor) observer.observe(targets.anchor);
-      if (targets.element) observer.observe(targets.element);
-      addEventListener("scroll", schedule, { capture: true, passive: true });
-      addEventListener("resize", schedule, { passive: true });
-      return () => {
-        cancelAnimationFrame(frame);
-        observer.disconnect();
-        removeEventListener("scroll", schedule, { capture: true });
-        removeEventListener("resize", schedule);
-      };
-    },
+    (targets) =>
+      targets
+        ? autoUpdate(
+            [targets.anchor, targets.element],
+            measure,
+            () => !placement.current.disableAnchorTracking,
+          )
+        : undefined,
   );
 
   onCleanup(() => {
@@ -372,9 +284,46 @@ export function createPopupStore(
     setArrow,
     arrowStyle,
     arrowUncentered,
-    arrowPadding,
+    placement,
     anchorHidden,
-    measure,
+    measure: () => requestAnimationFrame(measure),
+  };
+}
+
+/**
+ * Runs `measure` on the next frame after scroll, resize and size changes, like Floating UI's
+ * autoUpdate. `tracking` false skips scroll and element resizes, like `disableAnchorTracking`.
+ */
+export function autoUpdate(
+  targets: (Element | undefined)[],
+  measure: () => void,
+  tracking: () => boolean,
+) {
+  let frame = 0;
+  let trailing = 0;
+  const schedule = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      measure();
+      // Anchor positioning applies a scroll at the next rendering update, so measure once more after it.
+      cancelAnimationFrame(trailing);
+      trailing = requestAnimationFrame(measure);
+    });
+  };
+  const track = () => {
+    if (tracking()) schedule();
+  };
+  schedule();
+  const observer = new ResizeObserver(track);
+  for (const target of targets) if (target) observer.observe(target);
+  addEventListener("scroll", track, { capture: true, passive: true });
+  addEventListener("resize", schedule, { passive: true });
+  return () => {
+    cancelAnimationFrame(frame);
+    cancelAnimationFrame(trailing);
+    observer.disconnect();
+    removeEventListener("scroll", track, { capture: true });
+    removeEventListener("resize", schedule);
   };
 }
 
@@ -423,16 +372,282 @@ export function usePopupStore(part: string): PopupStore {
   return store;
 }
 
+export type CollisionAvoidance =
+  | { side?: "flip" | "shift" | "none"; align?: "shift" | "flip" | "none" }
+  | "none";
+
 export type PositionerOptions = {
   side?: Side;
   sideOffset?: number;
   align?: Align;
   alignOffset?: number;
-  collisionAvoidance?:
-    | { side?: "flip" | "none"; align?: "shift" | "flip" | "none" }
-    | "none";
+  collisionAvoidance?: CollisionAvoidance;
   positionMethod?: "absolute" | "fixed";
 };
+
+type Edge = "top" | "right" | "bottom" | "left";
+export type Padding = number | Partial<Record<Edge, number>>;
+
+/** Everything a positioner hands to the store's measure pass. */
+export type Placement = PositionerOptions & {
+  collisionPadding?: Padding;
+  collisionBoundary?: unknown;
+  sticky?: boolean;
+  disableAnchorTracking?: boolean;
+  arrowPadding?: number;
+  /** Shifts along the side axis too, without limit, like Base UI's context menu. */
+  shiftSide?: boolean;
+};
+
+/** The placement props of a positioner with its defaults. */
+export const placementOf = (
+  props: Placement,
+  side: Side,
+  align: Align,
+): Placement => ({
+  side: props.side ?? side,
+  align: props.align ?? align,
+  sideOffset: props.sideOffset,
+  alignOffset: props.alignOffset,
+  collisionAvoidance: props.collisionAvoidance,
+  positionMethod: props.positionMethod,
+  collisionPadding: props.collisionPadding,
+  collisionBoundary: props.collisionBoundary,
+  sticky: props.sticky,
+  disableAnchorTracking: props.disableAnchorTracking,
+  arrowPadding: props.arrowPadding,
+});
+
+/** Hands the placement to the store and returns the positioner style for it. */
+export function usePlacement(store: PopupStore, placement: () => Placement) {
+  createEffect(placement, (value) => {
+    store.placement.current = value;
+    store.measure();
+  });
+  return () => positionerStyle(placement());
+}
+
+const padding = (value: Padding | undefined, edge: Edge) =>
+  typeof value === "number" ? value : (value?.[edge] ?? (value ? 0 : 5));
+
+const num = (value: unknown) => (typeof value === "number" ? value : 0);
+
+/** The viewport, cut to `collisionBoundary` and shrunk by `collisionPadding`, in viewport pixels. */
+function collisionBox(placement: Placement) {
+  const root = document.documentElement;
+  const box = {
+    top: 0,
+    left: 0,
+    right: root.clientWidth,
+    bottom: root.clientHeight,
+  };
+  const boundary = placement.collisionBoundary;
+  const items: unknown[] = Array.isArray(boundary) ? boundary : [boundary];
+  for (const item of items) {
+    let rect: Record<Edge, number> | undefined;
+    if (item instanceof Element) {
+      const r = item.getBoundingClientRect();
+      const left = r.left + item.clientLeft;
+      const top = r.top + item.clientTop;
+      rect = {
+        left,
+        top,
+        right: left + (item.clientWidth || r.width),
+        bottom: top + (item.clientHeight || r.height),
+      };
+    } else if (typeof item === "object" && item !== null && "width" in item) {
+      const left = "x" in item ? num(item.x) : 0;
+      const top = "y" in item ? num(item.y) : 0;
+      const height = "height" in item ? num(item.height) : 0;
+      rect = { left, top, right: left + num(item.width), bottom: top + height };
+    }
+    if (!rect) continue;
+    box.top = Math.max(box.top, rect.top);
+    box.left = Math.max(box.left, rect.left);
+    box.right = Math.min(box.right, rect.right);
+    box.bottom = Math.min(box.bottom, rect.bottom);
+  }
+  const pad = placement.collisionPadding;
+  box.top += padding(pad, "top");
+  box.left += padding(pad, "left");
+  box.right -= padding(pad, "right");
+  box.bottom -= padding(pad, "bottom");
+  return box;
+}
+
+const SHIFT_X = "--sbu-shift-x";
+const SHIFT_Y = "--sbu-shift-y";
+
+/** Floating UI's `clamp` with `limitShift`'s order: the lower bound wins. */
+const clamp = (low: number, value: number, high: number) =>
+  value < low ? low : value > high ? high : value;
+
+/**
+ * Reads back the side and alignment the browser picked for an anchor positioned popup, shifts
+ * it into the collision boundary like Floating UI's `shift` and `limitShift`, and writes Base
+ * UI's CSS variables.
+ */
+export function placePopup(
+  anchor: Element,
+  element: HTMLElement,
+  arrow: HTMLElement | undefined,
+  placement: Placement,
+) {
+  const style = element.style;
+  style.removeProperty(SHIFT_X);
+  style.removeProperty(SHIFT_Y);
+  const a = anchor.getBoundingClientRect();
+  const p = element.getBoundingClientRect();
+  const physical: Side =
+    p.top >= a.bottom - 1
+      ? "bottom"
+      : p.bottom <= a.top + 1
+        ? "top"
+        : p.left >= a.right - 1
+          ? "right"
+          : "left";
+  const wanted = placement.side ?? "bottom";
+  const rtl = getComputedStyle(element).direction === "rtl";
+  // Base UI reports logical sides as requested, so map the measured physical side back.
+  const side: Side =
+    (wanted === "inline-start" || wanted === "inline-end") &&
+    (physical === "left" || physical === "right")
+      ? (physical === "right") !== rtl
+        ? "inline-end"
+        : "inline-start"
+      : physical;
+  const vertical = physical === "top" || physical === "bottom";
+  // Shifting keeps the alignment, only an inline flip swaps start and end.
+  const [start, end] = vertical
+    ? [p.left - a.left, p.right - a.right]
+    : [p.top - a.top, p.bottom - a.bottom];
+  const wantedAlign = placement.align ?? "center";
+  const atStart = Math.abs(vertical && rtl ? end : start) < 1;
+  const atEnd = Math.abs(vertical && rtl ? start : end) < 1;
+  const align: Align =
+    wantedAlign === "start" && atEnd && !atStart
+      ? "end"
+      : wantedAlign === "end" && atStart && !atEnd
+        ? "start"
+        : wantedAlign;
+
+  const avoid = placement.collisionAvoidance;
+  const alignMode = avoid === "none" ? "none" : (avoid?.align ?? "flip");
+  const sideMode = avoid === "none" ? "none" : (avoid?.side ?? "flip");
+  const sticky = placement.sticky ?? false;
+  const box = collisionBox(placement);
+  const pad = placement.collisionPadding;
+  // The alignment axis runs along the anchor's side, the side axis away from it.
+  const [alignLow, alignHigh, alignFrom, alignSize, anchorLow, anchorHigh] =
+    vertical
+      ? [box.left, box.right, p.left, p.width, a.left, a.right]
+      : [box.top, box.bottom, p.top, p.height, a.top, a.bottom];
+  const [sideLow, sideHigh, sideFrom, sideSize] = vertical
+    ? [box.top, box.bottom, p.top, p.height]
+    : [box.left, box.right, p.left, p.width];
+  let along = 0;
+  if (alignMode !== "none") {
+    let to = clamp(alignLow, alignFrom, alignHigh - alignSize);
+    if (!sticky && !placement.shiftSide) {
+      // Keeps the popup attached to the anchor, past the arrow and half the padding.
+      const limit = arrow
+        ? (vertical ? arrow.offsetWidth : arrow.offsetHeight) / 2 +
+          (vertical
+            ? padding(pad, "left") + padding(pad, "right")
+            : padding(pad, "top") + padding(pad, "bottom")) /
+            2
+        : 0;
+      to = clamp(anchorLow - alignSize + limit, to, anchorHigh - limit);
+    }
+    along = to - alignFrom;
+  }
+  const across =
+    (alignMode !== "none" || sideMode === "shift") &&
+    (sticky || placement.shiftSide || sideMode === "shift")
+      ? clamp(sideLow, sideFrom, sideHigh - sideSize) - sideFrom
+      : 0;
+  const [dx, dy] = vertical ? [along, across] : [across, along];
+  if (dx) style.setProperty(SHIFT_X, `${dx}px`);
+  if (dy) style.setProperty(SHIFT_Y, `${dy}px`);
+  const q = new DOMRect(p.x + dx, p.y + dy, p.width, p.height);
+
+  style.setProperty("--anchor-width", `${a.width}px`);
+  style.setProperty("--anchor-height", `${a.height}px`);
+  style.setProperty("--positioner-width", `${p.width}px`);
+  style.setProperty("--positioner-height", `${p.height}px`);
+  style.setProperty(
+    "--available-height",
+    `${physical === "bottom" ? box.bottom - p.top : physical === "top" ? p.bottom - box.top : box.bottom - box.top}px`,
+  );
+  style.setProperty(
+    "--available-width",
+    `${physical === "right" ? box.right - p.left : physical === "left" ? p.right - box.left : box.right - box.left}px`,
+  );
+
+  let arrowOffset: number | undefined;
+  let uncentered = false;
+  const extent = arrow
+    ? vertical
+      ? arrow.offsetWidth
+      : arrow.offsetHeight
+    : 0;
+  const length = vertical ? q.width : q.height;
+  const center = vertical
+    ? a.left + a.width / 2 - q.left
+    : a.top + a.height / 2 - q.top;
+  if (arrow) {
+    const space = placement.arrowPadding ?? 5;
+    arrowOffset = Math.min(
+      Math.max(center - extent / 2, space),
+      Math.max(space, length - extent - space),
+    );
+    uncentered = Math.abs(arrowOffset - (center - extent / 2)) > 0.5;
+  }
+  // An aligned popup without an arrow grows from its aligned edge until a shift breaks the alignment.
+  const crossOrigin =
+    arrowOffset !== undefined
+      ? arrowOffset + extent / 2
+      : align !== "center" && Math.abs(along) <= 1
+        ? (align === "start") === (vertical && rtl)
+          ? length
+          : 0
+        : Math.min(Math.max(center, 0), length);
+  // The anchor facing edge, or the anchor's center once a side shift overlaps the popup with it.
+  const gap = vertical
+    ? physical === "bottom"
+      ? p.top - a.bottom
+      : a.top - p.bottom
+    : physical === "right"
+      ? p.left - a.right
+      : a.left - p.right;
+  const sideOrigin =
+    vertical && Math.abs(dy) > gap
+      ? a.top + a.height / 2 - q.top
+      : physical === "bottom"
+        ? a.bottom - q.top
+        : physical === "top"
+          ? a.top - q.top
+          : physical === "right"
+            ? a.right - q.left
+            : a.left - q.left;
+  style.setProperty(
+    "--transform-origin",
+    vertical
+      ? `${crossOrigin}px ${sideOrigin}px`
+      : `${sideOrigin}px ${crossOrigin}px`,
+  );
+  const arrowStyle: JSX.CSSProperties =
+    arrowOffset === undefined
+      ? {}
+      : { [vertical ? "left" : "top"]: `${arrowOffset}px` };
+  return {
+    side,
+    align,
+    anchorHidden: isClipped(anchor, a),
+    arrow: arrowStyle,
+    uncentered,
+  };
+}
 
 // Keywords of one position-area must be all physical or all logical, or the browser drops it.
 const AREA: Record<Align, { inline: string; block: string; physical: string }> =
@@ -469,8 +684,17 @@ const OPPOSITE_MARGIN: Record<Side, string> = {
   "inline-end": "margin-inline-start",
 };
 
+const FAR_EDGE: Record<Side, Edge> = {
+  top: "top",
+  bottom: "bottom",
+  left: "left",
+  right: "right",
+  "inline-start": "left",
+  "inline-end": "right",
+};
+
 /** Inline styles that turn the popover into an anchor positioned box next to its trigger. */
-export function positionerStyle(options: PositionerOptions): JSX.CSSProperties {
+export function positionerStyle(options: Placement): JSX.CSSProperties {
   const side = options.side ?? "bottom";
   const align = options.align ?? "center";
   const vertical = side === "top" || side === "bottom";
@@ -480,8 +704,10 @@ export function positionerStyle(options: PositionerOptions): JSX.CSSProperties {
       ? AREA[align].physical
       : AREA[align].block;
   const avoid = options.collisionAvoidance;
-  const flip =
-    avoid !== "none" && (typeof avoid !== "object" || avoid.side !== "none");
+  const flip = avoid !== "none" && (avoid?.side ?? "flip") === "flip";
+  const [x, y] = vertical
+    ? [options.alignOffset ?? 0, 0]
+    : [0, options.alignOffset ?? 0];
   const style: JSX.CSSProperties = {
     position: options.positionMethod ?? "fixed",
     inset: "auto",
@@ -493,19 +719,28 @@ export function positionerStyle(options: PositionerOptions): JSX.CSSProperties {
     overflow: "visible",
     "position-anchor": "auto",
     "position-area": `${SIDE_AREA[side]} ${area}`,
-    "position-visibility": "anchor-visible",
+    "position-visibility": options.sticky ? "always" : "anchor-visible",
     [OPPOSITE_MARGIN[side]]: `${options.sideOffset ?? 0}px`,
+    // The far margin keeps collisionPadding free before the browser flips, fallbacks flip it with the side.
+    [OPPOSITE_MARGIN[OPPOSITE[side]]]:
+      `${padding(options.collisionPadding, FAR_EDGE[side])}px`,
+    translate: `calc(${x}px + var(${SHIFT_X}, 0px)) calc(${y}px + var(${SHIFT_Y}, 0px))`,
   };
   if (flip)
     style["position-try-fallbacks"] = vertical
       ? "flip-block, flip-inline, flip-block flip-inline"
       : "flip-inline, flip-block, flip-inline flip-block";
-  if (options.alignOffset)
-    style[vertical ? "translate" : "translate"] = vertical
-      ? `${options.alignOffset}px 0`
-      : `0 ${options.alignOffset}px`;
   return style;
 }
+
+const OPPOSITE: Record<Side, Side> = {
+  top: "bottom",
+  bottom: "top",
+  left: "right",
+  right: "left",
+  "inline-start": "inline-end",
+  "inline-end": "inline-start",
+};
 
 export type PositionerState = {
   open: boolean;
@@ -646,4 +881,37 @@ export function renderBackdrop(store: PopupStore, props: BackdropProps) {
       style: { position: "fixed", inset: "0" },
     },
   });
+}
+
+/** Clip path of a full screen layer with the element cut out of it. */
+function cutoutClipPath(cutout: Element | undefined) {
+  if (!cutout) return undefined;
+  const rect = cutout.getBoundingClientRect();
+  return `polygon(0% 0%,100% 0%,100% 100%,0% 100%,0% 0%,${rect.left}px ${rect.top}px,${rect.left}px ${rect.bottom}px,${rect.right}px ${rect.bottom}px,${rect.right}px ${rect.top}px,${rect.left}px ${rect.top}px)`;
+}
+
+/**
+ * Base UI's InternalBackdrop: a full screen layer under a modal popup that takes every outside
+ * press and hover, except on the cutout. Inert while the popup animates out.
+ */
+export function InternalBackdrop(props: {
+  inert?: boolean;
+  cutout?: Element;
+  onContextMenu?: (event: MouseEvent) => void;
+}) {
+  return (
+    <div
+      role="presentation"
+      data-base-ui-inert=""
+      inert={props.inert}
+      onContextMenu={(event) => props.onContextMenu?.(event)}
+      style={{
+        position: "fixed",
+        inset: "0",
+        "user-select": "none",
+        "-webkit-user-select": "none",
+        "clip-path": props.inert ? undefined : cutoutClipPath(props.cutout),
+      }}
+    />
+  );
 }

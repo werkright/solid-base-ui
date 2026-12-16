@@ -8,7 +8,6 @@ import {
   useContext,
 } from "solid-js";
 import {
-  anchoredStyle,
   animationsFinished,
   createTransition,
 } from "../internals/anchored-popup";
@@ -22,10 +21,13 @@ import {
 import {
   Portal as PopupPortal,
   createPopupStore,
+  placementOf,
+  usePlacement,
   type PortalProps,
   type PortalState,
   type Align,
   type OpenChangeReason,
+  type Padding,
   type PopupStore,
   type PositionerOptions,
   type Side,
@@ -922,7 +924,7 @@ export type PositionerProps = Div &
   PositionerOptions & {
     anchor?: unknown;
     collisionBoundary?: unknown;
-    collisionPadding?: unknown;
+    collisionPadding?: Padding;
     sticky?: boolean;
     arrowPadding?: number;
     disableAnchorTracking?: boolean;
@@ -946,12 +948,10 @@ export function Positioner(props: PositionerProps) {
     "arrowPadding",
     "disableAnchorTracking",
   );
-  createEffect(
-    () => props.arrowPadding ?? 5,
-    (padding) => {
-      store.arrowPadding.current = padding;
-    },
-  );
+  const style = usePlacement(store, () => ({
+    ...placementOf(props, "bottom", "center"),
+    positionMethod: props.positionMethod ?? "absolute",
+  }));
 
   const floating = () => nav.intents.get(nav.current())?.floating;
   const state: PositionerState = {
@@ -986,20 +986,7 @@ export function Positioner(props: PositionerProps) {
       role: "presentation",
       ref: store.setPositioner,
       get style() {
-        return {
-          ...anchoredStyle(
-            {
-              side: props.side,
-              align: props.align,
-              sideOffset: props.sideOffset,
-              alignOffset: props.alignOffset,
-              collisionAvoidance: props.collisionAvoidance,
-              positionMethod: props.positionMethod ?? "absolute",
-            },
-            "bottom",
-          ),
-          "position-anchor": nav.anchorName,
-        };
+        return { ...style(), "position-anchor": nav.anchorName };
       },
       onPointerEnter: (event: PointerEvent) =>
         floating()?.onPointerEnter(event),

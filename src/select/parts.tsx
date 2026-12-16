@@ -26,10 +26,13 @@ import {
   type PortalProps as CorePortalProps,
   type PortalState,
   createPopupStore,
-  positionerStyle,
+  InternalBackdrop,
+  placementOf,
   renderBackdrop,
+  usePlacement,
   type Align,
   type OpenChangeDetails,
+  type Padding,
   type PopupState,
   type PopupStore,
   type PositionerOptions,
@@ -53,7 +56,6 @@ import {
   VISUALLY_HIDDEN,
   VISUALLY_HIDDEN_INPUT,
   applyFinalFocus,
-  cutoutClipPath,
   interactionType,
   type Closing,
   type FocusTarget,
@@ -1093,7 +1095,7 @@ export type PositionerProps = Div &
   PositionerOptions & {
     alignItemWithTrigger?: boolean;
     anchor?: unknown;
-    collisionPadding?: number;
+    collisionPadding?: Padding;
     collisionBoundary?: unknown;
     sticky?: boolean;
     arrowPadding?: number;
@@ -1130,12 +1132,11 @@ export function Positioner(props: PositionerProps) {
     "arrowPadding",
     "disableAnchorTracking",
   );
-  createEffect(
-    () => props.arrowPadding ?? 5,
-    (padding) => {
-      store.arrowPadding.current = padding;
-    },
-  );
+  const style = usePlacement(store, () => ({
+    ...placementOf(props, "bottom", "center"),
+    // The aligned mode places the popup itself.
+    collisionAvoidance: ctx.aligned() ? "none" : props.collisionAvoidance,
+  }));
 
   createEffect(
     () => props.alignItemWithTrigger ?? true,
@@ -1225,16 +1226,7 @@ export function Positioner(props: PositionerProps) {
         return !store.open();
       },
       get style() {
-        return ctx.aligned()
-          ? ALIGNED_STYLE
-          : positionerStyle({
-              side: props.side ?? "bottom",
-              align: props.align ?? "center",
-              sideOffset: props.sideOffset ?? 0,
-              alignOffset: props.alignOffset ?? 0,
-              collisionAvoidance: props.collisionAvoidance,
-              positionMethod: props.positionMethod,
-            });
+        return ctx.aligned() ? ALIGNED_STYLE : style();
       },
     },
   });
@@ -1243,20 +1235,7 @@ export function Positioner(props: PositionerProps) {
       {positioner}
       {/* After the positioner, so showing it never moves the open popover. */}
       <Show when={ctx.modal() && store.mounted()}>
-        <div
-          role="presentation"
-          data-base-ui-inert=""
-          inert={!store.open()}
-          style={{
-            position: "fixed",
-            inset: "0",
-            "user-select": "none",
-            "-webkit-user-select": "none",
-            "clip-path": store.open()
-              ? cutoutClipPath(store.trigger())
-              : undefined,
-          }}
-        />
+        <InternalBackdrop inert={!store.open()} cutout={store.trigger()} />
       </Show>
     </>
   );

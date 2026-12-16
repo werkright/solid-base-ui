@@ -19,7 +19,8 @@ export default function MenuExtrasFixture() {
       <button id="imperative-open" onClick={() => handle.open("t-b")}>
         open B
       </button>
-      <Menu.Root handle={handle}>
+      {/* A modal menu's backdrop covers the other triggers, like Base UI. */}
+      <Menu.Root handle={handle} modal={false}>
         {(arg) => (
           <Menu.Portal>
             <Menu.Positioner align="start">
@@ -59,10 +60,16 @@ export default function MenuExtrasFixture() {
                 <Menu.List id="filter-list">
                   <Menu.Group id="group-account">
                     <Menu.GroupLabel>Account</Menu.GroupLabel>
-                    <Menu.Item class="item" onClick={() => setPicked("profile")}>
+                    <Menu.Item
+                      class="item"
+                      onClick={() => setPicked("profile")}
+                    >
                       Profile
                     </Menu.Item>
-                    <Menu.Item class="item" onClick={() => setPicked("billing")}>
+                    <Menu.Item
+                      class="item"
+                      onClick={() => setPicked("billing")}
+                    >
                       Billing
                     </Menu.Item>
                   </Menu.Group>
@@ -83,7 +90,10 @@ export default function MenuExtrasFixture() {
           <Menu.Backdrop id="backdrop" />
           <Menu.Positioner sideOffset={8}>
             <Menu.Popup class="popup" id="arrow-menu">
-              <Menu.Arrow id="arrow" style={{ width: "10px", height: "10px", background: "red" }} />
+              <Menu.Arrow
+                id="arrow"
+                style={{ width: "10px", height: "10px", background: "red" }}
+              />
               <Menu.Item class="item">Item</Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>

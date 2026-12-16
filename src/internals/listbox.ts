@@ -77,10 +77,3 @@ export const VISUALLY_HIDDEN_INPUT: JSX.CSSProperties = {
   top: undefined,
   left: undefined,
 };
-
-/** Clip path of a full screen layer with the trigger cut out of it. */
-export function cutoutClipPath(cutout: Element | undefined) {
-  if (!cutout) return undefined;
-  const rect = cutout.getBoundingClientRect();
-  return `polygon(0% 0%,100% 0%,100% 100%,0% 100%,0% 0%,${rect.left}px ${rect.top}px,${rect.left}px ${rect.bottom}px,${rect.right}px ${rect.bottom}px,${rect.right}px ${rect.top}px,${rect.left}px ${rect.top}px)`;
-}

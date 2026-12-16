@@ -44,6 +44,8 @@ export type MenubarContext = {
   hasSubmenuOpen: Accessor<boolean>;
   tabStop: Accessor<HTMLElement | undefined>;
   setTabStop: (element: HTMLElement) => void;
+  /** The menubar element, cut out of a modal menu's backdrop. */
+  element: Accessor<HTMLElement | undefined>;
 };
 
 export const MenubarContext = createContext<MenubarContext | null>(null);

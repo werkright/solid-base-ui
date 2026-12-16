@@ -168,14 +168,18 @@ test.describe("Toast", () => {
       anchorBox.height,
       0,
     );
-    expect(parseFloat(vars["--available-height"]!)).toBeCloseTo(anchorBox.y, 0);
+    // The space above the anchor, less sideOffset 4 and the default collisionPadding 5.
+    expect(parseFloat(vars["--available-height"]!)).toBeCloseTo(
+      anchorBox.y - 9,
+      0,
+    );
     expect(vars["--available-width"]).toMatch(/^\d+(\.\d+)?px$/);
-    // Above the anchor the toast grows from its bottom edge.
+    // Above the anchor the toast grows from the anchor's edge, sideOffset below its own.
     const origin = vars["--transform-origin"]!.split(" ").map(parseFloat);
-    expect(origin[1]).toBeCloseTo(box.height, 0);
+    expect(origin[1]).toBeCloseTo(box.height + 4, 0);
   });
 
-  test("anchored toast flips with collisionPadding, reports the side and clamps the arrow", async ({
+  test("anchored toast flips with collisionPadding, reports the side and stays attached to its anchor", async ({
     fixture,
   }) => {
     const page = await fixture("toast");
@@ -196,10 +200,14 @@ test.describe("Toast", () => {
     expect(box.y).toBeGreaterThanOrEqual(anchorBox.y + anchorBox.height);
     const arrow = edge.locator(".arrow");
     await expect(arrow).toHaveAttribute("data-side", "bottom");
-    // The toast shifted right of the narrow anchor, the arrow keeps its padding from the edge.
-    await expect(arrow).toHaveAttribute("data-uncentered", "");
+    // Like Floating UI's limitShift, a padding this large stops the shift so the toast stays on its anchor.
+    await expect(arrow).not.toHaveAttribute("data-uncentered");
     const arrowBox = (await arrow.boundingBox())!;
-    expect(arrowBox.x - box.x).toBeCloseTo(8, 0);
+    expect(arrowBox.x + arrowBox.width / 2).toBeCloseTo(
+      anchorBox.x + anchorBox.width / 2,
+      0,
+    );
+    expect(box.x).toBeLessThan(0);
     expect(arrowBox.y + arrowBox.height).toBeCloseTo(box.y, 0);
     await expect(edge).not.toHaveAttribute("data-anchor-hidden");
   });

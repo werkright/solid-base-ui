@@ -16,11 +16,14 @@ import { BUTTON_HANDLERS, buttonProps } from "../internals/button";
 import { visuallyHidden } from "../internals/number";
 import {
   Portal as PopupPortal,
-  isClipped,
+  autoUpdate,
+  placePopup,
   type PortalProps,
   type PortalState,
   positionerStyle,
   type Align,
+  type Padding,
+  type Placement,
   type PositionerOptions,
   type Side,
 } from "../internals/popup";
@@ -1067,12 +1070,12 @@ export type ToastPositionerProps = Div &
   PositionerOptions & {
     toast: StoreToast<object>;
     anchor?: Element | null;
-    /** Accepted like Base UI, CSS anchor positioning always collides with the viewport. */
+    /** The area the toast is kept inside, the viewport by default. */
     collisionBoundary?: unknown;
-    /** Accepted like Base UI, the browser keeps tracking the anchor. */
+    /** Stops measuring again on scroll and element resize. */
     disableAnchorTracking?: boolean;
-    /** Space kept between the toast and the viewport edge before it flips. @default 5 */
-    collisionPadding?: number;
+    /** Space kept between the toast and the collision boundary. @default 5 */
+    collisionPadding?: Padding;
     /** Space kept between the arrow and the toast's edges. @default 5 */
     arrowPadding?: number;
     /** Keeps the toast shown while its anchor is scrolled out of view. @default false */
@@ -1086,15 +1089,6 @@ const ARROW_EDGE: Record<Side, string> = {
   right: "right",
   "inline-start": "inset-inline-start",
   "inline-end": "inset-inline-end",
-};
-
-const FAR_MARGIN: Record<Side, string> = {
-  top: "margin-top",
-  bottom: "margin-bottom",
-  left: "margin-left",
-  right: "margin-right",
-  "inline-start": "margin-inline-start",
-  "inline-end": "margin-inline-end",
 };
 
 /** Shows an anchored toast as a manual popover next to `anchor`, placed by CSS anchor positioning. */
@@ -1122,96 +1116,32 @@ export function Positioner(props: ToastPositionerProps) {
   const anchor = () => props.anchor ?? options().anchor ?? null;
   const [element, setElement] = createSignal<HTMLElement>();
   const [arrow, setArrow] = createSignal<HTMLElement>();
-  const [measured, setMeasured] = createSignal<{
-    side: Side;
-    align: Align;
-    anchorHidden: boolean;
-    arrow: JSX.CSSProperties;
-    uncentered: boolean;
-  }>();
+  const [measured, setMeasured] = createSignal<ReturnType<typeof placePopup>>();
 
-  // The browser flips and shifts the popover, so the placement it chose is read back from layout.
+  const placement = (): Placement => {
+    const own = options();
+    return {
+      side: requestedSide(),
+      align: requestedAlign(),
+      sideOffset: props.sideOffset ?? own.sideOffset,
+      alignOffset: props.alignOffset ?? own.alignOffset,
+      collisionAvoidance: props.collisionAvoidance ?? own.collisionAvoidance,
+      positionMethod: props.positionMethod ?? own.positionMethod ?? "absolute",
+      collisionPadding: props.collisionPadding ?? own.collisionPadding,
+      collisionBoundary: props.collisionBoundary ?? own.collisionBoundary,
+      sticky: props.sticky ?? own.sticky,
+      disableAnchorTracking:
+        props.disableAnchorTracking ?? own.disableAnchorTracking,
+      arrowPadding: props.arrowPadding ?? own.arrowPadding,
+    };
+  };
+  let current: Placement = {};
+  createEffect(placement, (value) => {
+    current = value;
+  });
   const measure = (node: HTMLElement, source: Element) => {
-    if (!node.matches(":popover-open")) return;
-    const a = source.getBoundingClientRect();
-    const p = node.getBoundingClientRect();
-    const physical: Side =
-      p.top >= a.bottom - 1
-        ? "bottom"
-        : p.bottom <= a.top + 1
-          ? "top"
-          : p.left >= a.right - 1
-            ? "right"
-            : "left";
-    const wanted = requestedSide();
-    const logical = wanted === "inline-start" || wanted === "inline-end";
-    const rtl = getComputedStyle(node).direction === "rtl";
-    const side: Side =
-      logical && (physical === "left" || physical === "right")
-        ? (physical === "right") !== rtl
-          ? "inline-end"
-          : "inline-start"
-        : physical;
-    const vertical = physical === "top" || physical === "bottom";
-    const [start, end] = vertical
-      ? [p.left - a.left, p.right - a.right]
-      : [p.top - a.top, p.bottom - a.bottom];
-    // Shifting keeps the alignment, only an inline flip swaps start and end.
-    const wantedAlign = requestedAlign();
-    const flipped = vertical && rtl;
-    const atStart = Math.abs(flipped ? end : start) < 1;
-    const atEnd = Math.abs(flipped ? start : end) < 1;
-    const align: Align =
-      wantedAlign === "start" && atEnd && !atStart
-        ? "end"
-        : wantedAlign === "end" && atStart && !atEnd
-          ? "start"
-          : wantedAlign;
-    const anchorHidden = isClipped(source, a);
-    const style = node.style;
-    style.setProperty("--anchor-width", `${a.width}px`);
-    style.setProperty("--anchor-height", `${a.height}px`);
-    style.setProperty(
-      "--available-width",
-      `${physical === "right" ? innerWidth - a.right : physical === "left" ? a.left : innerWidth}px`,
-    );
-    style.setProperty(
-      "--available-height",
-      `${physical === "bottom" ? innerHeight - a.bottom : physical === "top" ? a.top : innerHeight}px`,
-    );
-    const originX =
-      physical === "left"
-        ? p.width
-        : physical === "right"
-          ? 0
-          : a.left + a.width / 2 - p.left;
-    const originY =
-      physical === "top"
-        ? p.height
-        : physical === "bottom"
-          ? 0
-          : a.top + a.height / 2 - p.top;
-    style.setProperty("--transform-origin", `${originX}px ${originY}px`);
-    const arrowElement = arrow();
-    let arrowStyle: JSX.CSSProperties = {};
-    let uncentered = false;
-    if (arrowElement) {
-      const padding = props.arrowPadding ?? options().arrowPadding ?? 5;
-      const size = vertical
-        ? arrowElement.offsetWidth
-        : arrowElement.offsetHeight;
-      const length = vertical ? p.width : p.height;
-      const center = vertical
-        ? a.left + a.width / 2 - p.left - size / 2
-        : a.top + a.height / 2 - p.top - size / 2;
-      const offset = Math.min(
-        Math.max(center, padding),
-        Math.max(padding, length - size - padding),
-      );
-      uncentered = Math.abs(offset - center) > 0.5;
-      arrowStyle = { [vertical ? "left" : "top"]: `${offset}px` };
-    }
-    setMeasured({ side, align, anchorHidden, arrow: arrowStyle, uncentered });
+    if (node.matches(":popover-open"))
+      setMeasured(placePopup(source, node, arrow(), current));
   };
 
   createEffect(
@@ -1219,23 +1149,11 @@ export function Positioner(props: ToastPositionerProps) {
     ({ node, source }) => {
       if (!node || !(source instanceof HTMLElement)) return;
       if (!node.matches(":popover-open")) node.showPopover({ source });
-      let frame = 0;
-      const schedule = () => {
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(() => measure(node, source));
-      };
-      schedule();
-      const observer = new ResizeObserver(schedule);
-      observer.observe(node);
-      observer.observe(source);
-      addEventListener("scroll", schedule, { capture: true, passive: true });
-      addEventListener("resize", schedule, { passive: true });
-      return () => {
-        cancelAnimationFrame(frame);
-        observer.disconnect();
-        removeEventListener("scroll", schedule, { capture: true });
-        removeEventListener("resize", schedule);
-      };
+      return autoUpdate(
+        [node, source],
+        () => measure(node, source),
+        () => !current.disableAnchorTracking,
+      );
     },
   );
   const side = () => measured()?.side ?? requestedSide();
@@ -1263,23 +1181,8 @@ export function Positioner(props: ToastPositionerProps) {
       return props.toast.transitionStatus === "ending" ? "" : undefined;
     },
     get style(): JSX.CSSProperties {
-      const wanted = requestedSide();
       return {
-        ...positionerStyle({
-          side: wanted,
-          align: requestedAlign(),
-          sideOffset: props.sideOffset ?? options().sideOffset ?? 0,
-          alignOffset: props.alignOffset ?? options().alignOffset ?? 0,
-          collisionAvoidance:
-            props.collisionAvoidance ?? options().collisionAvoidance,
-          positionMethod:
-            props.positionMethod ?? options().positionMethod ?? "absolute",
-        }),
-        // The far margin shrinks the space a placement fits in, fallbacks flip it with the side.
-        [FAR_MARGIN[wanted]]:
-          `${props.collisionPadding ?? options().collisionPadding ?? 5}px`,
-        "position-visibility":
-          (props.sticky ?? options().sticky) ? "always" : "anchor-visible",
+        ...positionerStyle(placement()),
         "--toast-index": String(
           props.toast.transitionStatus === "ending"
             ? (meta()?.domIndex ?? -1)

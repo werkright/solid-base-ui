@@ -10,12 +10,14 @@ import {
 } from "solid-js";
 import {
   createPopupStore,
+  placementOf,
   popupAttributes,
   positionerAttributes,
-  positionerStyle,
+  usePlacement,
   type Align,
   type OpenChangeDetails,
   type OpenChangeReason,
+  type Padding,
   type PopupRootProps,
   type PopupState,
   type PopupStore,
@@ -479,7 +481,7 @@ export type AnchoredPositionerProps = Div &
   PositionerOptions & {
     anchor?: unknown;
     collisionBoundary?: unknown;
-    collisionPadding?: unknown;
+    collisionPadding?: Padding;
     sticky?: boolean;
     arrowPadding?: number;
     disableAnchorTracking?: boolean;
@@ -499,28 +501,6 @@ export const positionerKeys = [
   "arrowPadding",
   "disableAnchorTracking",
 ] as const;
-
-/** The core style, except a centered popup spans the whole row, since a `center` track caps its width at the anchor's. */
-export function anchoredStyle(
-  props: PositionerOptions,
-  defaultSide: Side,
-  defaultAlign: Align = "center",
-): JSX.CSSProperties {
-  const side = props.side ?? defaultSide;
-  const align = props.align ?? defaultAlign;
-  const style = positionerStyle({
-    side,
-    align,
-    sideOffset: props.sideOffset ?? 0,
-    alignOffset: props.alignOffset ?? 0,
-    collisionAvoidance: props.collisionAvoidance,
-    positionMethod: props.positionMethod,
-  });
-  const area = style["position-area"];
-  if (align === "center" && typeof area === "string")
-    style["position-area"] = area.replace(/ center$/, " span-all");
-  return style;
-}
 
 type InstantSource = {
   store: PopupStore;
@@ -552,11 +532,8 @@ export function renderPositioner(
       return popup.instant();
     },
   };
-  createEffect(
-    () => props.arrowPadding ?? 5,
-    (padding) => {
-      store.arrowPadding.current = padding;
-    },
+  const style = usePlacement(store, () =>
+    placementOf(props, defaultSide, "center"),
   );
   const own = merge(
     {
@@ -565,7 +542,7 @@ export function renderPositioner(
       role: "presentation",
       ref: store.setPositioner,
       get style() {
-        return anchoredStyle(props, defaultSide);
+        return style();
       },
     },
     internal,

@@ -247,7 +247,10 @@ export default function ExampleAsyncAutocomplete() {
     >
       <label class="label">
         Search movies by name or year
-        <Autocomplete.Input placeholder="e.g. Pulp Fiction or 1994" class="input" />
+        <Autocomplete.Input
+          placeholder="e.g. Pulp Fiction or 1994"
+          class="input"
+        />
       </label>
 
       <Autocomplete.Portal>
@@ -294,10 +297,13 @@ async function searchMovies(
   query: string,
   contains: (item: string, query: string) => boolean,
 ): Promise<{ movies: Movie[]; error: string | null }> {
-  await new Promise((resolve) => setTimeout(resolve, Math.random() * 500 + 100));
+  await new Promise((resolve) =>
+    setTimeout(resolve, Math.random() * 500 + 100),
+  );
   return {
     movies: movies.filter(
-      (movie) => contains(movie.title, query) || contains(String(movie.year), query),
+      (movie) =>
+        contains(movie.title, query) || contains(String(movie.year), query),
     ),
     error: null,
   };
@@ -346,12 +352,12 @@ async function searchMovies(
 
 The `mode` prop decides how the list filters and whether the input completes the highlighted item inline. With `mode="both"` the list filters as you type and the input temporarily shows the item highlighted with the arrow keys. The values follow `aria-autocomplete`.
 
-| Mode | List | Input |
-| :--- | :--- | :--- |
-| `list` | Filtered by the input. | Unchanged while navigating. |
-| `both` | Filtered by the input. | Shows the highlighted item while navigating. |
-| `inline` | Static, not filtered. | Shows the highlighted item while navigating. |
-| `none` | Static, not filtered. | Unchanged while navigating. |
+| Mode     | List                   | Input                                        |
+| :------- | :--------------------- | :------------------------------------------- |
+| `list`   | Filtered by the input. | Unchanged while navigating.                  |
+| `both`   | Filtered by the input. | Shows the highlighted item while navigating. |
+| `inline` | Static, not filtered.  | Shows the highlighted item while navigating. |
+| `none`   | Static, not filtered.  | Unchanged while navigating.                  |
 
 ```tsx
 <Autocomplete.Root items={tags} mode="both">
@@ -395,12 +401,19 @@ export default function ExampleAutocompleteLimit() {
   const filter = Autocomplete.useFilter({ sensitivity: "base" });
   const total = () => {
     const query = value().trim();
-    return query ? tags.filter((tag) => filter.contains(tag.value, query)).length : tags.length;
+    return query
+      ? tags.filter((tag) => filter.contains(tag.value, query)).length
+      : tags.length;
   };
   const hidden = () => Math.max(0, total() - LIMIT);
 
   return (
-    <Autocomplete.Root items={tags} value={value()} onValueChange={setValue} limit={LIMIT}>
+    <Autocomplete.Root
+      items={tags}
+      value={value()}
+      onValueChange={setValue}
+      limit={LIMIT}
+    >
       <label class="label">
         Limit results to 8
         <Autocomplete.Input placeholder="e.g. component" class="input" />
@@ -458,7 +471,11 @@ const commands: CommandGroup[] = [
     value: "Settings",
     items: [
       { id: "theme", label: "Toggle theme", run: () => console.log("theme") },
-      { id: "language", label: "Change language", run: () => console.log("language") },
+      {
+        id: "language",
+        label: "Change language",
+        run: () => console.log("language"),
+      },
     ],
   },
 ];
@@ -466,18 +483,34 @@ const commands: CommandGroup[] = [
 export default function ExampleCommandPalette() {
   return (
     <div class="palette">
-      <Autocomplete.Root open inline items={commands} autoHighlight="always" keepHighlight>
-        <Autocomplete.Input class="input" aria-label="Search commands" placeholder="Search for commands" />
+      <Autocomplete.Root
+        open
+        inline
+        items={commands}
+        autoHighlight="always"
+        keepHighlight
+      >
+        <Autocomplete.Input
+          class="input"
+          aria-label="Search commands"
+          placeholder="Search for commands"
+        />
         <Autocomplete.Empty>
           <div class="empty">No results found.</div>
         </Autocomplete.Empty>
         <Autocomplete.List class="list">
           {(group: CommandGroup) => (
             <Autocomplete.Group items={group.items}>
-              <Autocomplete.GroupLabel class="group-label">{group.value}</Autocomplete.GroupLabel>
+              <Autocomplete.GroupLabel class="group-label">
+                {group.value}
+              </Autocomplete.GroupLabel>
               <Autocomplete.Collection>
                 {(command: Command) => (
-                  <Autocomplete.Item value={command} class="item" onClick={() => command.run()}>
+                  <Autocomplete.Item
+                    value={command}
+                    class="item"
+                    onClick={() => command.run()}
+                  >
                     {command.label}
                   </Autocomplete.Item>
                 )}
@@ -525,42 +558,42 @@ Every part that renders an element also accepts the attributes of that element. 
 
 Groups all parts of the autocomplete. Renders no element of its own. With `name` the input itself is submitted with the form.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| name | `string` | | Identifies the field when a form is submitted. |
-| defaultValue | `string \| number` | | The uncontrolled input value on first render. |
-| value | `string \| number` | | The input value. Use when controlled. |
-| onValueChange | `(value: string, details: Autocomplete.Root.ChangeEventDetails) => void` | | Called when the input value changes. |
-| mode | `"list" \| "both" \| "inline" \| "none"` | `"list"` | How the list filters and whether the input completes the highlighted item inline. |
-| defaultOpen | `boolean` | `false` | Whether the popup is initially open. |
-| open | `boolean` | | Whether the popup is open. Use when controlled. |
-| onOpenChange | `(open: boolean, details: Autocomplete.Root.OpenChangeEventDetails) => void` | | Called when the popup opens or closes. |
-| onOpenChangeComplete | `(open: boolean) => void` | | Called after the open or close animation finished. |
-| actionsRef | `{ current: Autocomplete.Root.Actions \| null }` | | Receives imperative actions. `unmount()` ends the closing phase after `details.preventUnmountOnClose()` was called in `onOpenChange`. `close()` closes the popup. |
-| items | `Item[] \| Group[]` | | The items of the list, flat or as groups with `items`. Nullish entries are not supported. |
-| filteredItems | `Item[] \| Group[]` | | Items to show instead of filtering `items` internally. Must keep the structure of `items`. |
-| filter | `((item: Item, query: string, itemToString?: (item: Item) => string) => boolean) \| null` | `contains` of `useFilter` | Matches an item against the query. `null` disables filtering. |
-| itemToStringValue | `(itemValue: Item) => string` | | Converts an object item to the text written into the input and submitted with the form. |
-| autoHighlight | `boolean \| "always"` | `false` | `true` highlights the first match after the user types. `"always"` keeps the first item highlighted. |
-| keepHighlight | `boolean` | `false` | Whether the highlight stays when the pointer leaves the list. |
-| highlightItemOnHover | `boolean` | `true` | Whether moving the pointer over items highlights them. |
-| onItemHighlighted | `(value: Item \| undefined, details: Autocomplete.Root.HighlightEventDetails) => void` | | Called when an item is highlighted or unhighlighted. `details.reason` is `"keyboard"`, `"pointer"` or `"none"`. |
-| openOnInputClick | `boolean` | `false` | Whether clicking the input opens the popup. |
-| submitOnItemClick | `boolean` | `false` | Whether choosing an item submits the owning form. Useful for a single field search form. |
-| loopFocus | `boolean` | `true` | Whether arrow keys wrap from the last item back to the input and on to the first item. |
-| grid | `boolean` | `false` | Whether items are laid out in rows of a grid. |
-| inline | `boolean` | `false` | Whether the list is rendered inline without a popup. Combine with `open`. |
-| modal | `boolean` | `false` | Whether page scroll is locked while the popup is open. |
-| virtualized | `boolean` | `false` | Whether the items are virtualized externally. |
-| limit | `number` | `-1` | The maximum number of items shown. `-1` shows all. |
-| locale | `Intl.LocalesArgument` | runtime locale | The locale for string comparison. |
-| form | `string` | | The id of the owning form. |
-| disabled | `boolean` | `false` | Whether the component ignores user interaction. |
-| readOnly | `boolean` | `false` | Whether the input is read only. |
-| required | `boolean` | `false` | Whether a value is required before submitting a form. |
-| inputRef | `(element: HTMLInputElement) => void` | | Receives the hidden input element. |
-| id | `string` | | The id of the component. |
-| children | `JSX.Element` | | |
+| Prop                 | Type                                                                                      | Default                   | Description                                                                                                                                                       |
+| :------------------- | :---------------------------------------------------------------------------------------- | :------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| name                 | `string`                                                                                  |                           | Identifies the field when a form is submitted.                                                                                                                    |
+| defaultValue         | `string \| number`                                                                        |                           | The uncontrolled input value on first render.                                                                                                                     |
+| value                | `string \| number`                                                                        |                           | The input value. Use when controlled.                                                                                                                             |
+| onValueChange        | `(value: string, details: Autocomplete.Root.ChangeEventDetails) => void`                  |                           | Called when the input value changes.                                                                                                                              |
+| mode                 | `"list" \| "both" \| "inline" \| "none"`                                                  | `"list"`                  | How the list filters and whether the input completes the highlighted item inline.                                                                                 |
+| defaultOpen          | `boolean`                                                                                 | `false`                   | Whether the popup is initially open.                                                                                                                              |
+| open                 | `boolean`                                                                                 |                           | Whether the popup is open. Use when controlled.                                                                                                                   |
+| onOpenChange         | `(open: boolean, details: Autocomplete.Root.OpenChangeEventDetails) => void`              |                           | Called when the popup opens or closes.                                                                                                                            |
+| onOpenChangeComplete | `(open: boolean) => void`                                                                 |                           | Called after the open or close animation finished.                                                                                                                |
+| actionsRef           | `{ current: Autocomplete.Root.Actions \| null }`                                          |                           | Receives imperative actions. `unmount()` ends the closing phase after `details.preventUnmountOnClose()` was called in `onOpenChange`. `close()` closes the popup. |
+| items                | `Item[] \| Group[]`                                                                       |                           | The items of the list, flat or as groups with `items`. Nullish entries are not supported.                                                                         |
+| filteredItems        | `Item[] \| Group[]`                                                                       |                           | Items to show instead of filtering `items` internally. Must keep the structure of `items`.                                                                        |
+| filter               | `((item: Item, query: string, itemToString?: (item: Item) => string) => boolean) \| null` | `contains` of `useFilter` | Matches an item against the query. `null` disables filtering.                                                                                                     |
+| itemToStringValue    | `(itemValue: Item) => string`                                                             |                           | Converts an object item to the text written into the input and submitted with the form.                                                                           |
+| autoHighlight        | `boolean \| "always"`                                                                     | `false`                   | `true` highlights the first match after the user types. `"always"` keeps the first item highlighted.                                                              |
+| keepHighlight        | `boolean`                                                                                 | `false`                   | Whether the highlight stays when the pointer leaves the list.                                                                                                     |
+| highlightItemOnHover | `boolean`                                                                                 | `true`                    | Whether moving the pointer over items highlights them.                                                                                                            |
+| onItemHighlighted    | `(value: Item \| undefined, details: Autocomplete.Root.HighlightEventDetails) => void`    |                           | Called when an item is highlighted or unhighlighted. `details.reason` is `"keyboard"`, `"pointer"` or `"none"`.                                                   |
+| openOnInputClick     | `boolean`                                                                                 | `false`                   | Whether clicking the input opens the popup.                                                                                                                       |
+| submitOnItemClick    | `boolean`                                                                                 | `false`                   | Whether choosing an item submits the owning form. Useful for a single field search form.                                                                          |
+| loopFocus            | `boolean`                                                                                 | `true`                    | Whether arrow keys wrap from the last item back to the input and on to the first item.                                                                            |
+| grid                 | `boolean`                                                                                 | `false`                   | Whether items are laid out in rows of a grid.                                                                                                                     |
+| inline               | `boolean`                                                                                 | `false`                   | Whether the list is rendered inline without a popup. Combine with `open`.                                                                                         |
+| modal                | `boolean`                                                                                 | `false`                   | Whether page scroll is locked while the popup is open.                                                                                                            |
+| virtualized          | `boolean`                                                                                 | `false`                   | Whether the items are virtualized externally.                                                                                                                     |
+| limit                | `number`                                                                                  | `-1`                      | The maximum number of items shown. `-1` shows all.                                                                                                                |
+| locale               | `Intl.LocalesArgument`                                                                    | runtime locale            | The locale for string comparison.                                                                                                                                 |
+| form                 | `string`                                                                                  |                           | The id of the owning form.                                                                                                                                        |
+| disabled             | `boolean`                                                                                 | `false`                   | Whether the component ignores user interaction.                                                                                                                   |
+| readOnly             | `boolean`                                                                                 | `false`                   | Whether the input is read only.                                                                                                                                   |
+| required             | `boolean`                                                                                 | `false`                   | Whether a value is required before submitting a form.                                                                                                             |
+| inputRef             | `(element: HTMLInputElement) => void`                                                     |                           | Receives the hidden input element.                                                                                                                                |
+| id                   | `string`                                                                                  |                           | The id of the component.                                                                                                                                          |
+| children             | `JSX.Element`                                                                             |                           |                                                                                                                                                                   |
 
 The event details and reasons are the same as for [Combobox](./combobox.md#root).
 
@@ -568,35 +601,35 @@ The event details and reasons are the same as for [Combobox](./combobox.md#root)
 
 Renders the current input value. Renders no element.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| children | `JSX.Element \| ((value: string) => JSX.Element)` | | Custom content, or a function of the input value. Without it the value is shown. |
+| Prop     | Type                                              | Default | Description                                                                      |
+| :------- | :------------------------------------------------ | :------ | :------------------------------------------------------------------------------- |
+| children | `JSX.Element \| ((value: string) => JSX.Element)` |         | Custom content, or a function of the input value. Without it the value is shown. |
 
 ### Shared parts
 
 The other parts are the Combobox parts and take the same props, data attributes and CSS variables. See the [Combobox API reference](./combobox.md#api-reference).
 
-| Part | Renders | Notes |
-| :--- | :--- | :--- |
-| Input | `<input role="combobox">` | Carries `name` and `required`, sets `data-required`. Prop `disabled`. |
-| InputGroup | `<div role="group">` | Anchors the popup when present. |
-| Trigger | `<button>` | Props `disabled`, `nativeButton`. Sets `data-required`. |
-| Icon | `<span>` | Shows `▼` without children. |
-| Clear | `<button>` | Clears the input. Props `disabled`, `nativeButton`, `keepMounted`. |
-| Portal | `<div data-base-ui-portal>` | Props `container`, `keepMounted`, `class`, `style`, `render`. |
-| Backdrop | `<div>` | |
-| Positioner | `<div popover="manual">` | Props `side`, `sideOffset`, `align`, `alignOffset`, `collisionAvoidance`, `positionMethod`, `anchor`, `arrowPadding`. Sets `data-anchor-hidden`. |
-| Popup | `<div>` | Props `initialFocus`, `finalFocus`. Sets `data-anchor-hidden`. |
-| Arrow | `<div>` | Sets `data-uncentered`. |
-| Status | `<div role="status">` | |
-| Empty | `<div role="status">` | Children shown only while the list is empty. |
-| List | `<div role="listbox">` | Function child rendered per filtered item. |
-| Collection | nothing | Function child rendered per item. |
-| Row | `<div role="row">` | |
-| Item | `<div role="option">` | Props `value`, `index`, `disabled`, `onClick`. Sets `data-highlighted` and `data-disabled`, never `data-selected`. |
-| Group | `<div role="group">` | Prop `items`. |
-| GroupLabel | `<div>` | |
-| Separator | `<div role="presentation">` | Prop `orientation`. |
+| Part       | Renders                     | Notes                                                                                                                                            |
+| :--------- | :-------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input      | `<input role="combobox">`   | Carries `name` and `required`, sets `data-required`. Prop `disabled`.                                                                            |
+| InputGroup | `<div role="group">`        | Anchors the popup when present.                                                                                                                  |
+| Trigger    | `<button>`                  | Props `disabled`, `nativeButton`. Sets `data-required`.                                                                                          |
+| Icon       | `<span>`                    | Shows `▼` without children.                                                                                                                      |
+| Clear      | `<button>`                  | Clears the input. Props `disabled`, `nativeButton`, `keepMounted`.                                                                               |
+| Portal     | `<div data-base-ui-portal>` | Props `container`, `keepMounted`, `class`, `style`, `render`.                                                                                    |
+| Backdrop   | `<div>`                     |                                                                                                                                                  |
+| Positioner | `<div popover="manual">`    | Props `side`, `sideOffset`, `align`, `alignOffset`, `collisionAvoidance`, `positionMethod`, `anchor`, `arrowPadding`. Sets `data-anchor-hidden`. |
+| Popup      | `<div>`                     | Props `initialFocus`, `finalFocus`. Sets `data-anchor-hidden`.                                                                                   |
+| Arrow      | `<div>`                     | Sets `data-uncentered`.                                                                                                                          |
+| Status     | `<div role="status">`       |                                                                                                                                                  |
+| Empty      | `<div role="status">`       | Children shown only while the list is empty.                                                                                                     |
+| List       | `<div role="listbox">`      | Function child rendered per filtered item.                                                                                                       |
+| Collection | nothing                     | Function child rendered per item.                                                                                                                |
+| Row        | `<div role="row">`          |                                                                                                                                                  |
+| Item       | `<div role="option">`       | Props `value`, `index`, `disabled`, `onClick`. Sets `data-highlighted` and `data-disabled`, never `data-selected`.                               |
+| Group      | `<div role="group">`        | Prop `items`.                                                                                                                                    |
+| GroupLabel | `<div>`                     |                                                                                                                                                  |
+| Separator  | `<div role="presentation">` | Prop `orientation`.                                                                                                                              |
 
 ## Utilities
 
@@ -622,7 +655,7 @@ Returns an accessor of the internally filtered items. Call it inside `Autocomple
 - `value` and `defaultValue` accept `string` or `number`, not `string[]`.
 - `Autocomplete.useFilteredItems()` returns an accessor instead of an array.
 - `actionsRef` is a plain `{ current }` object and `inputRef` is a ref callback. `Portal` takes an element, a shadow root or a function returning one as `container`, not a ref object.
-- Positioning uses CSS anchor positioning in the top layer instead of Floating UI. `sideOffset` and `alignOffset` take numbers only. `collisionPadding`, `collisionBoundary`, `sticky` and `disableAnchorTracking` are accepted but have no effect.
+- Positioning uses CSS anchor positioning in the top layer instead of Floating UI. `sideOffset` and `alignOffset` take numbers only. The browser flips sides through `position-try-fallbacks`, then a measure pass shifts the popup into `collisionBoundary` less `collisionPadding` like Floating UI's `shift` and `limitShift`, and moves the arrow and `--transform-origin` with it. `collisionAvoidance.align` set to `"flip"` shifts like `"shift"` and only swaps start and end when the browser's inline flip fits, `fallbackAxisSide` is not supported, and `disableAnchorTracking` only pauses the measure pass because the browser always tracks the anchor.
 - The state of `InputGroup` and `Trigger` also carries `placeholder`, and the `Item` state carries `selected` (always `false`). Both come from the shared Combobox parts, Base UI does not expose them on Autocomplete.
 - `modal` locks page scroll. Blocking pointer interaction outside the popup is not documented for this package.
 - Solid has no `React.memo`. Item renderers are already created once per item, so the memoizing advice from Base UI does not apply. The async example uses signals instead of React transitions.

@@ -24,7 +24,8 @@ import {
   popupState,
   positionerAttributes,
   positionerState,
-  positionerStyle,
+  placementOf,
+  usePlacement,
   type Align,
   type PopupState,
   type PositionerOptions,
@@ -1266,11 +1267,8 @@ export function Positioner(props: PositionerProps) {
     "arrowPadding",
     "disableAnchorTracking",
   );
-  createEffect(
-    () => props.arrowPadding ?? 5,
-    (padding) => {
-      popup.arrowPadding.current = padding;
-    },
+  const style = usePlacement(popup, () =>
+    placementOf(props, "bottom", "center"),
   );
 
   const anchor = {
@@ -1322,14 +1320,7 @@ export function Positioner(props: PositionerProps) {
             return !popup.open();
           },
           get style() {
-            return positionerStyle({
-              side: props.side ?? "bottom",
-              align: props.align ?? "center",
-              sideOffset: props.sideOffset ?? 0,
-              alignOffset: props.alignOffset ?? 0,
-              collisionAvoidance: props.collisionAvoidance,
-              positionMethod: props.positionMethod,
-            });
+            return style();
           },
         },
       })}

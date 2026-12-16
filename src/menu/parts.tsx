@@ -36,12 +36,15 @@ import {
   popupState,
   positionerAttributes,
   positionerState,
-  positionerStyle,
+  placementOf,
+  usePlacement,
+  InternalBackdrop,
   type Align,
   type OpenChangeReason,
   type PopupState,
   type PositionerOptions,
   type PositionerState,
+  type Padding,
   type Side,
 } from "../internals/popup";
 import {
@@ -396,7 +399,7 @@ export type PositionerProps = Div &
   PositionerOptions & {
     anchor?: unknown;
     collisionBoundary?: unknown;
-    collisionPadding?: number;
+    collisionPadding?: Padding;
     sticky?: boolean;
     arrowPadding?: number;
     disableAnchorTracking?: boolean;
@@ -419,12 +422,6 @@ export function Positioner(props: PositionerProps) {
     "sticky",
     "arrowPadding",
     "disableAnchorTracking",
-  );
-  createEffect(
-    () => props.arrowPadding ?? 5,
-    (padding) => {
-      store.arrowPadding.current = padding;
-    },
   );
   const state: MenuPositionerState = merge(positionerState(store), {
     nested: menu.nested,
@@ -455,6 +452,20 @@ export function Positioner(props: PositionerProps) {
       menu.pointerShift.current = shift;
     },
   );
+  const style = usePlacement(store, () => ({
+    ...placementOf(props, side(), align()),
+    sideOffset: pointer() ? 0 : props.sideOffset,
+    alignOffset: pointer() ? 0 : props.alignOffset,
+    positionMethod: menu.contextMenu ? "fixed" : props.positionMethod,
+    arrowPadding: menu.contextMenu ? 0 : props.arrowPadding,
+    // Base UI shifts a context menu on both axes unless its side flips.
+    shiftSide:
+      menu.contextMenu &&
+      !(
+        typeof props.collisionAvoidance === "object" &&
+        props.collisionAvoidance.side === "flip"
+      ),
+  }));
   return (
     <>
       {renderElement("div", rest, {
@@ -469,17 +480,24 @@ export function Positioner(props: PositionerProps) {
           role: "presentation",
           ref: store.setPositioner,
           get style() {
-            return positionerStyle({
-              side: side(),
-              align: align(),
-              sideOffset: pointer() ? 0 : (props.sideOffset ?? 0),
-              alignOffset: pointer() ? 0 : (props.alignOffset ?? 0),
-              collisionAvoidance: props.collisionAvoidance,
-              positionMethod: menu.contextMenu ? "fixed" : props.positionMethod,
-            });
+            return style();
           },
         },
       })}
+      {/* After the positioner, so showing it never moves the open popover. */}
+      <Show when={menu.modal() && store.mounted()}>
+        <InternalBackdrop
+          inert={!store.open()}
+          cutout={
+            menu.contextMenu
+              ? undefined
+              : (menu.menubar?.element() ?? store.trigger())
+          }
+          onContextMenu={
+            menu.contextMenu ? (event) => event.preventDefault() : undefined
+          }
+        />
+      </Show>
     </>
   );
 }

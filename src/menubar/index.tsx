@@ -30,6 +30,7 @@ export function Menubar(props: MenubarProps) {
     ownedWrite: true,
   });
   const [tabStop, setTabStop] = createSignal<HTMLElement>();
+  const [element, setElement] = createSignal<HTMLElement>();
   let root: HTMLElement | undefined;
   const triggers = () =>
     root
@@ -53,7 +54,8 @@ export function Menubar(props: MenubarProps) {
     },
     hasSubmenuOpen,
     tabStop,
-    setTabStop: (element) => setTabStop(() => element),
+    setTabStop: (target) => setTabStop(() => target),
+    element,
   };
   onSettled(() => {
     const first = triggers()[0];
@@ -121,7 +123,10 @@ export function Menubar(props: MenubarProps) {
           get "aria-orientation"() {
             return bar.orientation();
           },
-          ref: (element: HTMLElement) => (root = element),
+          ref: (target: HTMLElement) => {
+            root = target;
+            setElement(() => target);
+          },
           onKeyDown,
         },
       })}

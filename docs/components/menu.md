@@ -33,7 +33,13 @@ export default function ExampleMenu() {
 
 function CaretDownIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" style={{ display: "block" }}>
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      style={{ display: "block" }}
+    >
       <path d="M12 6H4l4 4.5z" />
     </svg>
   );
@@ -259,7 +265,9 @@ export default function ViewMenu() {
             <Menu.Separator class="menu-separator" />
 
             <Menu.Group>
-              <Menu.GroupLabel class="menu-group-label">Workspace</Menu.GroupLabel>
+              <Menu.GroupLabel class="menu-group-label">
+                Workspace
+              </Menu.GroupLabel>
               <Menu.CheckboxItem
                 class="menu-check-item"
                 checked={showMinimap()}
@@ -290,7 +298,14 @@ export default function ViewMenu() {
 
 function CheckIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" style={{ display: "block" }}>
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      style={{ display: "block" }}
+    >
       <path d="m2.5 8.5 4 4 7-9" />
     </svg>
   );
@@ -378,7 +393,11 @@ Nest another menu inside the popup with `<Menu.SubmenuRoot>`. `<Menu.SubmenuTrig
             <CaretRightIcon />
           </Menu.SubmenuTrigger>
           <Menu.Portal>
-            <Menu.Positioner class="menu-positioner" sideOffset={-4} alignOffset={-4}>
+            <Menu.Positioner
+              class="menu-positioner"
+              sideOffset={-4}
+              alignOffset={-4}
+            >
               <Menu.Popup class="menu-popup">
                 <Menu.Item class="menu-item">Get Up!</Menu.Item>
                 <Menu.Item class="menu-item">Inside Out</Menu.Item>
@@ -395,11 +414,17 @@ Nest another menu inside the popup with `<Menu.SubmenuRoot>`. `<Menu.SubmenuTrig
       </Menu.Popup>
     </Menu.Positioner>
   </Menu.Portal>
-</Menu.Root>
+</Menu.Root>;
 
 function CaretRightIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" style={{ display: "block" }}>
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      style={{ display: "block" }}
+    >
       <path d="M6 12V4l4.5 4z" />
     </svg>
   );
@@ -459,13 +484,18 @@ function ExampleMenu() {
         <Menu.Portal>
           <Menu.Positioner>
             <Menu.Popup>
-              <Menu.Item onClick={() => setDialogOpen(true)}>Open dialog</Menu.Item>
+              <Menu.Item onClick={() => setDialogOpen(true)}>
+                Open dialog
+              </Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>
       </Menu.Root>
 
-      <Dialog.Root open={dialogOpen()} onOpenChange={(open) => setDialogOpen(open)}>
+      <Dialog.Root
+        open={dialogOpen()}
+        onOpenChange={(open) => setDialogOpen(open)}
+      >
         <Dialog.Portal>
           <Dialog.Backdrop />
           <Dialog.Popup>{/* Rest of the dialog */}</Dialog.Popup>
@@ -549,8 +579,12 @@ export default function ControlledMenu() {
 
   return (
     <>
-      <Menu.Trigger handle={demoMenu} id="menu-trigger-1">Library</Menu.Trigger>
-      <Menu.Trigger handle={demoMenu} id="menu-trigger-2">Playback</Menu.Trigger>
+      <Menu.Trigger handle={demoMenu} id="menu-trigger-1">
+        Library
+      </Menu.Trigger>
+      <Menu.Trigger handle={demoMenu} id="menu-trigger-2">
+        Playback
+      </Menu.Trigger>
       <button
         type="button"
         onClick={() => {
@@ -656,9 +690,14 @@ For external filtering, pass `filter={null}`, control the query, and render the 
 ```tsx
 const filter = Menu.useFilter();
 const [query, setQuery] = createSignal("");
-const results = () => actions.filter((action) => filter.contains(action.label, query()));
+const results = () =>
+  actions.filter((action) => filter.contains(action.label, query()));
 
-<Menu.FilterProvider filter={null} value={query()} onValueChange={(value) => setQuery(value)}>
+<Menu.FilterProvider
+  filter={null}
+  value={query()}
+  onValueChange={(value) => setQuery(value)}
+>
   <Menu.Root>{/* render results() */}</Menu.Root>
 </Menu.FilterProvider>;
 ```
@@ -679,38 +718,38 @@ Every part also accepts the attributes of the element it renders. `class` and `s
 
 Makes the `Menu.Root` or `Menu.SubmenuRoot` directly inside it filterable. Renders no element.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| defaultValue | `string` | `""` | The initial query when uncontrolled. |
-| value | `string` | | The controlled query. |
-| onValueChange | `(value: string, details: Menu.FilterProvider.ChangeEventDetails) => void` | | Called when the query changes. Reasons are `"input-change"`, `"input-clear"`, `"clear-press"` and `"popup-close"`. |
-| autoHighlight | `boolean \| "always"` | `false` | Highlights the first match while filtering, or always with `"always"`. |
-| filter | `((text: string, query: string) => boolean) \| null` | | Custom matching. `null` turns built in filtering off. |
-| locale | `Intl.LocalesArgument` | runtime locale | The locale for the default matching. |
-| children | `JSX.Element` | | |
+| Prop          | Type                                                                       | Default        | Description                                                                                                        |
+| :------------ | :------------------------------------------------------------------------- | :------------- | :----------------------------------------------------------------------------------------------------------------- |
+| defaultValue  | `string`                                                                   | `""`           | The initial query when uncontrolled.                                                                               |
+| value         | `string`                                                                   |                | The controlled query.                                                                                              |
+| onValueChange | `(value: string, details: Menu.FilterProvider.ChangeEventDetails) => void` |                | Called when the query changes. Reasons are `"input-change"`, `"input-clear"`, `"clear-press"` and `"popup-close"`. |
+| autoHighlight | `boolean \| "always"`                                                      | `false`        | Highlights the first match while filtering, or always with `"always"`.                                             |
+| filter        | `((text: string, query: string) => boolean) \| null`                       |                | Custom matching. `null` turns built in filtering off.                                                              |
+| locale        | `Intl.LocalesArgument`                                                     | runtime locale | The locale for the default matching.                                                                               |
+| children      | `JSX.Element`                                                              |                |                                                                                                                    |
 
 ### Root
 
 Groups all parts of the menu. Renders no element.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| defaultOpen | `boolean` | `false` | Whether the menu is initially open. |
-| open | `boolean` | | Whether the menu is open, for controlled use. |
-| onOpenChange | `(open: boolean, details: Menu.Root.ChangeEventDetails) => void` | | Called when the menu opens or closes. |
-| onOpenChangeComplete | `(open: boolean) => void` | | Called after the open or close animation ends. |
-| onItemHighlighted | `(item: HTMLElement \| undefined, details: Menu.Root.HighlightEventDetails) => void` | | Called when the highlighted item changes. |
-| highlightItemOnHover | `boolean` | `true` | Whether moving the pointer over an item highlights it. |
-| closeParentOnEsc | `boolean` | `false` | In a submenu, whether Escape closes the whole menu tree instead of only the submenu. |
-| loopFocus | `boolean` | `true` | Whether keyboard focus wraps around at the ends of the list. |
-| modal | `boolean` | `true` | Whether the menu locks page scroll while open. A menu opened on hover is never modal. |
-| disabled | `boolean` | `false` | Whether the menu is disabled. |
-| orientation | `"vertical" \| "horizontal"` | `"vertical"` | The visual orientation, which decides the arrow keys. |
-| actionsRef | `{ current: Menu.Root.Actions \| null }` | | Receives `close()` and `unmount()` for imperative control. |
-| handle | `Menu.Handle<Payload>` | | Connects detached triggers. |
-| triggerId | `string \| null` | | The id of the active trigger, for controlled use. |
-| defaultTriggerId | `string \| null` | | The id of the initially active trigger. |
-| children | `JSX.Element \| ((arg: { payload: Payload \| undefined }) => JSX.Element)` | | Content, or a function of the active trigger's payload. |
+| Prop                 | Type                                                                                 | Default      | Description                                                                                                                                                                                                        |
+| :------------------- | :----------------------------------------------------------------------------------- | :----------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| defaultOpen          | `boolean`                                                                            | `false`      | Whether the menu is initially open.                                                                                                                                                                                |
+| open                 | `boolean`                                                                            |              | Whether the menu is open, for controlled use.                                                                                                                                                                      |
+| onOpenChange         | `(open: boolean, details: Menu.Root.ChangeEventDetails) => void`                     |              | Called when the menu opens or closes.                                                                                                                                                                              |
+| onOpenChangeComplete | `(open: boolean) => void`                                                            |              | Called after the open or close animation ends.                                                                                                                                                                     |
+| onItemHighlighted    | `(item: HTMLElement \| undefined, details: Menu.Root.HighlightEventDetails) => void` |              | Called when the highlighted item changes.                                                                                                                                                                          |
+| highlightItemOnHover | `boolean`                                                                            | `true`       | Whether moving the pointer over an item highlights it.                                                                                                                                                             |
+| closeParentOnEsc     | `boolean`                                                                            | `false`      | In a submenu, whether Escape closes the whole menu tree instead of only the submenu.                                                                                                                               |
+| loopFocus            | `boolean`                                                                            | `true`       | Whether keyboard focus wraps around at the ends of the list.                                                                                                                                                       |
+| modal                | `boolean`                                                                            | `true`       | Whether the menu is modal while open. Page scroll is locked and an internal backdrop under the popup takes every pointer press and hover outside it, except on the trigger. A menu opened on hover is never modal. |
+| disabled             | `boolean`                                                                            | `false`      | Whether the menu is disabled.                                                                                                                                                                                      |
+| orientation          | `"vertical" \| "horizontal"`                                                         | `"vertical"` | The visual orientation, which decides the arrow keys.                                                                                                                                                              |
+| actionsRef           | `{ current: Menu.Root.Actions \| null }`                                             |              | Receives `close()` and `unmount()` for imperative control.                                                                                                                                                         |
+| handle               | `Menu.Handle<Payload>`                                                               |              | Connects detached triggers.                                                                                                                                                                                        |
+| triggerId            | `string \| null`                                                                     |              | The id of the active trigger, for controlled use.                                                                                                                                                                  |
+| defaultTriggerId     | `string \| null`                                                                     |              | The id of the initially active trigger.                                                                                                                                                                            |
+| children             | `JSX.Element \| ((arg: { payload: Payload \| undefined }) => JSX.Element)`           |              | Content, or a function of the active trigger's payload.                                                                                                                                                            |
 
 `Menu.Root.ChangeEventDetails` has `reason`, `event`, `trigger`, `cancel()`, `allowPropagation()`, `isCanceled`, `isPropagationAllowed` and `preventUnmountOnClose()`. Reasons are `"trigger-press"`, `"trigger-hover"`, `"trigger-focus"`, `"outside-press"`, `"item-press"`, `"close-press"`, `"focus-out"`, `"escape-key"`, `"list-navigation"`, `"sibling-open"`, `"imperative-action"`, `"cancel-open"`, `"window-resize"` and `"none"`.
 
@@ -720,21 +759,21 @@ Groups all parts of the menu. Renders no element.
 
 A button that opens the menu. Renders a `<button>` element.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| handle | `Menu.Handle<Payload>` | | Connects a trigger outside `Menu.Root`. |
-| payload | `Payload` | | Data passed to the root's function child while this trigger is active. |
-| openOnHover | `boolean` | | Whether the menu opens when the pointer rests on the trigger. |
-| delay | `number` | `100` | Milliseconds before a hover opens the menu. |
-| closeDelay | `number` | `0` | Milliseconds before the menu closes after the pointer leaves. |
-| disabled | `boolean` | `false` | Whether the trigger ignores interaction. |
-| nativeButton | `boolean` | `true` | Set to `false` when `render` swaps in an element that is not a `<button>`. |
+| Prop         | Type                   | Default | Description                                                                |
+| :----------- | :--------------------- | :------ | :------------------------------------------------------------------------- |
+| handle       | `Menu.Handle<Payload>` |         | Connects a trigger outside `Menu.Root`.                                    |
+| payload      | `Payload`              |         | Data passed to the root's function child while this trigger is active.     |
+| openOnHover  | `boolean`              |         | Whether the menu opens when the pointer rests on the trigger.              |
+| delay        | `number`               | `100`   | Milliseconds before a hover opens the menu.                                |
+| closeDelay   | `number`               | `0`     | Milliseconds before the menu closes after the pointer leaves.              |
+| disabled     | `boolean`              | `false` | Whether the trigger ignores interaction.                                   |
+| nativeButton | `boolean`              | `true`  | Set to `false` when `render` swaps in an element that is not a `<button>`. |
 
-| Attribute | Description |
-| :--- | :--- |
-| data-popup-open | Present when the menu is open. |
-| data-pressed | Present when the menu is open. |
-| data-disabled | Present when the trigger is disabled. |
+| Attribute       | Description                           |
+| :-------------- | :------------------------------------ |
+| data-popup-open | Present when the menu is open.        |
+| data-pressed    | Present when the menu is open.        |
+| data-disabled   | Present when the trigger is disabled. |
 
 State is `{ open: boolean; disabled: boolean }`.
 
@@ -742,13 +781,13 @@ State is `{ open: boolean; disabled: boolean }`.
 
 A portal element that moves the popup to a different part of the DOM. By default it is appended to `<body>`. Renders a `<div>` element with `data-base-ui-portal`. Nothing is rendered on the server.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| container | `Element \| ShadowRoot \| (() => Element \| ShadowRoot)` | `document.body` | Where to mount the popup instead. |
-| keepMounted | `boolean` | `false` | Accepted for compatibility. The positioner always stays mounted, see the differences below. |
-| class | `string \| ((state: Menu.Portal.State) => string \| undefined)` | | CSS class applied to the element, or a function of the state. |
-| style | `JSX.CSSProperties \| ((state: Menu.Portal.State) => JSX.CSSProperties \| undefined)` | | Style applied to the element, or a function of the state. |
-| render | `((props, state: Menu.Portal.State) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | | Replaces the element. |
+| Prop        | Type                                                                                               | Default         | Description                                                                                 |
+| :---------- | :------------------------------------------------------------------------------------------------- | :-------------- | :------------------------------------------------------------------------------------------ |
+| container   | `Element \| ShadowRoot \| (() => Element \| ShadowRoot)`                                           | `document.body` | Where to mount the popup instead.                                                           |
+| keepMounted | `boolean`                                                                                          | `false`         | Accepted for compatibility. The positioner always stays mounted, see the differences below. |
+| class       | `string \| ((state: Menu.Portal.State) => string \| undefined)`                                    |                 | CSS class applied to the element, or a function of the state.                               |
+| style       | `JSX.CSSProperties \| ((state: Menu.Portal.State) => JSX.CSSProperties \| undefined)`              |                 | Style applied to the element, or a function of the state.                                   |
+| render      | `((props, state: Menu.Portal.State) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` |                 | Replaces the element.                                                                       |
 
 `Menu.Portal.State` is an empty object.
 
@@ -756,50 +795,50 @@ A portal element that moves the popup to a different part of the DOM. By default
 
 An overlay beneath the popup. Renders a `<div>` element.
 
-| Attribute | Description |
-| :--- | :--- |
-| data-open | Present when the menu is open. |
-| data-closed | Present when the menu is closed. |
+| Attribute           | Description                                |
+| :------------------ | :----------------------------------------- |
+| data-open           | Present when the menu is open.             |
+| data-closed         | Present when the menu is closed.           |
 | data-starting-style | Present when the menu begins animating in. |
-| data-ending-style | Present when the menu is animating out. |
+| data-ending-style   | Present when the menu is animating out.    |
 
 ### Positioner
 
 Positions the popup against the trigger with CSS anchor positioning. Renders a `<div popover="manual">` element.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| side | `"top" \| "bottom" \| "left" \| "right" \| "inline-start" \| "inline-end"` | `"bottom"` | The side of the anchor to place the popup on. Submenus and menus in a vertical menubar default to `"inline-end"`. May flip on collision. |
-| sideOffset | `number` | `0` | Distance between the anchor and the popup in pixels. |
-| align | `"start" \| "center" \| "end"` | `"center"` | Alignment along the side. Submenus and menubar menus default to `"start"`. |
-| alignOffset | `number` | `0` | Extra offset along the alignment axis in pixels. |
-| collisionAvoidance | `{ side?: "flip" \| "none"; align?: "shift" \| "flip" \| "none" } \| "none"` | | `"none"` or `{ side: "none" }` turns off flipping. |
-| positionMethod | `"absolute" \| "fixed"` | `"fixed"` | The CSS `position` of the positioner. |
-| arrowPadding | `number` | `5` | Minimum distance between the arrow and the popup's edges in pixels. |
-| anchor | `unknown` | | Accepted for compatibility, has no effect. |
-| collisionBoundary | `unknown` | | Accepted for compatibility, has no effect. |
-| collisionPadding | `number` | | Accepted for compatibility, has no effect. |
-| sticky | `boolean` | | Accepted for compatibility, has no effect. |
-| disableAnchorTracking | `boolean` | | Accepted for compatibility, has no effect. |
+| Prop                  | Type                                                                                                      | Default                | Description                                                                                                                                                                                        |
+| :-------------------- | :-------------------------------------------------------------------------------------------------------- | :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| side                  | `"top" \| "bottom" \| "left" \| "right" \| "inline-start" \| "inline-end"`                                | `"bottom"`             | The side of the anchor to place the popup on. Submenus and menus in a vertical menubar default to `"inline-end"`. May flip on collision.                                                           |
+| sideOffset            | `number`                                                                                                  | `0`                    | Distance between the anchor and the popup in pixels.                                                                                                                                               |
+| align                 | `"start" \| "center" \| "end"`                                                                            | `"center"`             | Alignment along the side. Submenus and menubar menus default to `"start"`.                                                                                                                         |
+| alignOffset           | `number`                                                                                                  | `0`                    | Extra offset along the alignment axis in pixels.                                                                                                                                                   |
+| collisionAvoidance    | `{ side?: "flip" \| "shift" \| "none"; align?: "shift" \| "flip" \| "none" } \| "none"`                   |                        | `side` flips to the opposite side (default), shifts along the side axis or does neither. `align` other than `"none"` shifts the popup along the anchor into the boundary. `"none"` turns off both. |
+| positionMethod        | `"absolute" \| "fixed"`                                                                                   | `"fixed"`              | The CSS `position` of the positioner.                                                                                                                                                              |
+| arrowPadding          | `number`                                                                                                  | `5`                    | Minimum distance between the arrow and the popup's edges in pixels.                                                                                                                                |
+| anchor                | `unknown`                                                                                                 |                        | Accepted for compatibility, has no effect.                                                                                                                                                         |
+| collisionBoundary     | `Element \| Element[] \| { x: number; y: number; width: number; height: number } \| "clipping-ancestors"` | `"clipping-ancestors"` | The area the popup is shifted into, cut to the viewport.                                                                                                                                           |
+| collisionPadding      | `number \| { top?: number; right?: number; bottom?: number; left?: number }`                              | `5`                    | Space kept between the popup and the boundary edges, when shifting and before flipping.                                                                                                            |
+| sticky                | `boolean`                                                                                                 | `false`                | Keeps the popup in view after its anchor scrolls out of view. Otherwise it leaves with the anchor.                                                                                                 |
+| disableAnchorTracking | `boolean`                                                                                                 | `false`                | Stops measuring again on scroll and element resize. The browser still moves the popup with its anchor, only the shift and the CSS variables keep their last values.                                |
 
-| Attribute | Description |
-| :--- | :--- |
-| data-open | Present when the menu is open. |
-| data-closed | Present when the menu is closed. |
-| data-side | The side the popup is placed on. |
-| data-align | The alignment along the side. |
-| data-anchor-hidden | Present when the anchor is scrolled out of view or clipped by an ancestor. |
-| data-instant | Present when animations should be instant, with the value `"click"`, `"dismiss"`, `"group"` or `"trigger-change"`. |
+| Attribute          | Description                                                                                                        |
+| :----------------- | :----------------------------------------------------------------------------------------------------------------- |
+| data-open          | Present when the menu is open.                                                                                     |
+| data-closed        | Present when the menu is closed.                                                                                   |
+| data-side          | The side the popup is placed on.                                                                                   |
+| data-align         | The alignment along the side.                                                                                      |
+| data-anchor-hidden | Present when the anchor is scrolled out of view or clipped by an ancestor.                                         |
+| data-instant       | Present when animations should be instant, with the value `"click"`, `"dismiss"`, `"group"` or `"trigger-change"`. |
 
-| CSS variable | Description |
-| :--- | :--- |
-| `--anchor-width` | The anchor's width. |
-| `--anchor-height` | The anchor's height. |
-| `--available-width` | The width available between the anchor and the edge of the viewport. |
-| `--available-height` | The height available between the anchor and the edge of the viewport. |
-| `--positioner-width` | The positioner's width. Use it as `width` when animating size changes. |
+| CSS variable          | Description                                                              |
+| :-------------------- | :----------------------------------------------------------------------- |
+| `--anchor-width`      | The anchor's width.                                                      |
+| `--anchor-height`     | The anchor's height.                                                     |
+| `--available-width`   | The width available between the anchor and the edge of the viewport.     |
+| `--available-height`  | The height available between the anchor and the edge of the viewport.    |
+| `--positioner-width`  | The positioner's width. Use it as `width` when animating size changes.   |
 | `--positioner-height` | The positioner's height. Use it as `height` when animating size changes. |
-| `--transform-origin` | The point the popup grows from, for animations. |
+| `--transform-origin`  | The point the popup grows from, for animations.                          |
 
 State is `{ open, side, align, anchorHidden, nested, instant }`. `nested` is `true` in a submenu.
 
@@ -807,15 +846,15 @@ State is `{ open, side, align, anchorHidden, nested, instant }`. `nested` is `tr
 
 The container for the menu items. Renders a `<div>` element with `role="menu"`, or `role="presentation"` when a `Menu.List` holds the items.
 
-| Attribute | Description |
-| :--- | :--- |
-| data-open | Present when the menu is open. |
-| data-closed | Present when the menu is closed. |
-| data-side | The side the popup is placed on. |
-| data-align | The alignment along the side. |
-| data-instant | Present when animations should be instant, see Positioner. |
-| data-starting-style | Present when the menu begins animating in. |
-| data-ending-style | Present when the menu is animating out. |
+| Attribute           | Description                                                |
+| :------------------ | :--------------------------------------------------------- |
+| data-open           | Present when the menu is open.                             |
+| data-closed         | Present when the menu is closed.                           |
+| data-side           | The side the popup is placed on.                           |
+| data-align          | The alignment along the side.                              |
+| data-instant        | Present when animations should be instant, see Positioner. |
+| data-starting-style | Present when the menu begins animating in.                 |
+| data-ending-style   | Present when the menu is animating out.                    |
 
 State is `{ open, side, align, transitionStatus, nested, instant }`.
 
@@ -823,50 +862,50 @@ State is `{ open, side, align, transitionStatus, nested, instant }`.
 
 Animates between the contents of different triggers. Renders a `<div>` element.
 
-| Attribute | Description |
-| :--- | :--- |
+| Attribute                 | Description                                                                                                |
+| :------------------------ | :--------------------------------------------------------------------------------------------------------- |
 | data-activation-direction | The direction of the new trigger relative to the previous one, such as `"right"`, `"left down"` or `"up"`. |
-| data-transitioning | Present while old and new content transition. |
-| data-instant | Present when animations should be instant. |
-| data-current | On the inner `<div>` with the visible or incoming content. |
-| data-previous | On the inner `<div>` with the outgoing content. |
+| data-transitioning        | Present while old and new content transition.                                                              |
+| data-instant              | Present when animations should be instant.                                                                 |
+| data-current              | On the inner `<div>` with the visible or incoming content.                                                 |
+| data-previous             | On the inner `<div>` with the outgoing content.                                                            |
 
-| CSS variable | Description |
-| :--- | :--- |
-| `--popup-width` | On the previous container, the popup width when the previous content was shown. |
+| CSS variable     | Description                                                                      |
+| :--------------- | :------------------------------------------------------------------------------- |
+| `--popup-width`  | On the previous container, the popup width when the previous content was shown.  |
 | `--popup-height` | On the previous container, the popup height when the previous content was shown. |
 
 ### Arrow
 
 Points from the popup to the trigger. Renders a `<div>` element with its position set inline.
 
-| Attribute | Description |
-| :--- | :--- |
-| data-open | Present when the menu is open. |
-| data-closed | Present when the menu is closed. |
-| data-side | The side the popup is placed on. |
-| data-align | The alignment along the side. |
+| Attribute       | Description                                                                                                                  |
+| :-------------- | :--------------------------------------------------------------------------------------------------------------------------- |
+| data-open       | Present when the menu is open.                                                                                               |
+| data-closed     | Present when the menu is closed.                                                                                             |
+| data-side       | The side the popup is placed on.                                                                                             |
+| data-align      | The alignment along the side.                                                                                                |
 | data-uncentered | Present when the arrow cannot point at the center of the anchor, because `arrowPadding` keeps it away from the popup's edge. |
 
 ### Input
 
 The filter field of a filterable menu. Renders an `<input>` element with `role="searchbox"`.
 
-| Attribute | Description |
-| :--- | :--- |
+| Attribute        | Description                                                                                         |
+| :--------------- | :-------------------------------------------------------------------------------------------------- |
 | data-highlighted | Present while the input shows its focus ring. Cleared while keyboard navigation highlights an item. |
 
 ### Clear
 
 Clears the query. Rendered only while the query is not empty. Renders a `<button>` element.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| disabled | `boolean` | `false` | Whether the button is disabled. |
-| nativeButton | `boolean` | `true` | Set to `false` when `render` swaps in an element that is not a `<button>`. |
+| Prop         | Type      | Default | Description                                                                |
+| :----------- | :-------- | :------ | :------------------------------------------------------------------------- |
+| disabled     | `boolean` | `false` | Whether the button is disabled.                                            |
+| nativeButton | `boolean` | `true`  | Set to `false` when `render` swaps in an element that is not a `<button>`. |
 
-| Attribute | Description |
-| :--- | :--- |
+| Attribute     | Description                          |
+| :------------ | :----------------------------------- |
 | data-disabled | Present when the button is disabled. |
 
 ### Empty
@@ -881,29 +920,29 @@ Holds the `menu` role so a filter input can share the popup. Renders a `<div>` e
 
 An individual action. Renders a `<div>` element with `role="menuitem"`.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| label | `string` | | Text used for filtering and for `onItemHighlighted`. Defaults to the item's text. |
-| onClick | `(event: MouseEvent) => void` | | Called when the item is clicked or activated with Enter or Space. |
-| closeOnClick | `boolean` | `true` | Whether clicking the item closes the menu. |
-| disabled | `boolean` | `false` | Whether the item ignores interaction. |
+| Prop         | Type                          | Default | Description                                                                       |
+| :----------- | :---------------------------- | :------ | :-------------------------------------------------------------------------------- |
+| label        | `string`                      |         | Text used for filtering and for `onItemHighlighted`. Defaults to the item's text. |
+| onClick      | `(event: MouseEvent) => void` |         | Called when the item is clicked or activated with Enter or Space.                 |
+| closeOnClick | `boolean`                     | `true`  | Whether clicking the item closes the menu.                                        |
+| disabled     | `boolean`                     | `false` | Whether the item ignores interaction.                                             |
 
-| Attribute | Description |
-| :--- | :--- |
+| Attribute        | Description                           |
+| :--------------- | :------------------------------------ |
 | data-highlighted | Present when the item is highlighted. |
-| data-disabled | Present when the item is disabled. |
+| data-disabled    | Present when the item is disabled.    |
 
 ### LinkItem
 
 A link inside the menu. Renders an `<a>` element with `role="menuitem"`.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| label | `string` | | Text used for filtering. |
+| Prop         | Type      | Default | Description                                |
+| :----------- | :-------- | :------ | :----------------------------------------- |
+| label        | `string`  |         | Text used for filtering.                   |
 | closeOnClick | `boolean` | `false` | Whether clicking the link closes the menu. |
 
-| Attribute | Description |
-| :--- | :--- |
+| Attribute        | Description                           |
+| :--------------- | :------------------------------------ |
 | data-highlighted | Present when the link is highlighted. |
 
 ### SubmenuRoot
@@ -914,20 +953,20 @@ Groups the parts of a submenu. Renders no element. Takes the props of `Menu.Root
 
 The item that opens a submenu. Renders a `<div>` element with `role="menuitem"`.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| label | `string` | | Text used for filtering. |
-| onClick | `(event: MouseEvent) => void` | | Called when the trigger is clicked. |
-| openOnHover | `boolean` | `true` | Whether the submenu opens when the pointer rests on the trigger. |
-| delay | `number` | `100` | Milliseconds before a hover opens the submenu. |
-| closeDelay | `number` | `0` | Accepted for compatibility. |
-| disabled | `boolean` | `false` | Whether the trigger ignores interaction. |
+| Prop        | Type                          | Default | Description                                                      |
+| :---------- | :---------------------------- | :------ | :--------------------------------------------------------------- |
+| label       | `string`                      |         | Text used for filtering.                                         |
+| onClick     | `(event: MouseEvent) => void` |         | Called when the trigger is clicked.                              |
+| openOnHover | `boolean`                     | `true`  | Whether the submenu opens when the pointer rests on the trigger. |
+| delay       | `number`                      | `100`   | Milliseconds before a hover opens the submenu.                   |
+| closeDelay  | `number`                      | `0`     | Accepted for compatibility.                                      |
+| disabled    | `boolean`                     | `false` | Whether the trigger ignores interaction.                         |
 
-| Attribute | Description |
-| :--- | :--- |
-| data-popup-open | Present when the submenu is open. |
+| Attribute        | Description                              |
+| :--------------- | :--------------------------------------- |
+| data-popup-open  | Present when the submenu is open.        |
 | data-highlighted | Present when the trigger is highlighted. |
-| data-disabled | Present when the trigger is disabled. |
+| data-disabled    | Present when the trigger is disabled.    |
 
 ### Group
 
@@ -941,71 +980,71 @@ The label of a group. Renders a `<div>` element.
 
 Groups radio items. Renders a `<div>` element with `role="group"`.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| defaultValue | `unknown` | | The initially selected value when uncontrolled. |
-| value | `unknown` | | The controlled selected value. |
-| onValueChange | `(value: unknown, details: Menu.RadioGroup.ChangeEventDetails) => void` | | Called when a radio item is selected. |
-| disabled | `boolean` | `false` | Whether every item in the group is disabled. |
+| Prop          | Type                                                                    | Default | Description                                     |
+| :------------ | :---------------------------------------------------------------------- | :------ | :---------------------------------------------- |
+| defaultValue  | `unknown`                                                               |         | The initially selected value when uncontrolled. |
+| value         | `unknown`                                                               |         | The controlled selected value.                  |
+| onValueChange | `(value: unknown, details: Menu.RadioGroup.ChangeEventDetails) => void` |         | Called when a radio item is selected.           |
+| disabled      | `boolean`                                                               | `false` | Whether every item in the group is disabled.    |
 
-| Attribute | Description |
-| :--- | :--- |
+| Attribute     | Description                         |
+| :------------ | :---------------------------------- |
 | data-disabled | Present when the group is disabled. |
 
 ### RadioItem
 
 A menu item that works like a radio button. Renders a `<div>` element with `role="menuitemradio"`.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| value (required) | `unknown` | | The value selected by this item, compared with `Object.is`. |
-| label | `string` | | Text used for filtering. |
-| onClick | `(event: MouseEvent) => void` | | Called when the item is clicked. |
-| closeOnClick | `boolean` | `false` | Whether clicking the item closes the menu. |
-| disabled | `boolean` | `false` | Whether the item ignores interaction. |
+| Prop             | Type                          | Default | Description                                                 |
+| :--------------- | :---------------------------- | :------ | :---------------------------------------------------------- |
+| value (required) | `unknown`                     |         | The value selected by this item, compared with `Object.is`. |
+| label            | `string`                      |         | Text used for filtering.                                    |
+| onClick          | `(event: MouseEvent) => void` |         | Called when the item is clicked.                            |
+| closeOnClick     | `boolean`                     | `false` | Whether clicking the item closes the menu.                  |
+| disabled         | `boolean`                     | `false` | Whether the item ignores interaction.                       |
 
-| Attribute | Description |
-| :--- | :--- |
-| data-checked | Present when the item is selected. |
-| data-unchecked | Present when the item is not selected. |
-| data-highlighted | Present when the item is highlighted. |
-| data-disabled | Present when the item is disabled. |
+| Attribute        | Description                            |
+| :--------------- | :------------------------------------- |
+| data-checked     | Present when the item is selected.     |
+| data-unchecked   | Present when the item is not selected. |
+| data-highlighted | Present when the item is highlighted.  |
+| data-disabled    | Present when the item is disabled.     |
 
 ### RadioItemIndicator
 
 Shows whether the radio item is selected. Renders a `<span>` element.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
+| Prop        | Type      | Default | Description                                                              |
+| :---------- | :-------- | :------ | :----------------------------------------------------------------------- |
 | keepMounted | `boolean` | `false` | Whether to keep the indicator in the DOM while the item is not selected. |
 
-| Attribute | Description |
-| :--- | :--- |
-| data-checked | Present when the item is selected. |
-| data-unchecked | Present when the item is not selected. |
-| data-highlighted | Present when the item is highlighted. |
-| data-disabled | Present when the item is disabled. |
+| Attribute        | Description                            |
+| :--------------- | :------------------------------------- |
+| data-checked     | Present when the item is selected.     |
+| data-unchecked   | Present when the item is not selected. |
+| data-highlighted | Present when the item is highlighted.  |
+| data-disabled    | Present when the item is disabled.     |
 
 ### CheckboxItem
 
 A menu item that toggles a setting. Renders a `<div>` element with `role="menuitemcheckbox"`.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| defaultChecked | `boolean` | `false` | Whether the item is initially checked when uncontrolled. |
-| checked | `boolean` | | The controlled checked state. |
-| onCheckedChange | `(checked: boolean, details: Menu.CheckboxItem.ChangeEventDetails) => void` | | Called when the item is toggled. |
-| label | `string` | | Text used for filtering. |
-| onClick | `(event: MouseEvent) => void` | | Called when the item is clicked. |
-| closeOnClick | `boolean` | `false` | Whether clicking the item closes the menu. |
-| disabled | `boolean` | `false` | Whether the item ignores interaction. |
+| Prop            | Type                                                                        | Default | Description                                              |
+| :-------------- | :-------------------------------------------------------------------------- | :------ | :------------------------------------------------------- |
+| defaultChecked  | `boolean`                                                                   | `false` | Whether the item is initially checked when uncontrolled. |
+| checked         | `boolean`                                                                   |         | The controlled checked state.                            |
+| onCheckedChange | `(checked: boolean, details: Menu.CheckboxItem.ChangeEventDetails) => void` |         | Called when the item is toggled.                         |
+| label           | `string`                                                                    |         | Text used for filtering.                                 |
+| onClick         | `(event: MouseEvent) => void`                                               |         | Called when the item is clicked.                         |
+| closeOnClick    | `boolean`                                                                   | `false` | Whether clicking the item closes the menu.               |
+| disabled        | `boolean`                                                                   | `false` | Whether the item ignores interaction.                    |
 
-| Attribute | Description |
-| :--- | :--- |
-| data-checked | Present when the item is checked. |
-| data-unchecked | Present when the item is not checked. |
+| Attribute        | Description                           |
+| :--------------- | :------------------------------------ |
+| data-checked     | Present when the item is checked.     |
+| data-unchecked   | Present when the item is not checked. |
 | data-highlighted | Present when the item is highlighted. |
-| data-disabled | Present when the item is disabled. |
+| data-disabled    | Present when the item is disabled.    |
 
 ### CheckboxItemIndicator
 
@@ -1015,12 +1054,12 @@ Shows whether the checkbox item is checked. Renders a `<span>` element. Same pro
 
 A separator between items. Renders a `<div>` element with `role="separator"`.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
+| Prop        | Type                         | Default        | Description                       |
+| :---------- | :--------------------------- | :------------- | :-------------------------------- |
 | orientation | `"horizontal" \| "vertical"` | `"horizontal"` | The orientation of the separator. |
 
-| Attribute | Description |
-| :--- | :--- |
+| Attribute        | Description                       |
+| :--------------- | :-------------------------------- |
 | data-orientation | The orientation of the separator. |
 
 ## useFilter
@@ -1031,18 +1070,18 @@ A separator between items. Renders a `<div>` element with `role="separator"`.
 
 `Menu.createHandle<Payload>()` returns a `Menu.Handle<Payload>` that connects detached triggers with a root and controls it.
 
-| Member | Type | Description |
-| :--- | :--- | :--- |
-| open | `(triggerId: string) => void` | Opens the menu anchored to the trigger with this id. Throws if no trigger has that id. |
-| close | `() => void` | Closes the menu. |
-| isOpen | `boolean` (read only) | Whether the menu is open. `false` while no root is attached. |
+| Member | Type                          | Description                                                                            |
+| :----- | :---------------------------- | :------------------------------------------------------------------------------------- |
+| open   | `(triggerId: string) => void` | Opens the menu anchored to the trigger with this id. Throws if no trigger has that id. |
+| close  | `() => void`                  | Closes the menu.                                                                       |
+| isOpen | `boolean` (read only)         | Whether the menu is open. `false` while no root is attached.                           |
 
 Call `open()` and `close()` from event handlers or effects, not while rendering.
 
 ## Differences from Base UI
 
 - `class` replaces `className`. `render` also accepts a tag name. The JSX element form only works in the browser, use the function form for server rendered parts.
-- `Positioner` places the popup with CSS anchor positioning. `sideOffset` and `alignOffset` take numbers only, not functions. `collisionAvoidance` controls flipping of the side only. `anchor`, `collisionBoundary`, `collisionPadding`, `sticky` and `disableAnchorTracking` are accepted but have no effect.
+- `Positioner` places the popup with CSS anchor positioning. `sideOffset` and `alignOffset` take numbers only, not functions. The browser flips sides through `position-try-fallbacks`, then a measure pass shifts the popup into `collisionBoundary` less `collisionPadding` like Floating UI's `shift` and `limitShift`, and moves the arrow and `--transform-origin` with it. `collisionAvoidance.align` set to `"flip"` shifts like `"shift"` and only swaps start and end when the browser's inline flip fits, `fallbackAxisSide` is not supported, and `disableAnchorTracking` only pauses the measure pass because the browser always tracks the anchor. `anchor` is accepted but has no effect.
 - `Positioner` defaults to `positionMethod="fixed"` instead of `"absolute"`.
 - The positioner is a closed popover while the menu is closed and stays in the DOM, so `keepMounted` has no effect. Popup content is not rendered on the server.
 - `Popup` accepts `finalFocus` but ignores it.

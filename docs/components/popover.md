@@ -355,10 +355,18 @@ const demoPopover = Popover.createHandle<Component>();
 export default function AnimatedPopover() {
   return (
     <div class="Container">
-      <Popover.Trigger class="Button" handle={demoPopover} payload={NotificationsPanel}>
+      <Popover.Trigger
+        class="Button"
+        handle={demoPopover}
+        payload={NotificationsPanel}
+      >
         Notifications
       </Popover.Trigger>
-      <Popover.Trigger class="Button" handle={demoPopover} payload={ActivityPanel}>
+      <Popover.Trigger
+        class="Button"
+        handle={demoPopover}
+        payload={ActivityPanel}
+      >
         Activity
       </Popover.Trigger>
 
@@ -369,7 +377,9 @@ export default function AnimatedPopover() {
               <Popover.Popup class="Popup">
                 <Popover.Arrow class="Arrow" />
                 <Popover.Viewport class="Viewport">
-                  <Show when={state.payload}>{(panel) => <Dynamic component={panel()} />}</Show>
+                  <Show when={state.payload}>
+                    {(panel) => <Dynamic component={panel()} />}
+                  </Show>
                 </Popover.Viewport>
               </Popover.Popup>
             </Popover.Positioner>
@@ -384,7 +394,9 @@ function NotificationsPanel() {
   return (
     <div class="Stack">
       <Popover.Title class="Title">Notifications</Popover.Title>
-      <Popover.Description class="Description">You are all caught up. Good job!</Popover.Description>
+      <Popover.Description class="Description">
+        You are all caught up. Good job!
+      </Popover.Description>
     </div>
   );
 }
@@ -393,7 +405,9 @@ function ActivityPanel() {
   return (
     <div class="Stack">
       <Popover.Title class="Title">Activity</Popover.Title>
-      <Popover.Description class="Description">Nothing interesting happened recently.</Popover.Description>
+      <Popover.Description class="Description">
+        Nothing interesting happened recently.
+      </Popover.Description>
     </div>
   );
 }
@@ -486,18 +500,18 @@ function ActivityPanel() {
 
 Groups all parts of the popover. Renders no element.
 
-| Prop                 | Type                                                                     | Default | Description                                                                                                  |
-| :------------------- | :----------------------------------------------------------------------- | :------ | :----------------------------------------------------------------------------------------------------------- |
-| defaultOpen          | `boolean`                                                                | `false` | Whether the popover is initially open. Use `open` for a controlled popover.                                  |
-| open                 | `boolean`                                                                | -       | Whether the popover is currently open.                                                                       |
-| onOpenChange         | `(open: boolean, eventDetails: Popover.Root.ChangeEventDetails) => void` | -       | Called when the popover opens or closes. Call `eventDetails.cancel()` to keep the current state.             |
-| onOpenChangeComplete | `(open: boolean) => void`                                                | -       | Called after the open or close animations finish.                                                            |
-| actionsRef           | `{ current: Popover.Root.Actions \| null }`                              | -       | Receives imperative actions. `close()` closes the popover. `unmount()` ends a closing phase held by `preventUnmountOnClose()`. |
-| defaultTriggerId     | `string \| null`                                                         | -       | ID of the trigger the popover is initially associated with. Use with `defaultOpen`.                          |
-| triggerId            | `string \| null`                                                         | -       | ID of the active trigger. Use with `open` for a controlled popover.                                          |
-| handle               | `Popover.Handle<Payload>`                                                | -       | Links the root with detached triggers and allows imperative control.                                         |
-| modal                | `boolean \| 'trap-focus'`                                                | `false` | Whether the popover is modal while open. See below.                                                          |
-| children             | `JSX.Element \| ((state: { payload: Payload \| undefined }) => JSX.Element)` | -   | The popover content, or a function that receives the active trigger's payload.                               |
+| Prop                 | Type                                                                         | Default | Description                                                                                                                    |
+| :------------------- | :--------------------------------------------------------------------------- | :------ | :----------------------------------------------------------------------------------------------------------------------------- |
+| defaultOpen          | `boolean`                                                                    | `false` | Whether the popover is initially open. Use `open` for a controlled popover.                                                    |
+| open                 | `boolean`                                                                    | -       | Whether the popover is currently open.                                                                                         |
+| onOpenChange         | `(open: boolean, eventDetails: Popover.Root.ChangeEventDetails) => void`     | -       | Called when the popover opens or closes. Call `eventDetails.cancel()` to keep the current state.                               |
+| onOpenChangeComplete | `(open: boolean) => void`                                                    | -       | Called after the open or close animations finish.                                                                              |
+| actionsRef           | `{ current: Popover.Root.Actions \| null }`                                  | -       | Receives imperative actions. `close()` closes the popover. `unmount()` ends a closing phase held by `preventUnmountOnClose()`. |
+| defaultTriggerId     | `string \| null`                                                             | -       | ID of the trigger the popover is initially associated with. Use with `defaultOpen`.                                            |
+| triggerId            | `string \| null`                                                             | -       | ID of the active trigger. Use with `open` for a controlled popover.                                                            |
+| handle               | `Popover.Handle<Payload>`                                                    | -       | Links the root with detached triggers and allows imperative control.                                                           |
+| modal                | `boolean \| 'trap-focus'`                                                    | `false` | Whether the popover is modal while open. See below.                                                                            |
+| children             | `JSX.Element \| ((state: { payload: Payload \| undefined }) => JSX.Element)` | -       | The popover content, or a function that receives the active trigger's payload.                                                 |
 
 The `modal` prop takes these values.
 
@@ -535,25 +549,25 @@ type Actions = { close: () => void; unmount: () => void };
 
 A button that opens the popover. Renders a `<button>` element with `aria-haspopup="dialog"` and `aria-expanded`.
 
-| Prop         | Type                                                              | Default | Description                                                                                     |
-| :----------- | :---------------------------------------------------------------- | :------ | :---------------------------------------------------------------------------------------------- |
-| handle       | `Popover.Handle<Payload>`                                         | -       | Links a detached trigger with a popover.                                                        |
-| payload      | `Payload`                                                         | -       | A value passed to the popover when this trigger opens it.                                       |
-| id           | `string`                                                          | -       | ID of the trigger. Also used to match the root's `triggerId`.                                   |
-| openOnHover  | `boolean`                                                         | `false` | Whether the popover also opens when the trigger is hovered.                                     |
-| delay        | `number`                                                          | `300`   | How long to wait before opening on hover, in milliseconds. Requires `openOnHover`.              |
-| closeDelay   | `number`                                                          | `0`     | How long to wait before closing a popover opened by hover, in milliseconds. Requires `openOnHover`. |
-| disabled     | `boolean`                                                         | `false` | Whether the trigger ignores user interaction.                                                   |
-| nativeButton | `boolean`                                                         | `true`  | Whether the rendered element is a native `<button>`. Set to `false` when `render` returns another element. |
-| class        | `string \| ((state: Popover.Trigger.State) => string \| undefined)` | -     | Class for the element, or a function of the state.                                              |
-| style        | `JSX.CSSProperties \| string \| ((state) => ...)`                 | -       | Style for the element, or a function of the state.                                              |
-| render       | `((props, state: Popover.Trigger.State) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | - | Replaces the rendered element. Prefer the function form, which also works with SSR. |
+| Prop         | Type                                                                                                   | Default | Description                                                                                                |
+| :----------- | :----------------------------------------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------- |
+| handle       | `Popover.Handle<Payload>`                                                                              | -       | Links a detached trigger with a popover.                                                                   |
+| payload      | `Payload`                                                                                              | -       | A value passed to the popover when this trigger opens it.                                                  |
+| id           | `string`                                                                                               | -       | ID of the trigger. Also used to match the root's `triggerId`.                                              |
+| openOnHover  | `boolean`                                                                                              | `false` | Whether the popover also opens when the trigger is hovered.                                                |
+| delay        | `number`                                                                                               | `300`   | How long to wait before opening on hover, in milliseconds. Requires `openOnHover`.                         |
+| closeDelay   | `number`                                                                                               | `0`     | How long to wait before closing a popover opened by hover, in milliseconds. Requires `openOnHover`.        |
+| disabled     | `boolean`                                                                                              | `false` | Whether the trigger ignores user interaction.                                                              |
+| nativeButton | `boolean`                                                                                              | `true`  | Whether the rendered element is a native `<button>`. Set to `false` when `render` returns another element. |
+| class        | `string \| ((state: Popover.Trigger.State) => string \| undefined)`                                    | -       | Class for the element, or a function of the state.                                                         |
+| style        | `JSX.CSSProperties \| string \| ((state) => ...)`                                                      | -       | Style for the element, or a function of the state.                                                         |
+| render       | `((props, state: Popover.Trigger.State) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element. Prefer the function form, which also works with SSR.                        |
 
-| Attribute       | Description                                                          |
-| :-------------- | :------------------------------------------------------------------- |
-| data-popup-open | Present when the popover is open and was opened by this trigger.     |
+| Attribute       | Description                                                               |
+| :-------------- | :------------------------------------------------------------------------ |
+| data-popup-open | Present when the popover is open and was opened by this trigger.          |
 | data-pressed    | Present when the popover is open and was opened by pressing this trigger. |
-| data-disabled   | Present when the trigger is disabled.                                |
+| data-disabled   | Present when the trigger is disabled.                                     |
 
 ```ts
 type TriggerState = { disabled: boolean; open: boolean };
@@ -563,24 +577,24 @@ type TriggerState = { disabled: boolean; open: boolean };
 
 A portal element that moves the popup into `document.body`, or into `container`. Renders a `<div>` element with `data-base-ui-portal`. A portal inside another portal's content renders its `<div>` in place, since the top layer already lifts the popup. Nothing in the portal is rendered on the server.
 
-| Prop        | Type                                                                           | Default | Description                                                 |
-| :---------- | :----------------------------------------------------------------------------- | :------ | :---------------------------------------------------------- |
-| container   | `Element \| ShadowRoot \| (() => Element \| ShadowRoot)`                       | -       | Where to mount the portal instead of `document.body`.       |
-| keepMounted | `boolean`                                                                      | `false` | Accepted for compatibility. The popup always stays mounted. |
-| children    | `JSX.Element`                                                                  | -       | The backdrop and positioner.                               |
-| class       | `string \| ((state: Popover.Portal.State) => string \| undefined)`                | -       | Class for the element.                                      |
-| style       | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element.                                      |
+| Prop        | Type                                                                            | Default | Description                                                 |
+| :---------- | :------------------------------------------------------------------------------ | :------ | :---------------------------------------------------------- |
+| container   | `Element \| ShadowRoot \| (() => Element \| ShadowRoot)`                        | -       | Where to mount the portal instead of `document.body`.       |
+| keepMounted | `boolean`                                                                       | `false` | Accepted for compatibility. The popup always stays mounted. |
+| children    | `JSX.Element`                                                                   | -       | The backdrop and positioner.                                |
+| class       | `string \| ((state: Popover.Portal.State) => string \| undefined)`              | -       | Class for the element.                                      |
+| style       | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element.                                      |
 | render      | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                              |
 
 ### Backdrop
 
 An overlay displayed beneath the popover. Renders a `<div>` element with `role="presentation"` and `position: fixed; inset: 0`, hidden while the popover is closed.
 
-| Prop   | Type                                                                           | Default | Description                                         |
-| :----- | :----------------------------------------------------------------------------- | :------ | :-------------------------------------------------- |
-| class  | `string \| ((state: Popover.Backdrop.State) => string \| undefined)`           | -       | Class for the element, or a function of the state.  |
-| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element, or a function of the state.  |
-| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                      |
+| Prop   | Type                                                                            | Default | Description                                        |
+| :----- | :------------------------------------------------------------------------------ | :------ | :------------------------------------------------- |
+| class  | `string \| ((state: Popover.Backdrop.State) => string \| undefined)`            | -       | Class for the element, or a function of the state. |
+| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element, or a function of the state. |
+| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                     |
 
 | Attribute           | Description                                   |
 | :------------------ | :-------------------------------------------- |
@@ -593,54 +607,54 @@ An overlay displayed beneath the popover. Renders a `<div>` element with `role="
 
 Positions the popover against the trigger. Renders a `<div>` element with `popover="manual"`, placed in the top layer and positioned with CSS anchor positioning.
 
-| Prop                  | Type                                                                       | Default    | Description                                                                       |
-| :-------------------- | :------------------------------------------------------------------------- | :--------- | :-------------------------------------------------------------------------------- |
-| side                  | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | `'bottom'` | Which side of the trigger to place the popup on. May flip to avoid collisions.    |
-| sideOffset            | `number`                                                                   | `0`        | Distance between the trigger and the popup in pixels.                             |
-| align                 | `'start' \| 'center' \| 'end'`                                             | `'center'` | How to align the popup relative to the side.                                      |
-| alignOffset           | `number`                                                                   | `0`        | Additional offset along the alignment axis in pixels.                             |
-| collisionAvoidance    | `{ side?: 'flip' \| 'none'; align?: 'shift' \| 'flip' \| 'none' } \| 'none'` | -        | Pass `'none'` or `{ side: 'none' }` to stop the popup from flipping sides.        |
-| positionMethod        | `'absolute' \| 'fixed'`                                                    | `'fixed'`  | The CSS `position` of the positioner.                                             |
-| anchor                | `unknown`                                                                  | -          | Accepted for compatibility, ignored. The popup is anchored to the active trigger. |
-| collisionBoundary     | `unknown`                                                                  | -          | Accepted for compatibility, ignored.                                              |
-| collisionPadding      | `unknown`                                                                  | -          | Accepted for compatibility, ignored.                                              |
-| sticky                | `boolean`                                                                  | -          | Accepted for compatibility, ignored.                                              |
-| arrowPadding          | `number` | `5` | Minimum distance between the arrow and the edges of the popup. |
-| disableAnchorTracking | `boolean`                                                                  | -          | Accepted for compatibility, ignored.                                              |
-| class                 | `string \| ((state: Popover.Positioner.State) => string \| undefined)`     | -          | Class for the element, or a function of the state.                                |
-| style                 | `JSX.CSSProperties \| string \| ((state) => ...)`                          | -          | Style for the element, or a function of the state.                                |
-| render                | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -     | Replaces the rendered element.                                                    |
+| Prop                  | Type                                                                                                      | Default                | Description                                                                                                                                                                                        |
+| :-------------------- | :-------------------------------------------------------------------------------------------------------- | :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| side                  | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'`                                | `'bottom'`             | Which side of the trigger to place the popup on. May flip to avoid collisions.                                                                                                                     |
+| sideOffset            | `number`                                                                                                  | `0`                    | Distance between the trigger and the popup in pixels.                                                                                                                                              |
+| align                 | `'start' \| 'center' \| 'end'`                                                                            | `'center'`             | How to align the popup relative to the side.                                                                                                                                                       |
+| alignOffset           | `number`                                                                                                  | `0`                    | Additional offset along the alignment axis in pixels.                                                                                                                                              |
+| collisionAvoidance    | `{ side?: "flip" \| "shift" \| "none"; align?: "shift" \| "flip" \| "none" } \| "none"`                   |                        | `side` flips to the opposite side (default), shifts along the side axis or does neither. `align` other than `"none"` shifts the popup along the anchor into the boundary. `"none"` turns off both. |
+| positionMethod        | `'absolute' \| 'fixed'`                                                                                   | `'fixed'`              | The CSS `position` of the positioner.                                                                                                                                                              |
+| anchor                | `unknown`                                                                                                 | -                      | Accepted for compatibility, ignored. The popup is anchored to the active trigger.                                                                                                                  |
+| collisionBoundary     | `Element \| Element[] \| { x: number; y: number; width: number; height: number } \| "clipping-ancestors"` | `"clipping-ancestors"` | The area the popup is shifted into, cut to the viewport.                                                                                                                                           |
+| collisionPadding      | `number \| { top?: number; right?: number; bottom?: number; left?: number }`                              | `5`                    | Space kept between the popup and the boundary edges, when shifting and before flipping.                                                                                                            |
+| sticky                | `boolean`                                                                                                 | `false`                | Keeps the popup in view after its anchor scrolls out of view. Otherwise it leaves with the anchor.                                                                                                 |
+| arrowPadding          | `number`                                                                                                  | `5`                    | Minimum distance between the arrow and the edges of the popup.                                                                                                                                     |
+| disableAnchorTracking | `boolean`                                                                                                 | `false`                | Stops measuring again on scroll and element resize. The browser still moves the popup with its anchor, only the shift and the CSS variables keep their last values.                                |
+| class                 | `string \| ((state: Popover.Positioner.State) => string \| undefined)`                                    | -                      | Class for the element, or a function of the state.                                                                                                                                                 |
+| style                 | `JSX.CSSProperties \| string \| ((state) => ...)`                                                         | -                      | Style for the element, or a function of the state.                                                                                                                                                 |
+| render                | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element`                           | -                      | Replaces the rendered element.                                                                                                                                                                     |
 
-| Attribute    | Type                                                                       | Description                                                   |
-| :----------- | :------------------------------------------------------------------------- | :------------------------------------------------------------ |
-| data-open    | -                                                                          | Present when the popover is open.                             |
-| data-closed  | -                                                                          | Present when the popover is closed.                           |
-| data-anchor-hidden | - | Present when the trigger is scrolled out of view or clipped by an ancestor. |
-| data-side    | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup actually sits on, measured after flipping. |
-| data-align   | `'start' \| 'center' \| 'end'`                                             | The measured alignment relative to the side.                  |
-| data-instant | `'click' \| 'dismiss' \| 'focus' \| 'trigger-change'`                      | Present when animations should be skipped.                    |
+| Attribute          | Type                                                                       | Description                                                                 |
+| :----------------- | :------------------------------------------------------------------------- | :-------------------------------------------------------------------------- |
+| data-open          | -                                                                          | Present when the popover is open.                                           |
+| data-closed        | -                                                                          | Present when the popover is closed.                                         |
+| data-anchor-hidden | -                                                                          | Present when the trigger is scrolled out of view or clipped by an ancestor. |
+| data-side          | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup actually sits on, measured after flipping.               |
+| data-align         | `'start' \| 'center' \| 'end'`                                             | The measured alignment relative to the side.                                |
+| data-instant       | `'click' \| 'dismiss' \| 'focus' \| 'trigger-change'`                      | Present when animations should be skipped.                                  |
 
-| Variable              | Description                                                                |
-| :-------------------- | :------------------------------------------------------------------------- |
-| `--anchor-width`      | The trigger's width.                                                       |
-| `--anchor-height`     | The trigger's height.                                                      |
-| `--available-width`   | The width between the trigger and the edge of the viewport.                |
-| `--available-height`  | The height between the trigger and the edge of the viewport.               |
-| `--positioner-width`  | The positioner's width. Set `width` to it when animating size changes.     |
-| `--positioner-height` | The positioner's height. Set `height` to it when animating size changes.   |
-| `--transform-origin`  | The point the popup is anchored to, for animations and transitions.        |
+| Variable              | Description                                                              |
+| :-------------------- | :----------------------------------------------------------------------- |
+| `--anchor-width`      | The trigger's width.                                                     |
+| `--anchor-height`     | The trigger's height.                                                    |
+| `--available-width`   | The width between the trigger and the edge of the viewport.              |
+| `--available-height`  | The height between the trigger and the edge of the viewport.             |
+| `--positioner-width`  | The positioner's width. Set `width` to it when animating size changes.   |
+| `--positioner-height` | The positioner's height. Set `height` to it when animating size changes. |
+| `--transform-origin`  | The point the popup is anchored to, for animations and transitions.      |
 
 ### Popup
 
 A container for the popover contents. Renders a `<div>` element with `role="dialog"`, labelled by `Popover.Title` and described by `Popover.Description`.
 
-| Prop         | Type                                                                           | Default | Description                                                         |
-| :----------- | :----------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------ |
-| initialFocus | `boolean \| HTMLElement \| null \| ((openType: InteractionType) => boolean \| HTMLElement \| null \| void)` | - | The element to focus when the popover opens. See below. |
-| finalFocus   | `boolean \| HTMLElement \| null \| ((closeType: InteractionType) => boolean \| HTMLElement \| null \| void)` | - | The element to focus when the popover closes. See below. |
-| class        | `string \| ((state: Popover.Popup.State) => string \| undefined)`              | -       | Class for the element, or a function of the state.                  |
-| style        | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element, or a function of the state.                  |
-| render       | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                                      |
+| Prop         | Type                                                                                                         | Default | Description                                              |
+| :----------- | :----------------------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------- |
+| initialFocus | `boolean \| HTMLElement \| null \| ((openType: InteractionType) => boolean \| HTMLElement \| null \| void)`  | -       | The element to focus when the popover opens. See below.  |
+| finalFocus   | `boolean \| HTMLElement \| null \| ((closeType: InteractionType) => boolean \| HTMLElement \| null \| void)` | -       | The element to focus when the popover closes. See below. |
+| class        | `string \| ((state: Popover.Popup.State) => string \| undefined)`                                            | -       | Class for the element, or a function of the state.       |
+| style        | `JSX.CSSProperties \| string \| ((state) => ...)`                                                            | -       | Style for the element, or a function of the state.       |
+| render       | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element`                              | -       | Replaces the rendered element.                           |
 
 `InteractionType` is `'mouse' | 'touch' | 'pen' | 'keyboard' | ''`.
 
@@ -658,9 +672,9 @@ A container for the popover contents. Renders a `<div>` element with `role="dial
 | data-starting-style | -                                                                          | Present when the popover begins animating in. |
 | data-ending-style   | -                                                                          | Present when the popover is animating out.    |
 
-| Variable         | Description                                                                   |
-| :--------------- | :---------------------------------------------------------------------------- |
-| `--popup-width`  | Set by `Popover.Viewport`. The popup's width while it resizes between triggers, `auto` otherwise. |
+| Variable         | Description                                                                                        |
+| :--------------- | :------------------------------------------------------------------------------------------------- |
+| `--popup-width`  | Set by `Popover.Viewport`. The popup's width while it resizes between triggers, `auto` otherwise.  |
 | `--popup-height` | Set by `Popover.Viewport`. The popup's height while it resizes between triggers, `auto` otherwise. |
 
 ```ts
@@ -677,62 +691,62 @@ type PopupState = {
 
 An element pointing at the trigger. Renders a `<div>` element with `aria-hidden="true"`. Its `position` and its `left` (top or bottom side) or `top` (left or right side) are set inline so it lines up with the trigger's center.
 
-| Prop   | Type                                                                           | Default | Description                                         |
-| :----- | :----------------------------------------------------------------------------- | :------ | :-------------------------------------------------- |
-| class  | `string \| ((state: Popover.Arrow.State) => string \| undefined)`              | -       | Class for the element, or a function of the state.  |
-| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element, or a function of the state.  |
-| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                      |
+| Prop   | Type                                                                            | Default | Description                                        |
+| :----- | :------------------------------------------------------------------------------ | :------ | :------------------------------------------------- |
+| class  | `string \| ((state: Popover.Arrow.State) => string \| undefined)`               | -       | Class for the element, or a function of the state. |
+| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element, or a function of the state. |
+| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                     |
 
-| Attribute   | Type                                                                       | Description                         |
-| :---------- | :------------------------------------------------------------------------- | :---------------------------------- |
-| data-open   | -                                                                          | Present when the popover is open.   |
-| data-closed | -                                                                          | Present when the popover is closed. |
-| data-side   | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup sits on.         |
-| data-align  | `'start' \| 'center' \| 'end'`                                             | The alignment relative to the side. |
-| data-uncentered | - | Present when `arrowPadding` keeps the arrow from centering on the trigger. |
+| Attribute       | Type                                                                       | Description                                                                |
+| :-------------- | :------------------------------------------------------------------------- | :------------------------------------------------------------------------- |
+| data-open       | -                                                                          | Present when the popover is open.                                          |
+| data-closed     | -                                                                          | Present when the popover is closed.                                        |
+| data-side       | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup sits on.                                                |
+| data-align      | `'start' \| 'center' \| 'end'`                                             | The alignment relative to the side.                                        |
+| data-uncentered | -                                                                          | Present when `arrowPadding` keeps the arrow from centering on the trigger. |
 
 ### Title
 
 A heading that labels the popover. Renders an `<h2>` element. Its `id` (given or generated) becomes the popup's `aria-labelledby`.
 
-| Prop   | Type                                                                           | Default | Description                    |
-| :----- | :----------------------------------------------------------------------------- | :------ | :----------------------------- |
-| class  | `string \| ((state: {}) => string \| undefined)`                               | -       | Class for the element.         |
-| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element.         |
-| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element. |
+| Prop   | Type                                                                            | Default | Description                    |
+| :----- | :------------------------------------------------------------------------------ | :------ | :----------------------------- |
+| class  | `string \| ((state: {}) => string \| undefined)`                                | -       | Class for the element.         |
+| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element.         |
+| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element. |
 
 ### Description
 
 A paragraph with additional information about the popover. Renders a `<p>` element. Its `id` (given or generated) becomes the popup's `aria-describedby`.
 
-| Prop   | Type                                                                           | Default | Description                    |
-| :----- | :----------------------------------------------------------------------------- | :------ | :----------------------------- |
-| class  | `string \| ((state: {}) => string \| undefined)`                               | -       | Class for the element.         |
-| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element.         |
-| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element. |
+| Prop   | Type                                                                            | Default | Description                    |
+| :----- | :------------------------------------------------------------------------------ | :------ | :----------------------------- |
+| class  | `string \| ((state: {}) => string \| undefined)`                                | -       | Class for the element.         |
+| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element.         |
+| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element. |
 
 ### Close
 
 A button that closes the popover. Renders a `<button>` element.
 
-| Prop         | Type                                                                           | Default | Description                                                                                       |
-| :----------- | :----------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------ |
-| disabled     | `boolean`                                                                      | `false` | Whether the button ignores user interaction.                                                      |
-| nativeButton | `boolean`                                                                      | `true`  | Whether the rendered element is a native `<button>`. Set to `false` when `render` returns another element. |
-| class        | `string \| ((state: {}) => string \| undefined)`                               | -       | Class for the element.                                                                            |
-| style        | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element.                                                                            |
-| render       | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                                                                    |
+| Prop         | Type                                                                            | Default | Description                                                                                                |
+| :----------- | :------------------------------------------------------------------------------ | :------ | :--------------------------------------------------------------------------------------------------------- |
+| disabled     | `boolean`                                                                       | `false` | Whether the button ignores user interaction.                                                               |
+| nativeButton | `boolean`                                                                       | `true`  | Whether the rendered element is a native `<button>`. Set to `false` when `render` returns another element. |
+| class        | `string \| ((state: {}) => string \| undefined)`                                | -       | Class for the element.                                                                                     |
+| style        | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element.                                                                                     |
+| render       | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                                                                             |
 
 ### Viewport
 
 A container for animating content between triggers. Only needed when one popover is opened by several triggers, its content differs per trigger, and the switch is animated. Renders a `<div>` element.
 
-| Prop     | Type                                                                           | Default | Description                                            |
-| :------- | :----------------------------------------------------------------------------- | :------ | :----------------------------------------------------- |
-| children | `JSX.Element`                                                                  | -       | The content to render inside the transition container. |
-| class    | `string \| ((state: Popover.Viewport.State) => string \| undefined)`           | -       | Class for the element, or a function of the state.     |
-| style    | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element, or a function of the state.     |
-| render   | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                         |
+| Prop     | Type                                                                            | Default | Description                                            |
+| :------- | :------------------------------------------------------------------------------ | :------ | :----------------------------------------------------- |
+| children | `JSX.Element`                                                                   | -       | The content to render inside the transition container. |
+| class    | `string \| ((state: Popover.Viewport.State) => string \| undefined)`            | -       | Class for the element, or a function of the state.     |
+| style    | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element, or a function of the state.     |
+| render   | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                         |
 
 | Attribute                 | Type                                                       | Description                                                                 |
 | :------------------------ | :--------------------------------------------------------- | :-------------------------------------------------------------------------- |
@@ -742,10 +756,10 @@ A container for animating content between triggers. Only needed when one popover
 | data-current              | -                                                          | On the child that wraps the current or incoming content.                    |
 | data-previous             | -                                                          | On the child that holds a copy of the outgoing content during a transition. |
 
-| Variable         | Description                                                                   |
-| :--------------- | :---------------------------------------------------------------------------- |
-| `--popup-width`  | On the `data-previous` child, the popup's width with the previous content.    |
-| `--popup-height` | On the `data-previous` child, the popup's height with the previous content.   |
+| Variable         | Description                                                                 |
+| :--------------- | :-------------------------------------------------------------------------- |
+| `--popup-width`  | On the `data-previous` child, the popup's width with the previous content.  |
+| `--popup-height` | On the `data-previous` child, the popup's height with the previous content. |
 
 ### createHandle
 
@@ -769,7 +783,7 @@ Call the methods from event handlers or effects, not while rendering.
 
 ## Differences from Base UI
 
-- The positioner is a native `popover="manual"` element in the top layer, placed with CSS anchor positioning instead of Floating UI. Collision handling is limited to flipping sides through `position-try-fallbacks`. The `align` and `fallbackAxisSide` options of `collisionAvoidance`, shift behavior, `collisionBoundary`, `collisionPadding`, `sticky`, `anchor` and `disableAnchorTracking` are accepted but have no effect.
+- The positioner is a native `popover="manual"` element in the top layer, placed with CSS anchor positioning instead of Floating UI. The browser flips sides through `position-try-fallbacks`, then a measure pass shifts the popup into `collisionBoundary` less `collisionPadding` like Floating UI's `shift` and `limitShift`, and moves the arrow and `--transform-origin` with it. `collisionAvoidance.align` set to `"flip"` shifts like `"shift"` and only swaps start and end when the browser's inline flip fits, `fallbackAxisSide` is not supported, and `disableAnchorTracking` only pauses the measure pass because the browser always tracks the anchor. `anchor` is accepted but has no effect.
 - `sideOffset` and `alignOffset` take numbers only. Base UI also accepts a function.
 - `positionMethod` defaults to `'fixed'` instead of `'absolute'`.
 - The popup stays mounted while closed, as a hidden popover. The `keepMounted` prop of `Portal` has no effect. Nothing in the portal is rendered on the server.

@@ -40,6 +40,8 @@ import NavigationMenu from "./navigation-menu";
 import PopupExtras from "./popup-extras";
 import PopupParity from "./popup-parity";
 import NavigationMenuNested from "./navigation-menu-nested";
+import PositionerShift from "./positioner-shift";
+import MenuModal from "./menu-modal";
 
 export const fixtures: Record<string, Component> = {
   toast: Toast,
@@ -83,4 +85,6 @@ export const fixtures: Record<string, Component> = {
   "popup-extras": PopupExtras,
   "popup-parity": PopupParity,
   "navigation-menu-nested": NavigationMenuNested,
+  "positioner-shift": PositionerShift,
+  "menu-modal": MenuModal,
 };

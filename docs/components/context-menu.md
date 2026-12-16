@@ -10,12 +10,18 @@ import { ContextMenu } from "@werkright/solid-base-ui/context-menu";
 export default function ExampleContextMenu() {
   return (
     <ContextMenu.Root>
-      <ContextMenu.Trigger class="context-trigger">Right click here</ContextMenu.Trigger>
+      <ContextMenu.Trigger class="context-trigger">
+        Right click here
+      </ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Positioner class="menu-positioner">
           <ContextMenu.Popup class="menu-popup">
-            <ContextMenu.Item class="menu-item">Add to Library</ContextMenu.Item>
-            <ContextMenu.Item class="menu-item">Add to Playlist</ContextMenu.Item>
+            <ContextMenu.Item class="menu-item">
+              Add to Library
+            </ContextMenu.Item>
+            <ContextMenu.Item class="menu-item">
+              Add to Playlist
+            </ContextMenu.Item>
             <ContextMenu.Separator class="menu-separator" />
             <ContextMenu.Item class="menu-item">Play Next</ContextMenu.Item>
             <ContextMenu.Item class="menu-item">Play Last</ContextMenu.Item>
@@ -116,7 +122,13 @@ export default function ImageCard() {
     <div class="card">
       <ContextMenu.Root>
         <ContextMenu.Trigger>
-          <img class="card-image" width="512" height="288" src="/station.jpg" alt="" />
+          <img
+            class="card-image"
+            width="512"
+            height="288"
+            src="/station.jpg"
+            alt=""
+          />
           <div class="card-body">
             <p class="card-title">Station Hofplein</p>
             <p class="card-meta">JPG, 2.4 MB</p>
@@ -126,10 +138,16 @@ export default function ImageCard() {
           <ContextMenu.Positioner class="menu-positioner">
             <ContextMenu.Popup class="menu-popup">
               <For each={actions}>
-                {(action) => <ContextMenu.Item class="menu-item">{action}</ContextMenu.Item>}
+                {(action) => (
+                  <ContextMenu.Item class="menu-item">
+                    {action}
+                  </ContextMenu.Item>
+                )}
               </For>
               <ContextMenu.Separator class="menu-separator" />
-              <ContextMenu.Item class="menu-item menu-item-danger">Delete</ContextMenu.Item>
+              <ContextMenu.Item class="menu-item menu-item-danger">
+                Delete
+              </ContextMenu.Item>
             </ContextMenu.Popup>
           </ContextMenu.Positioner>
         </ContextMenu.Portal>
@@ -240,7 +258,9 @@ Create a `<ContextMenu.SubmenuRoot>` inside the context menu. `<ContextMenu.Subm
 
 ```tsx
 <ContextMenu.Root>
-  <ContextMenu.Trigger class="context-trigger">Right click here</ContextMenu.Trigger>
+  <ContextMenu.Trigger class="context-trigger">
+    Right click here
+  </ContextMenu.Trigger>
   <ContextMenu.Portal>
     <ContextMenu.Positioner class="menu-positioner">
       <ContextMenu.Popup class="menu-popup">
@@ -251,13 +271,23 @@ Create a `<ContextMenu.SubmenuRoot>` inside the context menu. `<ContextMenu.Subm
             <CaretRightIcon />
           </ContextMenu.SubmenuTrigger>
           <ContextMenu.Portal>
-            <ContextMenu.Positioner class="menu-positioner" sideOffset={-4} alignOffset={-4}>
+            <ContextMenu.Positioner
+              class="menu-positioner"
+              sideOffset={-4}
+              alignOffset={-4}
+            >
               <ContextMenu.Popup class="menu-popup">
                 <ContextMenu.Item class="menu-item">Get Up!</ContextMenu.Item>
-                <ContextMenu.Item class="menu-item">Inside Out</ContextMenu.Item>
-                <ContextMenu.Item class="menu-item">Night Beats</ContextMenu.Item>
+                <ContextMenu.Item class="menu-item">
+                  Inside Out
+                </ContextMenu.Item>
+                <ContextMenu.Item class="menu-item">
+                  Night Beats
+                </ContextMenu.Item>
                 <ContextMenu.Separator class="menu-separator" />
-                <ContextMenu.Item class="menu-item">New playlist</ContextMenu.Item>
+                <ContextMenu.Item class="menu-item">
+                  New playlist
+                </ContextMenu.Item>
               </ContextMenu.Popup>
             </ContextMenu.Positioner>
           </ContextMenu.Portal>
@@ -277,7 +307,7 @@ Create a `<ContextMenu.SubmenuRoot>` inside the context menu. `<ContextMenu.Subm
 
 - A right click on the trigger opens the menu at the pointer. On touch devices a press held for 500 ms opens it, and moving the finger more than 10 px cancels the press.
 - On macOS, pressing the right button, moving to an item and releasing activates the item, like native menus. Releasing the button outside the popup more than 500 ms after opening closes the menu with the `"cancel-open"` reason.
-- The menu locks page scroll while open.
+- The menu is modal while open. Page scroll is locked and an internal backdrop blocks pointer interaction with the rest of the page, and a right click on it does not open the native context menu.
 
 ## API reference
 
@@ -289,20 +319,20 @@ Every part also accepts the attributes of the element it renders. `class` and `s
 
 Groups all parts of the context menu. Renders no element.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| defaultOpen | `boolean` | `false` | Whether the menu is initially open. |
-| open | `boolean` | | Whether the menu is open, for controlled use. |
-| onOpenChange | `(open: boolean, details: ContextMenu.Root.ChangeEventDetails) => void` | | Called when the menu opens or closes. |
-| onOpenChangeComplete | `(open: boolean) => void` | | Called after the open or close animation ends. |
-| onItemHighlighted | `(item: HTMLElement \| undefined, details: Menu.Root.HighlightEventDetails) => void` | | Called when the highlighted item changes. |
-| highlightItemOnHover | `boolean` | `true` | Whether moving the pointer over an item highlights it. |
-| loopFocus | `boolean` | `true` | Whether keyboard focus wraps around at the ends of the list. |
-| disabled | `boolean` | `false` | Whether the context menu is disabled. A disabled menu leaves the native context menu alone. |
-| orientation | `"vertical" \| "horizontal"` | `"vertical"` | The visual orientation, which decides the arrow keys. |
-| closeParentOnEsc | `boolean` | `false` | Deprecated. Accepted for compatibility, has no effect on a context menu. |
-| actionsRef | `{ current: ContextMenu.Root.Actions \| null }` | | Receives `close()` and `unmount()` for imperative control. |
-| children | `JSX.Element` | | |
+| Prop                 | Type                                                                                 | Default      | Description                                                                                 |
+| :------------------- | :----------------------------------------------------------------------------------- | :----------- | :------------------------------------------------------------------------------------------ |
+| defaultOpen          | `boolean`                                                                            | `false`      | Whether the menu is initially open.                                                         |
+| open                 | `boolean`                                                                            |              | Whether the menu is open, for controlled use.                                               |
+| onOpenChange         | `(open: boolean, details: ContextMenu.Root.ChangeEventDetails) => void`              |              | Called when the menu opens or closes.                                                       |
+| onOpenChangeComplete | `(open: boolean) => void`                                                            |              | Called after the open or close animation ends.                                              |
+| onItemHighlighted    | `(item: HTMLElement \| undefined, details: Menu.Root.HighlightEventDetails) => void` |              | Called when the highlighted item changes.                                                   |
+| highlightItemOnHover | `boolean`                                                                            | `true`       | Whether moving the pointer over an item highlights it.                                      |
+| loopFocus            | `boolean`                                                                            | `true`       | Whether keyboard focus wraps around at the ends of the list.                                |
+| disabled             | `boolean`                                                                            | `false`      | Whether the context menu is disabled. A disabled menu leaves the native context menu alone. |
+| orientation          | `"vertical" \| "horizontal"`                                                         | `"vertical"` | The visual orientation, which decides the arrow keys.                                       |
+| closeParentOnEsc     | `boolean`                                                                            | `false`      | Deprecated. Accepted for compatibility, has no effect on a context menu.                    |
+| actionsRef           | `{ current: ContextMenu.Root.Actions \| null }`                                      |              | Receives `close()` and `unmount()` for imperative control.                                  |
+| children             | `JSX.Element`                                                                        |              |                                                                                             |
 
 `ContextMenu.Root.ChangeEventDetails` is the same as `Menu.Root.ChangeEventDetails`.
 
@@ -310,10 +340,10 @@ Groups all parts of the context menu. Renders no element.
 
 The area that opens the context menu. Renders a `<div>` element.
 
-| Attribute | Description |
-| :--- | :--- |
+| Attribute       | Description                            |
+| :-------------- | :------------------------------------- |
 | data-popup-open | Present when the context menu is open. |
-| data-pressed | Present when the context menu is open. |
+| data-pressed    | Present when the context menu is open. |
 
 State is `{ open: boolean }`.
 
@@ -321,12 +351,12 @@ State is `{ open: boolean }`.
 
 Positions the popup at the pointer. Renders a `<div popover="manual">` element. Takes the props of `Menu.Positioner`, with these defaults.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| side | `"top" \| "bottom" \| "left" \| "right" \| "inline-start" \| "inline-end"` | `"bottom"` | The side of the pointer to place the popup on. Submenus default to `"inline-end"`. |
-| align | `"start" \| "center" \| "end"` | `"start"` | Alignment along the side. |
-| sideOffset | `number` | `-5` | Distance from the pointer in pixels. The default makes the popup overlap the pointer slightly, like native menus. |
-| alignOffset | `number` | `2` | Offset along the alignment axis in pixels. |
+| Prop        | Type                                                                       | Default    | Description                                                                                                       |
+| :---------- | :------------------------------------------------------------------------- | :--------- | :---------------------------------------------------------------------------------------------------------------- |
+| side        | `"top" \| "bottom" \| "left" \| "right" \| "inline-start" \| "inline-end"` | `"bottom"` | The side of the pointer to place the popup on. Submenus default to `"inline-end"`.                                |
+| align       | `"start" \| "center" \| "end"`                                             | `"start"`  | Alignment along the side.                                                                                         |
+| sideOffset  | `number`                                                                   | `-5`       | Distance from the pointer in pixels. The default makes the popup overlap the pointer slightly, like native menus. |
+| alignOffset | `number`                                                                   | `2`        | Offset along the alignment axis in pixels.                                                                        |
 
 The data attributes and CSS variables are the ones of `Menu.Positioner`.
 

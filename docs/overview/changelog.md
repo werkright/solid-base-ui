@@ -2,6 +2,12 @@
 
 Changes per release, taken from the git history of [werkright/solid-base-ui](https://github.com/werkright/solid-base-ui/commits/main).
 
+## 0.1.3 (2026-12-16)
+
+- Positioners shift the popup inside the collision boundary like Base UI's `shift` and `limitShift`. `collisionPadding`, `collisionBoundary`, `sticky` and `disableAnchorTracking` now take effect in Popover, Tooltip, PreviewCard, Menu, ContextMenu, Menubar, Select, Combobox, Autocomplete, NavigationMenu and Toast. The arrow and `--transform-origin` follow the shift. `collisionAvoidance` accepts `side: "shift"`.
+- A modal Menu renders Base UI's internal backdrop, which blocks outside presses and hover with the trigger cut out. Menubar cuts out the whole bar, ContextMenu covers the page. `modal={false}` and menus opened on hover stay non modal.
+- Toast's anchored `--available-height` subtracts `sideOffset` and the collision padding like Base UI.
+
 ## 0.1.2 (2026-12-16)
 
 - API parity with Base UI v1.9 is checked in CI by `bun run parity`, which compares every part, prop, state field, data attribute and CSS variable with Base UI's source. It reports nothing missing.

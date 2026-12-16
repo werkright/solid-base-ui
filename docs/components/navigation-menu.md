@@ -44,16 +44,44 @@ import { For } from "solid-js";
 import { NavigationMenu } from "@werkright/solid-base-ui/navigation-menu";
 
 const overviewLinks = [
-  { href: "/docs/quick-start", title: "Quick Start", description: "Install and assemble your first component." },
-  { href: "/docs/accessibility", title: "Accessibility", description: "Learn how the components stay accessible." },
-  { href: "/docs/releases", title: "Releases", description: "See what is new in the latest versions." },
-  { href: "/docs/about", title: "About", description: "Learn more about the project." },
+  {
+    href: "/docs/quick-start",
+    title: "Quick Start",
+    description: "Install and assemble your first component.",
+  },
+  {
+    href: "/docs/accessibility",
+    title: "Accessibility",
+    description: "Learn how the components stay accessible.",
+  },
+  {
+    href: "/docs/releases",
+    title: "Releases",
+    description: "See what is new in the latest versions.",
+  },
+  {
+    href: "/docs/about",
+    title: "About",
+    description: "Learn more about the project.",
+  },
 ];
 
 const handbookLinks = [
-  { href: "/docs/styling", title: "Styling", description: "Style the parts with plain CSS, Tailwind or CSS Modules." },
-  { href: "/docs/animation", title: "Animation", description: "Animate the parts with CSS transitions or animations." },
-  { href: "/docs/composition", title: "Composition", description: "Replace and compose parts with your own components." },
+  {
+    href: "/docs/styling",
+    title: "Styling",
+    description: "Style the parts with plain CSS, Tailwind or CSS Modules.",
+  },
+  {
+    href: "/docs/animation",
+    title: "Animation",
+    description: "Animate the parts with CSS transitions or animations.",
+  },
+  {
+    href: "/docs/composition",
+    title: "Composition",
+    description: "Replace and compose parts with your own components.",
+  },
 ];
 
 export default function ExampleNavigationMenu() {
@@ -107,14 +135,21 @@ export default function ExampleNavigationMenu() {
         </NavigationMenu.Item>
 
         <NavigationMenu.Item>
-          <NavigationMenu.Link class="Trigger" href="https://github.com/werkright/solid-base-ui">
+          <NavigationMenu.Link
+            class="Trigger"
+            href="https://github.com/werkright/solid-base-ui"
+          >
             GitHub
           </NavigationMenu.Link>
         </NavigationMenu.Item>
       </NavigationMenu.List>
 
       <NavigationMenu.Portal>
-        <NavigationMenu.Positioner class="Positioner" sideOffset={10} collisionAvoidance={{ side: "none" }}>
+        <NavigationMenu.Positioner
+          class="Positioner"
+          sideOffset={10}
+          collisionAvoidance={{ side: "none" }}
+        >
           <NavigationMenu.Popup class="Popup">
             <NavigationMenu.Arrow class="Arrow" />
             <NavigationMenu.Viewport class="Viewport" />
@@ -127,7 +162,13 @@ export default function ExampleNavigationMenu() {
 
 function CaretDownIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" style={{ display: "block" }}>
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      style={{ display: "block" }}
+    >
       <path d="M12 6H4l4 4.5z" />
     </svg>
   );
@@ -389,7 +430,9 @@ A `<NavigationMenu.Root>` can be nested inside a `<NavigationMenu.Content>` to b
           <NavigationMenu.Item>
             <NavigationMenu.Trigger class="LinkCard">
               <span class="LinkTitle">Handbook</span>
-              <p class="LinkDescription">How to use the components effectively.</p>
+              <p class="LinkDescription">
+                How to use the components effectively.
+              </p>
             </NavigationMenu.Trigger>
             <NavigationMenu.Content class="Content">
               <ul class="FlexLinkList">{/* second level links */}</ul>
@@ -398,7 +441,13 @@ A `<NavigationMenu.Root>` can be nested inside a `<NavigationMenu.Content>` to b
         </NavigationMenu.List>
 
         <NavigationMenu.Portal>
-          <NavigationMenu.Positioner class="Positioner" side="right" align="end" sideOffset={8} alignOffset={-8}>
+          <NavigationMenu.Positioner
+            class="Positioner"
+            side="right"
+            align="end"
+            sideOffset={8}
+            alignOffset={-8}
+          >
             <NavigationMenu.Popup class="Popup">
               <NavigationMenu.Viewport class="Viewport" />
             </NavigationMenu.Popup>
@@ -419,20 +468,34 @@ import { For } from "solid-js";
 import { NavigationMenu } from "@werkright/solid-base-ui/navigation-menu";
 
 const audiences = [
-  { value: "developers", label: "Developers", title: "Build product UI without giving up control" },
-  { value: "systems", label: "Design Systems", title: "Turn shared standards into working components" },
+  {
+    value: "developers",
+    label: "Developers",
+    title: "Build product UI without giving up control",
+  },
+  {
+    value: "systems",
+    label: "Design Systems",
+    title: "Turn shared standards into working components",
+  },
 ];
 
 <NavigationMenu.Item>
   <NavigationMenu.Trigger class="Trigger">Product</NavigationMenu.Trigger>
   <NavigationMenu.Content class="Content">
-    <NavigationMenu.Root class="SubmenuRoot" orientation="vertical" defaultValue="developers">
+    <NavigationMenu.Root
+      class="SubmenuRoot"
+      orientation="vertical"
+      defaultValue="developers"
+    >
       <div class="SubmenuLayout">
         <NavigationMenu.List class="SubmenuList">
           <For each={audiences}>
             {(menu) => (
               <NavigationMenu.Item value={menu.value}>
-                <NavigationMenu.Trigger class="SubmenuTrigger">{menu.label}</NavigationMenu.Trigger>
+                <NavigationMenu.Trigger class="SubmenuTrigger">
+                  {menu.label}
+                </NavigationMenu.Trigger>
                 <NavigationMenu.Content class="SubmenuContent">
                   <h4>{menu.title}</h4>
                 </NavigationMenu.Content>
@@ -538,24 +601,24 @@ Native scrollbars are visible while content transitions. The [Scroll Area](./scr
 
 Groups all parts of the navigation menu. Renders a `<nav>` element, or a `<div>` element when nested in another navigation menu.
 
-| Prop                 | Type                                                                           | Default        | Description                                                                                       |
-| :------------------- | :----------------------------------------------------------------------------- | :------------- | :------------------------------------------------------------------------------------------------ |
-| defaultValue         | `unknown`                                                                      | `null`         | The value of the item that is initially open. Use `value` for a controlled menu.                  |
-| value                | `unknown`                                                                      | -              | The value of the item that is open. Any value other than `null` or `undefined` opens the menu.     |
-| onValueChange        | `(value: unknown, eventDetails: NavigationMenu.Root.ChangeEventDetails) => void` | -            | Called when the open item changes. `null` means the menu closed. Call `eventDetails.cancel()` to keep the current state. |
-| onOpenChangeComplete | `(open: boolean) => void`                                                      | -              | Called after the open or close animations finish.                                                 |
-| actionsRef           | `{ current: NavigationMenu.Root.Actions \| null }`                             | -              | Receives imperative actions. `close()` closes the menu. `unmount()` does nothing.                 |
-| delay                | `number`                                                                       | `50`           | How long to wait before opening on hover, in milliseconds.                                        |
-| closeDelay           | `number`                                                                       | `50`           | How long to wait before closing on hover out, in milliseconds.                                    |
-| orientation          | `'horizontal' \| 'vertical'`                                                   | `'horizontal'` | The orientation of the menu, used for arrow keys and the activation direction.                     |
-| class                | `string \| ((state: NavigationMenu.Root.State) => string \| undefined)`        | -              | Class for the element, or a function of the state.                                                |
-| style                | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -              | Style for the element, or a function of the state.                                                |
-| render               | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -             | Replaces the rendered element.                                                                    |
+| Prop                 | Type                                                                             | Default        | Description                                                                                                              |
+| :------------------- | :------------------------------------------------------------------------------- | :------------- | :----------------------------------------------------------------------------------------------------------------------- |
+| defaultValue         | `unknown`                                                                        | `null`         | The value of the item that is initially open. Use `value` for a controlled menu.                                         |
+| value                | `unknown`                                                                        | -              | The value of the item that is open. Any value other than `null` or `undefined` opens the menu.                           |
+| onValueChange        | `(value: unknown, eventDetails: NavigationMenu.Root.ChangeEventDetails) => void` | -              | Called when the open item changes. `null` means the menu closed. Call `eventDetails.cancel()` to keep the current state. |
+| onOpenChangeComplete | `(open: boolean) => void`                                                        | -              | Called after the open or close animations finish.                                                                        |
+| actionsRef           | `{ current: NavigationMenu.Root.Actions \| null }`                               | -              | Receives imperative actions. `close()` closes the menu. `unmount()` does nothing.                                        |
+| delay                | `number`                                                                         | `50`           | How long to wait before opening on hover, in milliseconds.                                                               |
+| closeDelay           | `number`                                                                         | `50`           | How long to wait before closing on hover out, in milliseconds.                                                           |
+| orientation          | `'horizontal' \| 'vertical'`                                                     | `'horizontal'` | The orientation of the menu, used for arrow keys and the activation direction.                                           |
+| class                | `string \| ((state: NavigationMenu.Root.State) => string \| undefined)`          | -              | Class for the element, or a function of the state.                                                                       |
+| style                | `JSX.CSSProperties \| string \| ((state) => ...)`                                | -              | Style for the element, or a function of the state.                                                                       |
+| render               | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element`  | -              | Replaces the rendered element.                                                                                           |
 
-| Attribute   | Description                              |
-| :---------- | :--------------------------------------- |
-| data-open   | Present when the menu is open.           |
-| data-nested | Present when the menu is nested.         |
+| Attribute   | Description                      |
+| :---------- | :------------------------------- |
+| data-open   | Present when the menu is open.   |
+| data-nested | Present when the menu is nested. |
 
 ```ts
 type RootState = { open: boolean; nested: boolean };
@@ -588,11 +651,11 @@ type Actions = { close: () => void; unmount: () => void };
 
 Contains the navigation menu items. Renders a `<ul>` element.
 
-| Prop   | Type                                                                           | Default | Description                                         |
-| :----- | :----------------------------------------------------------------------------- | :------ | :-------------------------------------------------- |
-| class  | `string \| ((state: NavigationMenu.List.State) => string \| undefined)`        | -       | Class for the element, or a function of the state.  |
-| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element, or a function of the state.  |
-| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                      |
+| Prop   | Type                                                                            | Default | Description                                        |
+| :----- | :------------------------------------------------------------------------------ | :------ | :------------------------------------------------- |
+| class  | `string \| ((state: NavigationMenu.List.State) => string \| undefined)`         | -       | Class for the element, or a function of the state. |
+| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element, or a function of the state. |
+| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                     |
 
 | Attribute | Description                    |
 | :-------- | :----------------------------- |
@@ -602,30 +665,30 @@ Contains the navigation menu items. Renders a `<ul>` element.
 
 An individual navigation menu item. Renders a `<li>` element.
 
-| Prop   | Type                                                                           | Default | Description                                                                                  |
-| :----- | :----------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------- |
-| value  | `unknown`                                                                      | -       | A unique value for the item. Generated when omitted. Needed to control the menu by value.    |
-| class  | `string \| ((state: {}) => string \| undefined)`                               | -       | Class for the element.                                                                       |
-| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element.                                                                       |
-| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                                                               |
+| Prop   | Type                                                                            | Default | Description                                                                               |
+| :----- | :------------------------------------------------------------------------------ | :------ | :---------------------------------------------------------------------------------------- |
+| value  | `unknown`                                                                       | -       | A unique value for the item. Generated when omitted. Needed to control the menu by value. |
+| class  | `string \| ((state: {}) => string \| undefined)`                                | -       | Class for the element.                                                                    |
+| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element.                                                                    |
+| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                                                            |
 
 ### Trigger
 
 Opens the item's content when hovered or pressed. Renders a `<button>` element with `aria-expanded`, plus a visually hidden `<span>` with `aria-owns` pointing at the viewport while the item is open.
 
-| Prop         | Type                                                                           | Default | Description                                                                                       |
-| :----------- | :----------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------ |
-| disabled     | `boolean`                                                                      | `false` | Whether the trigger ignores user interaction. A disabled trigger stays focusable with `aria-disabled`. |
-| nativeButton | `boolean`                                                                      | `true`  | Whether the rendered element is a native `<button>`. Set to `false` when `render` returns another element. |
-| class        | `string \| ((state: NavigationMenu.Trigger.State) => string \| undefined)`     | -       | Class for the element, or a function of the state.                                                |
-| style        | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element, or a function of the state.                                                |
-| render       | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                                                                    |
+| Prop         | Type                                                                            | Default | Description                                                                                                |
+| :----------- | :------------------------------------------------------------------------------ | :------ | :--------------------------------------------------------------------------------------------------------- |
+| disabled     | `boolean`                                                                       | `false` | Whether the trigger ignores user interaction. A disabled trigger stays focusable with `aria-disabled`.     |
+| nativeButton | `boolean`                                                                       | `true`  | Whether the rendered element is a native `<button>`. Set to `false` when `render` returns another element. |
+| class        | `string \| ((state: NavigationMenu.Trigger.State) => string \| undefined)`      | -       | Class for the element, or a function of the state.                                                         |
+| style        | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element, or a function of the state.                                                         |
+| render       | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                                                                             |
 
-| Attribute       | Description                                  |
-| :-------------- | :------------------------------------------- |
-| data-popup-open | Present when this trigger's item is open.    |
-| data-pressed    | Present when this trigger's item is open.    |
-| data-disabled   | Present when the trigger is disabled.        |
+| Attribute       | Description                               |
+| :-------------- | :---------------------------------------- |
+| data-popup-open | Present when this trigger's item is open. |
+| data-pressed    | Present when this trigger's item is open. |
+| data-disabled   | Present when the trigger is disabled.     |
 
 ```ts
 type TriggerState = { open: boolean; disabled: boolean };
@@ -635,34 +698,34 @@ type TriggerState = { open: boolean; disabled: boolean };
 
 An icon that shows the trigger opens a menu. Renders a `<span>` element with `aria-hidden="true"`. Without children it renders the character U+25BC (a small down pointing triangle).
 
-| Prop   | Type                                                                           | Default | Description                                         |
-| :----- | :----------------------------------------------------------------------------- | :------ | :-------------------------------------------------- |
-| class  | `string \| ((state: NavigationMenu.Icon.State) => string \| undefined)`        | -       | Class for the element, or a function of the state.  |
-| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element, or a function of the state.  |
-| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                      |
+| Prop   | Type                                                                            | Default | Description                                        |
+| :----- | :------------------------------------------------------------------------------ | :------ | :------------------------------------------------- |
+| class  | `string \| ((state: NavigationMenu.Icon.State) => string \| undefined)`         | -       | Class for the element, or a function of the state. |
+| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element, or a function of the state. |
+| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                     |
 
-| Attribute       | Description                            |
-| :-------------- | :------------------------------------- |
-| data-popup-open | Present when the icon's item is open.  |
+| Attribute       | Description                           |
+| :-------------- | :------------------------------------ |
+| data-popup-open | Present when the icon's item is open. |
 
 ### Content
 
 The content of an item. It is moved into the `Viewport` while the item is open or animating. Renders a `<div>` element.
 
-| Prop        | Type                                                                           | Default | Description                                                                                                  |
-| :---------- | :----------------------------------------------------------------------------- | :------ | :----------------------------------------------------------------------------------------------------------- |
-| keepMounted | `boolean`                                                                      | `false` | Whether to keep the content in the DOM, hidden, while the item is closed. Keeps it in server rendered HTML for crawlers. |
-| class       | `string \| ((state: NavigationMenu.Content.State) => string \| undefined)`     | -       | Class for the element, or a function of the state.                                                           |
-| style       | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element, or a function of the state.                                                           |
-| render      | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                                                                               |
+| Prop        | Type                                                                            | Default | Description                                                                                                              |
+| :---------- | :------------------------------------------------------------------------------ | :------ | :----------------------------------------------------------------------------------------------------------------------- |
+| keepMounted | `boolean`                                                                       | `false` | Whether to keep the content in the DOM, hidden, while the item is closed. Keeps it in server rendered HTML for crawlers. |
+| class       | `string \| ((state: NavigationMenu.Content.State) => string \| undefined)`      | -       | Class for the element, or a function of the state.                                                                       |
+| style       | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element, or a function of the state.                                                                       |
+| render      | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                                                                                           |
 
-| Attribute                 | Type                                   | Description                                       |
-| :------------------------ | :------------------------------------- | :------------------------------------------------ |
-| data-open                 | -                                      | Present when the item is open.                    |
-| data-closed               | -                                      | Present when the item is closed.                  |
-| data-activation-direction | `'left' \| 'right' \| 'up' \| 'down'`  | The direction another trigger was activated from. |
-| data-starting-style       | -                                      | Present when the content begins animating in.     |
-| data-ending-style         | -                                      | Present when the content is animating out.        |
+| Attribute                 | Type                                  | Description                                       |
+| :------------------------ | :------------------------------------ | :------------------------------------------------ |
+| data-open                 | -                                     | Present when the item is open.                    |
+| data-closed               | -                                     | Present when the item is closed.                  |
+| data-activation-direction | `'left' \| 'right' \| 'up' \| 'down'` | The direction another trigger was activated from. |
+| data-starting-style       | -                                     | Present when the content begins animating in.     |
+| data-ending-style         | -                                     | Present when the content is animating out.        |
 
 ```ts
 type ContentState = {
@@ -676,40 +739,40 @@ type ContentState = {
 
 A link in the navigation menu. Renders an `<a>` element, with `aria-current="page"` when `active` is set.
 
-| Prop         | Type                                                                           | Default | Description                                                                      |
-| :----------- | :----------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------- |
-| active       | `boolean`                                                                      | `false` | Whether the link points at the current page.                                     |
-| closeOnClick | `boolean`                                                                      | `false` | Whether a click closes the menu. In a nested menu it also closes the parent.     |
-| class        | `string \| ((state: NavigationMenu.Link.State) => string \| undefined)`        | -       | Class for the element, or a function of the state.                               |
-| style        | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element, or a function of the state.                               |
-| render       | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element, for example with a router link.                   |
+| Prop         | Type                                                                            | Default | Description                                                                  |
+| :----------- | :------------------------------------------------------------------------------ | :------ | :--------------------------------------------------------------------------- |
+| active       | `boolean`                                                                       | `false` | Whether the link points at the current page.                                 |
+| closeOnClick | `boolean`                                                                       | `false` | Whether a click closes the menu. In a nested menu it also closes the parent. |
+| class        | `string \| ((state: NavigationMenu.Link.State) => string \| undefined)`         | -       | Class for the element, or a function of the state.                           |
+| style        | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element, or a function of the state.                           |
+| render       | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element, for example with a router link.               |
 
-| Attribute   | Description                                     |
-| :---------- | :---------------------------------------------- |
+| Attribute   | Description                                       |
+| :---------- | :------------------------------------------------ |
 | data-active | Present when the link points at the current page. |
 
 ### Portal
 
 A portal element that moves the popup into `document.body`, or into `container`. Renders a `<div>` element with `data-base-ui-portal`. A portal inside another portal's content renders its `<div>` in place, since the top layer already lifts the popup. Nothing in the portal is rendered on the server.
 
-| Prop        | Type                                                                           | Default | Description                                                 |
-| :---------- | :----------------------------------------------------------------------------- | :------ | :---------------------------------------------------------- |
-| container   | `Element \| ShadowRoot \| (() => Element \| ShadowRoot)`                       | -       | Where to mount the portal instead of `document.body`.       |
-| keepMounted | `boolean`                                                                      | `false` | Accepted for compatibility. The popup always stays mounted. |
-| children    | `JSX.Element`                                                                  | -       | The backdrop and positioner.                               |
-| class       | `string \| ((state: NavigationMenu.Portal.State) => string \| undefined)`                | -       | Class for the element.                                      |
-| style       | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element.                                      |
+| Prop        | Type                                                                            | Default | Description                                                 |
+| :---------- | :------------------------------------------------------------------------------ | :------ | :---------------------------------------------------------- |
+| container   | `Element \| ShadowRoot \| (() => Element \| ShadowRoot)`                        | -       | Where to mount the portal instead of `document.body`.       |
+| keepMounted | `boolean`                                                                       | `false` | Accepted for compatibility. The popup always stays mounted. |
+| children    | `JSX.Element`                                                                   | -       | The backdrop and positioner.                                |
+| class       | `string \| ((state: NavigationMenu.Portal.State) => string \| undefined)`       | -       | Class for the element.                                      |
+| style       | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element.                                      |
 | render      | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                              |
 
 ### Backdrop
 
 A backdrop for the popup. Renders a `<div>` element with `role="presentation"`, hidden while the menu is closed.
 
-| Prop   | Type                                                                           | Default | Description                                         |
-| :----- | :----------------------------------------------------------------------------- | :------ | :-------------------------------------------------- |
-| class  | `string \| ((state: NavigationMenu.Backdrop.State) => string \| undefined)`    | -       | Class for the element, or a function of the state.  |
-| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element, or a function of the state.  |
-| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                      |
+| Prop   | Type                                                                            | Default | Description                                        |
+| :----- | :------------------------------------------------------------------------------ | :------ | :------------------------------------------------- |
+| class  | `string \| ((state: NavigationMenu.Backdrop.State) => string \| undefined)`     | -       | Class for the element, or a function of the state. |
+| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element, or a function of the state. |
+| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                     |
 
 | Attribute           | Description                                 |
 | :------------------ | :------------------------------------------ |
@@ -722,42 +785,42 @@ A backdrop for the popup. Renders a `<div>` element with `role="presentation"`, 
 
 Positions the popup against the trigger of the open item. Renders a `<div>` element with `popover="manual"`, placed in the top layer and positioned with CSS anchor positioning.
 
-| Prop                  | Type                                                                         | Default      | Description                                                                    |
-| :-------------------- | :--------------------------------------------------------------------------- | :----------- | :----------------------------------------------------------------------------- |
-| side                  | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'`   | `'bottom'`   | Which side of the trigger to place the popup on. May flip to avoid collisions. |
-| sideOffset            | `number`                                                                     | `0`          | Distance between the trigger and the popup in pixels.                          |
-| align                 | `'start' \| 'center' \| 'end'`                                               | `'center'`   | How to align the popup relative to the side.                                   |
-| alignOffset           | `number`                                                                     | `0`          | Additional offset along the alignment axis in pixels.                          |
-| collisionAvoidance    | `{ side?: 'flip' \| 'none'; align?: 'shift' \| 'flip' \| 'none' } \| 'none'` | -            | Pass `'none'` or `{ side: 'none' }` to stop the popup from flipping sides.     |
-| positionMethod        | `'absolute' \| 'fixed'`                                                      | `'absolute'` | The CSS `position` of the positioner.                                          |
-| anchor                | `unknown`                                                                    | -            | Accepted for compatibility, ignored.                                           |
-| collisionBoundary     | `unknown`                                                                    | -            | Accepted for compatibility, ignored.                                           |
-| collisionPadding      | `unknown`                                                                    | -            | Accepted for compatibility, ignored.                                           |
-| sticky                | `boolean`                                                                    | -            | Accepted for compatibility, ignored.                                           |
-| arrowPadding          | `number`                                                                     | `5`          | Minimum distance between the arrow and the popup's edges in pixels.            |
-| disableAnchorTracking | `boolean`                                                                    | -            | Accepted for compatibility, ignored.                                           |
-| class                 | `string \| ((state: NavigationMenu.Positioner.State) => string \| undefined)` | -           | Class for the element, or a function of the state.                             |
-| style                 | `JSX.CSSProperties \| string \| ((state) => ...)`                            | -            | Style for the element, or a function of the state.                             |
-| render                | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -         | Replaces the rendered element.                                                 |
+| Prop                  | Type                                                                                                      | Default                | Description                                                                                                                                                                                        |
+| :-------------------- | :-------------------------------------------------------------------------------------------------------- | :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| side                  | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'`                                | `'bottom'`             | Which side of the trigger to place the popup on. May flip to avoid collisions.                                                                                                                     |
+| sideOffset            | `number`                                                                                                  | `0`                    | Distance between the trigger and the popup in pixels.                                                                                                                                              |
+| align                 | `'start' \| 'center' \| 'end'`                                                                            | `'center'`             | How to align the popup relative to the side.                                                                                                                                                       |
+| alignOffset           | `number`                                                                                                  | `0`                    | Additional offset along the alignment axis in pixels.                                                                                                                                              |
+| collisionAvoidance    | `{ side?: "flip" \| "shift" \| "none"; align?: "shift" \| "flip" \| "none" } \| "none"`                   |                        | `side` flips to the opposite side (default), shifts along the side axis or does neither. `align` other than `"none"` shifts the popup along the anchor into the boundary. `"none"` turns off both. |
+| positionMethod        | `'absolute' \| 'fixed'`                                                                                   | `'absolute'`           | The CSS `position` of the positioner.                                                                                                                                                              |
+| anchor                | `unknown`                                                                                                 | -                      | Accepted for compatibility, ignored.                                                                                                                                                               |
+| collisionBoundary     | `Element \| Element[] \| { x: number; y: number; width: number; height: number } \| "clipping-ancestors"` | `"clipping-ancestors"` | The area the popup is shifted into, cut to the viewport.                                                                                                                                           |
+| collisionPadding      | `number \| { top?: number; right?: number; bottom?: number; left?: number }`                              | `5`                    | Space kept between the popup and the boundary edges, when shifting and before flipping.                                                                                                            |
+| sticky                | `boolean`                                                                                                 | `false`                | Keeps the popup in view after its anchor scrolls out of view. Otherwise it leaves with the anchor.                                                                                                 |
+| arrowPadding          | `number`                                                                                                  | `5`                    | Minimum distance between the arrow and the popup's edges in pixels.                                                                                                                                |
+| disableAnchorTracking | `boolean`                                                                                                 | `false`                | Stops measuring again on scroll and element resize. The browser still moves the popup with its anchor, only the shift and the CSS variables keep their last values.                                |
+| class                 | `string \| ((state: NavigationMenu.Positioner.State) => string \| undefined)`                             | -                      | Class for the element, or a function of the state.                                                                                                                                                 |
+| style                 | `JSX.CSSProperties \| string \| ((state) => ...)`                                                         | -                      | Style for the element, or a function of the state.                                                                                                                                                 |
+| render                | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element`                           | -                      | Replaces the rendered element.                                                                                                                                                                     |
 
-| Attribute    | Type                                                                       | Description                                                       |
-| :----------- | :------------------------------------------------------------------------- | :---------------------------------------------------------------- |
-| data-open    | -                                                                          | Present when the menu is open.                                    |
-| data-closed  | -                                                                          | Present when the menu is closed.                                  |
-| data-side    | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup actually sits on, measured after flipping.     |
-| data-align   | `'start' \| 'center' \| 'end'`                                             | The measured alignment relative to the side.                      |
-| data-instant | -                                                                          | Present while the window resizes, when transitions should be off. |
-| data-anchor-hidden | -                                                                    | Present when the trigger is scrolled out of view or clipped by an ancestor. |
+| Attribute          | Type                                                                       | Description                                                                 |
+| :----------------- | :------------------------------------------------------------------------- | :-------------------------------------------------------------------------- |
+| data-open          | -                                                                          | Present when the menu is open.                                              |
+| data-closed        | -                                                                          | Present when the menu is closed.                                            |
+| data-side          | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup actually sits on, measured after flipping.               |
+| data-align         | `'start' \| 'center' \| 'end'`                                             | The measured alignment relative to the side.                                |
+| data-instant       | -                                                                          | Present while the window resizes, when transitions should be off.           |
+| data-anchor-hidden | -                                                                          | Present when the trigger is scrolled out of view or clipped by an ancestor. |
 
-| Variable              | Description                                                                 |
-| :-------------------- | :-------------------------------------------------------------------------- |
-| `--anchor-width`      | The trigger's width.                                                        |
-| `--anchor-height`     | The trigger's height.                                                       |
-| `--available-width`   | The width between the trigger and the edge of the viewport.                 |
-| `--available-height`  | The height between the trigger and the edge of the viewport.                |
-| `--positioner-width`  | The fixed width of the positioner while the popup resizes.                  |
-| `--positioner-height` | The fixed height of the positioner while the popup resizes.                 |
-| `--transform-origin`  | The point the popup is anchored to, for animations and transitions.         |
+| Variable              | Description                                                         |
+| :-------------------- | :------------------------------------------------------------------ |
+| `--anchor-width`      | The trigger's width.                                                |
+| `--anchor-height`     | The trigger's height.                                               |
+| `--available-width`   | The width between the trigger and the edge of the viewport.         |
+| `--available-height`  | The height between the trigger and the edge of the viewport.        |
+| `--positioner-width`  | The fixed width of the positioner while the popup resizes.          |
+| `--positioner-height` | The fixed height of the positioner while the popup resizes.         |
+| `--transform-origin`  | The point the popup is anchored to, for animations and transitions. |
 
 ```ts
 type PositionerState = {
@@ -773,21 +836,21 @@ type PositionerState = {
 
 A container for the navigation menu contents. Renders a `<nav>` element.
 
-| Prop   | Type                                                                           | Default | Description                                         |
-| :----- | :----------------------------------------------------------------------------- | :------ | :-------------------------------------------------- |
-| class  | `string \| ((state: NavigationMenu.Popup.State) => string \| undefined)`       | -       | Class for the element, or a function of the state.  |
-| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element, or a function of the state.  |
-| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                      |
+| Prop   | Type                                                                            | Default | Description                                        |
+| :----- | :------------------------------------------------------------------------------ | :------ | :------------------------------------------------- |
+| class  | `string \| ((state: NavigationMenu.Popup.State) => string \| undefined)`        | -       | Class for the element, or a function of the state. |
+| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element, or a function of the state. |
+| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                     |
 
-| Attribute           | Type                                                                       | Description                                 |
-| :------------------ | :------------------------------------------------------------------------- | :------------------------------------------ |
-| data-open           | -                                                                          | Present when the menu is open.              |
-| data-closed         | -                                                                          | Present when the menu is closed.            |
-| data-side           | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup sits on.                 |
-| data-align          | `'start' \| 'center' \| 'end'`                                             | The alignment relative to the side.         |
+| Attribute           | Type                                                                       | Description                                                                 |
+| :------------------ | :------------------------------------------------------------------------- | :-------------------------------------------------------------------------- |
+| data-open           | -                                                                          | Present when the menu is open.                                              |
+| data-closed         | -                                                                          | Present when the menu is closed.                                            |
+| data-side           | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup sits on.                                                 |
+| data-align          | `'start' \| 'center' \| 'end'`                                             | The alignment relative to the side.                                         |
 | data-anchor-hidden  | -                                                                          | Present when the trigger is scrolled out of view or clipped by an ancestor. |
-| data-starting-style | -                                                                          | Present when the popup begins animating in. |
-| data-ending-style   | -                                                                          | Present when the popup is animating out.    |
+| data-starting-style | -                                                                          | Present when the popup begins animating in.                                 |
+| data-ending-style   | -                                                                          | Present when the popup is animating out.                                    |
 
 | Variable         | Description                                                                     |
 | :--------------- | :------------------------------------------------------------------------------ |
@@ -808,33 +871,33 @@ type PopupState = {
 
 The clipping container that receives the content of the open item. Renders a `<div>` element.
 
-| Prop   | Type                                                                           | Default | Description                    |
-| :----- | :----------------------------------------------------------------------------- | :------ | :----------------------------- |
-| class  | `string \| ((state: {}) => string \| undefined)`                               | -       | Class for the element.         |
-| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element.         |
-| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element. |
+| Prop   | Type                                                                            | Default | Description                    |
+| :----- | :------------------------------------------------------------------------------ | :------ | :----------------------------- |
+| class  | `string \| ((state: {}) => string \| undefined)`                                | -       | Class for the element.         |
+| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element.         |
+| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element. |
 
 ### Arrow
 
 An element pointing at the trigger of the open item. Renders a `<div>` element with `aria-hidden="true"`. Its `position` and its `left` or `top` offset are set inline.
 
-| Prop   | Type                                                                           | Default | Description                                         |
-| :----- | :----------------------------------------------------------------------------- | :------ | :-------------------------------------------------- |
-| class  | `string \| ((state: NavigationMenu.Arrow.State) => string \| undefined)`       | -       | Class for the element, or a function of the state.  |
-| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element, or a function of the state.  |
-| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                      |
+| Prop   | Type                                                                            | Default | Description                                        |
+| :----- | :------------------------------------------------------------------------------ | :------ | :------------------------------------------------- |
+| class  | `string \| ((state: NavigationMenu.Arrow.State) => string \| undefined)`        | -       | Class for the element, or a function of the state. |
+| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element, or a function of the state. |
+| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                     |
 
-| Attribute   | Type                                                                       | Description                         |
-| :---------- | :------------------------------------------------------------------------- | :---------------------------------- |
-| data-open   | -                                                                          | Present when the menu is open.      |
-| data-closed | -                                                                          | Present when the menu is closed.    |
-| data-side   | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup sits on.         |
-| data-align  | `'start' \| 'center' \| 'end'`                                             | The alignment relative to the side. |
-| data-uncentered | -                                                                      | Present when `arrowPadding` keeps the arrow from pointing at the center of the trigger. |
+| Attribute       | Type                                                                       | Description                                                                             |
+| :-------------- | :------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------- |
+| data-open       | -                                                                          | Present when the menu is open.                                                          |
+| data-closed     | -                                                                          | Present when the menu is closed.                                                        |
+| data-side       | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup sits on.                                                             |
+| data-align      | `'start' \| 'center' \| 'end'`                                             | The alignment relative to the side.                                                     |
+| data-uncentered | -                                                                          | Present when `arrowPadding` keeps the arrow from pointing at the center of the trigger. |
 
 ## Differences from Base UI
 
-- The positioner is a native `popover="manual"` element in the top layer, anchored to the open trigger through a CSS `anchor-name` and positioned with CSS anchor positioning instead of Floating UI. Collision handling is limited to flipping sides through `position-try-fallbacks`. The `align` and `fallbackAxisSide` options of `collisionAvoidance`, shift behavior, `collisionBoundary`, `collisionPadding`, `sticky`, `anchor` and `disableAnchorTracking` are accepted but have no effect.
+- The positioner is a native `popover="manual"` element in the top layer, anchored to the open trigger through a CSS `anchor-name` and positioned with CSS anchor positioning instead of Floating UI. The browser flips sides through `position-try-fallbacks`, then a measure pass shifts the popup into `collisionBoundary` less `collisionPadding` like Floating UI's `shift` and `limitShift`, and moves the arrow and `--transform-origin` with it. `collisionAvoidance.align` set to `"flip"` shifts like `"shift"` and only swaps start and end when the browser's inline flip fits, `fallbackAxisSide` is not supported, and `disableAnchorTracking` only pauses the measure pass because the browser always tracks the anchor. `anchor` is accepted but has no effect.
 - `sideOffset` and `alignOffset` take numbers only. Base UI also accepts a function.
 - The slide between triggers is a Web Animations `translate` on the positioner, timed by its computed `transition-duration` and `transition-timing-function`, instead of a transition of `top` and `left`.
 - The popup stays mounted while closed, as a hidden popover. `preventUnmountOnClose()` and `actionsRef.current.unmount()` do nothing. The `keepMounted` prop of `Portal` has no effect. Nothing in the portal is rendered on the server.

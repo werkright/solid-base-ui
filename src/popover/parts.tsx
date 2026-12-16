@@ -40,6 +40,7 @@ import { BUTTON_HANDLERS, buttonProps } from "../internals/button";
 import { lockScroll } from "../internals/composite";
 import { createHoverIntent, tabbables } from "../internals/hover-intent";
 import {
+  InternalBackdrop,
   Portal as PopupPortal,
   type OpenChangeReason,
   type PortalProps,
@@ -407,25 +408,10 @@ export function Positioner(props: PositionerProps) {
     popup.store.open() &&
     popover.modal() === true &&
     popup.reason() !== "trigger-hover";
-  const cutout = () => {
-    const trigger = popup.store.trigger();
-    if (!trigger) return undefined;
-    const r = trigger.getBoundingClientRect();
-    return `polygon(0% 0%,100% 0%,100% 100%,0% 100%,0% 0%,${r.left}px ${r.top}px,${r.left}px ${r.bottom}px,${r.right}px ${r.bottom}px,${r.right}px ${r.top}px,${r.left}px ${r.top}px)`;
-  };
   return (
     <>
       <Show when={blocking()}>
-        <div
-          role="presentation"
-          style={{
-            position: "fixed",
-            inset: "0",
-            "user-select": "none",
-            "-webkit-user-select": "none",
-            "clip-path": cutout(),
-          }}
-        />
+        <InternalBackdrop cutout={popup.store.trigger()} />
       </Show>
       {renderPositioner(popup, props, "bottom", {
         onPointerEnter: (event: PointerEvent) => {

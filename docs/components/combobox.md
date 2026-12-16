@@ -26,7 +26,11 @@ export default function ExampleCombobox() {
       <div class="field">
         <label for="fruit-input">Choose a fruit</label>
         <Combobox.InputGroup class="input-group">
-          <Combobox.Input id="fruit-input" placeholder="e.g. Apple" class="input" />
+          <Combobox.Input
+            id="fruit-input"
+            placeholder="e.g. Apple"
+            class="input"
+          />
           <div class="action-buttons">
             <Combobox.Clear class="icon-button" aria-label="Clear selection">
               <XIcon />
@@ -63,7 +67,14 @@ export default function ExampleCombobox() {
 
 function CheckIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" style={{ display: "block" }}>
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      style={{ display: "block" }}
+    >
       <path d="m2.5 8.5 4 4 7-9" />
     </svg>
   );
@@ -71,7 +82,15 @@ function CheckIcon() {
 
 function XIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="square" style={{ display: "block" }}>
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-linecap="square"
+      style={{ display: "block" }}
+    >
       <path d="m4.5 4.5 7 7m-7 0 7-7" />
     </svg>
   );
@@ -79,7 +98,13 @@ function XIcon() {
 
 function CaretDownIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" style={{ display: "block" }}>
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      style={{ display: "block" }}
+    >
       <path d="M12 6H4l4 4.5z" />
     </svg>
   );
@@ -377,7 +402,9 @@ export default function ExampleMultipleCombobox() {
         <Combobox.InputGroup class="chips-group">
           <Combobox.Chips
             class="chips"
-            aria-label={selected().length > 0 ? "Selected languages" : undefined}
+            aria-label={
+              selected().length > 0 ? "Selected languages" : undefined
+            }
           >
             <For each={selected()}>
               {(language) => (
@@ -387,7 +414,10 @@ export default function ExampleMultipleCombobox() {
                   aria-description="Press Backspace or Delete to remove"
                 >
                   {language.value}
-                  <Combobox.ChipRemove class="chip-remove" aria-label={`Remove ${language.value}`}>
+                  <Combobox.ChipRemove
+                    class="chip-remove"
+                    aria-label={`Remove ${language.value}`}
+                  >
                     <XIcon />
                   </Combobox.ChipRemove>
                 </Combobox.Chip>
@@ -573,7 +603,13 @@ export default function ExamplePopoverCombobox() {
 
 function CaretUpDownIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" style={{ display: "block" }}>
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      style={{ display: "block" }}
+    >
       <path d="M11 10H5l3 3.5zm0-4H5l3-3.5z" />
     </svg>
   );
@@ -645,7 +681,11 @@ const groups: ProduceGroup[] = [
 export default function ExampleGroupedCombobox() {
   return (
     <Combobox.Root items={groups}>
-      <Combobox.Input placeholder="e.g. Carrot" aria-label="Select produce" class="input" />
+      <Combobox.Input
+        placeholder="e.g. Carrot"
+        aria-label="Select produce"
+        class="input"
+      />
       <Combobox.Portal>
         <Combobox.Positioner sideOffset={4}>
           <Combobox.Popup class="popup">
@@ -655,7 +695,9 @@ export default function ExampleGroupedCombobox() {
             <Combobox.List class="list">
               {(group: ProduceGroup) => (
                 <Combobox.Group items={group.items} class="group">
-                  <Combobox.GroupLabel class="group-label">{group.value}</Combobox.GroupLabel>
+                  <Combobox.GroupLabel class="group-label">
+                    {group.value}
+                  </Combobox.GroupLabel>
                   <Combobox.Collection>
                     {(item: Produce) => (
                       <Combobox.Item value={item} class="item">
@@ -707,7 +749,8 @@ export default function ExampleVirtualized() {
       onItemHighlighted={(item, details) => {
         if (details.index < 0) return;
         if (details.index < start()) setStart(details.index);
-        else if (details.index >= start() + WINDOW) setStart(details.index - WINDOW + 1);
+        else if (details.index >= start() + WINDOW)
+          setStart(details.index - WINDOW + 1);
       }}
     >
       <Combobox.Input aria-label="Search items" class="input" />
@@ -748,46 +791,46 @@ Every part that renders an element also accepts the attributes of that element. 
 
 Groups all parts of the combobox. Renders no element of its own, apart from a visually hidden input that carries the form value.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| name | `string` | | Identifies the field when a form is submitted. In `multiple` mode one hidden input is rendered per selected value. |
-| defaultValue | `Value[] \| Value \| null` | | The uncontrolled selected value on first render. |
-| value | `Value[] \| Value \| null` | | The selected value. Use when controlled. |
-| onValueChange | `(value: Value[] \| Value \| null, details: Combobox.Root.ChangeEventDetails) => void` | | Called when the selected value changes. |
-| defaultInputValue | `string \| number` | | The uncontrolled input value on first render. |
-| inputValue | `string \| number` | | The input value. Use when controlled. |
-| onInputValueChange | `(inputValue: string, details: Combobox.Root.ChangeEventDetails) => void` | | Called when the input value changes. |
-| defaultOpen | `boolean` | `false` | Whether the popup is initially open. |
-| open | `boolean` | | Whether the popup is open. Use when controlled. |
-| onOpenChange | `(open: boolean, details: Combobox.Root.OpenChangeEventDetails) => void` | | Called when the popup opens or closes. |
-| onOpenChangeComplete | `(open: boolean) => void` | | Called after the open or close animation finished. |
-| actionsRef | `{ current: Combobox.Root.Actions \| null }` | | Receives imperative actions. `unmount()` ends the closing phase after `details.preventUnmountOnClose()` was called in `onOpenChange`. `close()` closes the popup. |
-| items | `Item[] \| Group[] \| ItemCollection` | | The items of the list. A flat array, an array of groups with `items`, or a collection from `createItems()`. Nullish entries are not supported. |
-| filteredItems | `Item[] \| Group[]` | | Items to show instead of filtering `items` internally. Must keep the structure of `items`. |
-| filter | `((item: Value, query: string, itemToString?: (item: Value) => string) => boolean) \| null` | | Matches an item against the query. `null` disables filtering. |
-| itemToStringLabel | `(itemValue: Value) => string` | | Converts an object value to the text shown in the input. `{ value, label }` objects use `label` without it. |
-| itemToStringValue | `(itemValue: Value) => string` | | Converts an object value to the string submitted with the form. `{ value, label }` objects use `value` without it. |
-| isItemEqualToValue | `(itemValue: Value, value: Value) => boolean` | `Object.is` | Compares an item value with the selected value. Useful for objects that are not the same reference. |
-| multiple | `boolean` | `false` | Whether several items can be selected. |
-| autoHighlight | `boolean \| "always"` | `false` | Whether the first matching item is highlighted while filtering. `"always"` keeps the first item highlighted. |
-| highlightItemOnHover | `boolean` | `true` | Whether moving the pointer over items highlights them. Disable it to tell `:hover` apart from `data-highlighted`. |
-| onItemHighlighted | `(value: Value \| undefined, details: Combobox.Root.HighlightEventDetails) => void` | | Called when an item is highlighted or unhighlighted. `details.reason` is `"keyboard"`, `"pointer"` or `"none"`, `details.index` is the item's index. |
-| openOnInputClick | `boolean` | `true` | Whether clicking the input opens the popup. |
-| loopFocus | `boolean` | `true` | Whether arrow keys wrap from the last item back to the input and on to the first item. |
-| grid | `boolean` | `false` | Whether items are laid out in rows of a grid. Arrow keys then move across rows and columns. |
-| inline | `boolean` | `false` | Whether the list is rendered inline without a popup. Combine with `open`. |
-| modal | `boolean` | `false` | Whether page scroll is locked while the popup is open. |
-| virtualized | `boolean` | `false` | Whether the items are virtualized externally. |
-| limit | `number` | `-1` | The maximum number of items shown. `-1` shows all. |
-| locale | `Intl.LocalesArgument` | runtime locale | The locale for string comparison. |
-| autoComplete | `string` | | Autofill hint for the hidden input. |
-| form | `string` | | The id of the form that owns the hidden input. |
-| disabled | `boolean` | `false` | Whether the component ignores user interaction. |
-| readOnly | `boolean` | `false` | Whether the user cannot change the selection. |
-| required | `boolean` | `false` | Whether a value is required before submitting a form. |
-| inputRef | `(element: HTMLInputElement) => void` | | Receives the hidden input element. |
-| id | `string` | | The id of the component. |
-| children | `JSX.Element` | | |
+| Prop                 | Type                                                                                        | Default        | Description                                                                                                                                                       |
+| :------------------- | :------------------------------------------------------------------------------------------ | :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| name                 | `string`                                                                                    |                | Identifies the field when a form is submitted. In `multiple` mode one hidden input is rendered per selected value.                                                |
+| defaultValue         | `Value[] \| Value \| null`                                                                  |                | The uncontrolled selected value on first render.                                                                                                                  |
+| value                | `Value[] \| Value \| null`                                                                  |                | The selected value. Use when controlled.                                                                                                                          |
+| onValueChange        | `(value: Value[] \| Value \| null, details: Combobox.Root.ChangeEventDetails) => void`      |                | Called when the selected value changes.                                                                                                                           |
+| defaultInputValue    | `string \| number`                                                                          |                | The uncontrolled input value on first render.                                                                                                                     |
+| inputValue           | `string \| number`                                                                          |                | The input value. Use when controlled.                                                                                                                             |
+| onInputValueChange   | `(inputValue: string, details: Combobox.Root.ChangeEventDetails) => void`                   |                | Called when the input value changes.                                                                                                                              |
+| defaultOpen          | `boolean`                                                                                   | `false`        | Whether the popup is initially open.                                                                                                                              |
+| open                 | `boolean`                                                                                   |                | Whether the popup is open. Use when controlled.                                                                                                                   |
+| onOpenChange         | `(open: boolean, details: Combobox.Root.OpenChangeEventDetails) => void`                    |                | Called when the popup opens or closes.                                                                                                                            |
+| onOpenChangeComplete | `(open: boolean) => void`                                                                   |                | Called after the open or close animation finished.                                                                                                                |
+| actionsRef           | `{ current: Combobox.Root.Actions \| null }`                                                |                | Receives imperative actions. `unmount()` ends the closing phase after `details.preventUnmountOnClose()` was called in `onOpenChange`. `close()` closes the popup. |
+| items                | `Item[] \| Group[] \| ItemCollection`                                                       |                | The items of the list. A flat array, an array of groups with `items`, or a collection from `createItems()`. Nullish entries are not supported.                    |
+| filteredItems        | `Item[] \| Group[]`                                                                         |                | Items to show instead of filtering `items` internally. Must keep the structure of `items`.                                                                        |
+| filter               | `((item: Value, query: string, itemToString?: (item: Value) => string) => boolean) \| null` |                | Matches an item against the query. `null` disables filtering.                                                                                                     |
+| itemToStringLabel    | `(itemValue: Value) => string`                                                              |                | Converts an object value to the text shown in the input. `{ value, label }` objects use `label` without it.                                                       |
+| itemToStringValue    | `(itemValue: Value) => string`                                                              |                | Converts an object value to the string submitted with the form. `{ value, label }` objects use `value` without it.                                                |
+| isItemEqualToValue   | `(itemValue: Value, value: Value) => boolean`                                               | `Object.is`    | Compares an item value with the selected value. Useful for objects that are not the same reference.                                                               |
+| multiple             | `boolean`                                                                                   | `false`        | Whether several items can be selected.                                                                                                                            |
+| autoHighlight        | `boolean \| "always"`                                                                       | `false`        | Whether the first matching item is highlighted while filtering. `"always"` keeps the first item highlighted.                                                      |
+| highlightItemOnHover | `boolean`                                                                                   | `true`         | Whether moving the pointer over items highlights them. Disable it to tell `:hover` apart from `data-highlighted`.                                                 |
+| onItemHighlighted    | `(value: Value \| undefined, details: Combobox.Root.HighlightEventDetails) => void`         |                | Called when an item is highlighted or unhighlighted. `details.reason` is `"keyboard"`, `"pointer"` or `"none"`, `details.index` is the item's index.              |
+| openOnInputClick     | `boolean`                                                                                   | `true`         | Whether clicking the input opens the popup.                                                                                                                       |
+| loopFocus            | `boolean`                                                                                   | `true`         | Whether arrow keys wrap from the last item back to the input and on to the first item.                                                                            |
+| grid                 | `boolean`                                                                                   | `false`        | Whether items are laid out in rows of a grid. Arrow keys then move across rows and columns.                                                                       |
+| inline               | `boolean`                                                                                   | `false`        | Whether the list is rendered inline without a popup. Combine with `open`.                                                                                         |
+| modal                | `boolean`                                                                                   | `false`        | Whether page scroll is locked while the popup is open.                                                                                                            |
+| virtualized          | `boolean`                                                                                   | `false`        | Whether the items are virtualized externally.                                                                                                                     |
+| limit                | `number`                                                                                    | `-1`           | The maximum number of items shown. `-1` shows all.                                                                                                                |
+| locale               | `Intl.LocalesArgument`                                                                      | runtime locale | The locale for string comparison.                                                                                                                                 |
+| autoComplete         | `string`                                                                                    |                | Autofill hint for the hidden input.                                                                                                                               |
+| form                 | `string`                                                                                    |                | The id of the form that owns the hidden input.                                                                                                                    |
+| disabled             | `boolean`                                                                                   | `false`        | Whether the component ignores user interaction.                                                                                                                   |
+| readOnly             | `boolean`                                                                                   | `false`        | Whether the user cannot change the selection.                                                                                                                     |
+| required             | `boolean`                                                                                   | `false`        | Whether a value is required before submitting a form.                                                                                                             |
+| inputRef             | `(element: HTMLInputElement) => void`                                                       |                | Receives the hidden input element.                                                                                                                                |
+| id                   | `string`                                                                                    |                | The id of the component.                                                                                                                                          |
+| children             | `JSX.Element`                                                                               |                |                                                                                                                                                                   |
 
 `Combobox.Root.ChangeEventDetails` has `reason`, `event`, `trigger`, `cancel()`, `allowPropagation()`, `isCanceled`, `isPropagationAllowed` and, for an `input-clear` in multiple mode, `isItemPress`. `Combobox.Root.OpenChangeEventDetails` adds `preventUnmountOnClose()`. The reasons are `trigger-press`, `input-press`, `outside-press`, `item-press`, `close-press`, `escape-key`, `list-navigation`, `focus-out`, `input-change`, `input-clear`, `clear-press`, `chip-remove-press`, `cancel-open`, `imperative-action` and `none`.
 
@@ -795,38 +838,38 @@ Groups all parts of the combobox. Renders no element of its own, apart from a vi
 
 A label for the trigger, for the input inside popup pattern. Renders a `<div>`. Clicking it focuses the trigger, or the input when there is no trigger.
 
-| Attribute | Description |
-| :--- | :--- |
-| data-disabled | Present when the combobox is disabled. |
+| Attribute                                                                     | Description                            |
+| :---------------------------------------------------------------------------- | :------------------------------------- |
+| data-disabled                                                                 | Present when the combobox is disabled. |
 | data-valid, data-invalid, data-touched, data-dirty, data-filled, data-focused | Field state, when inside `Field.Root`. |
 
 ### Value
 
 Renders the selected value as text. Renders no element.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| children | `JSX.Element \| ((selectedValue: Value) => JSX.Element)` | | Custom content, or a function of the selected value. Without it the label of the selected value is shown, joined with commas in `multiple` mode. |
-| placeholder | `JSX.Element` | | Shown while nothing is selected. |
+| Prop        | Type                                                     | Default | Description                                                                                                                                      |
+| :---------- | :------------------------------------------------------- | :------ | :----------------------------------------------------------------------------------------------------------------------------------------------- |
+| children    | `JSX.Element \| ((selectedValue: Value) => JSX.Element)` |         | Custom content, or a function of the selected value. Without it the label of the selected value is shown, joined with commas in `multiple` mode. |
+| placeholder | `JSX.Element`                                            |         | Shown while nothing is selected.                                                                                                                 |
 
 ### Input
 
 A text input to search for items in the list. Renders an `<input>` with `role="combobox"`.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
+| Prop     | Type      | Default | Description                                 |
+| :------- | :-------- | :------ | :------------------------------------------ |
 | disabled | `boolean` | `false` | Whether the input ignores user interaction. |
 
-| Attribute | Description |
-| :--- | :--- |
-| data-popup-open | Present when the popup is open. |
-| data-pressed | Present while the popup is open. |
-| data-popup-side | The side of the popup, `top`, `bottom`, `left`, `right`, `inline-start` or `inline-end`. |
-| data-list-empty | Present when the list has no items. |
-| data-disabled | Present when disabled. |
-| data-readonly | Present when read only. |
-| data-required | Present when a value is required. |
-| data-valid, data-invalid, data-touched, data-dirty, data-filled, data-focused | Field state, when inside `Field.Root`. |
+| Attribute                                                                     | Description                                                                              |
+| :---------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------- |
+| data-popup-open                                                               | Present when the popup is open.                                                          |
+| data-pressed                                                                  | Present while the popup is open.                                                         |
+| data-popup-side                                                               | The side of the popup, `top`, `bottom`, `left`, `right`, `inline-start` or `inline-end`. |
+| data-list-empty                                                               | Present when the list has no items.                                                      |
+| data-disabled                                                                 | Present when disabled.                                                                   |
+| data-readonly                                                                 | Present when read only.                                                                  |
+| data-required                                                                 | Present when a value is required.                                                        |
+| data-valid, data-invalid, data-touched, data-dirty, data-filled, data-focused | Field state, when inside `Field.Root`.                                                   |
 
 ### InputGroup
 
@@ -836,10 +879,10 @@ Groups the input with its buttons and anchors the popup. Renders a `<div>` with 
 
 A button that opens the popup. Renders a `<button>`. When the input sits outside the popup the trigger is taken out of the tab order.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| disabled | `boolean` | `false` | Whether the trigger ignores user interaction. |
-| nativeButton | `boolean` | `true` | Whether the rendered element is a native `<button>`. Set to `false` when `render` returns another element. |
+| Prop         | Type      | Default | Description                                                                                                |
+| :----------- | :-------- | :------ | :--------------------------------------------------------------------------------------------------------- |
+| disabled     | `boolean` | `false` | Whether the trigger ignores user interaction.                                                              |
+| nativeButton | `boolean` | `true`  | Whether the rendered element is a native `<button>`. Set to `false` when `render` returns another element. |
 
 It has the same data attributes as Input, plus `data-placeholder` when nothing is selected.
 
@@ -851,19 +894,19 @@ An icon that marks the trigger. Renders a `<span>` hidden from screen readers. S
 
 Clears the input and the selection. Renders a `<button>` outside the tab order. Shows `x` when no children are given. Mounted only while there is something to clear, unless `keepMounted` is set.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| disabled | `boolean` | `false` | Whether the button ignores user interaction. |
-| nativeButton | `boolean` | `true` | Whether the rendered element is a native `<button>`. |
-| keepMounted | `boolean` | `false` | Whether the button stays in the DOM while there is nothing to clear. |
+| Prop         | Type      | Default | Description                                                          |
+| :----------- | :-------- | :------ | :------------------------------------------------------------------- |
+| disabled     | `boolean` | `false` | Whether the button ignores user interaction.                         |
+| nativeButton | `boolean` | `true`  | Whether the rendered element is a native `<button>`.                 |
+| keepMounted  | `boolean` | `false` | Whether the button stays in the DOM while there is nothing to clear. |
 
-| Attribute | Description |
-| :--- | :--- |
-| data-visible | Present when there is something to clear. |
-| data-popup-open | Present when the popup is open. |
-| data-disabled | Present when disabled. |
-| data-starting-style | Present while the button animates in. |
-| data-ending-style | Present while the button animates out. |
+| Attribute           | Description                               |
+| :------------------ | :---------------------------------------- |
+| data-visible        | Present when there is something to clear. |
+| data-popup-open     | Present when the popup is open.           |
+| data-disabled       | Present when disabled.                    |
+| data-starting-style | Present while the button animates in.     |
+| data-ending-style   | Present while the button animates out.    |
 
 ### Chips
 
@@ -877,22 +920,22 @@ One selected value. Renders a `<div>` that is focusable by the arrow keys. Has `
 
 Removes its chip's value. Renders a `<button>` outside the tab order. Has `data-disabled` when disabled.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| disabled | `boolean` | `false` | Whether the button ignores user interaction. |
-| nativeButton | `boolean` | `true` | Whether the rendered element is a native `<button>`. |
+| Prop         | Type      | Default | Description                                          |
+| :----------- | :-------- | :------ | :--------------------------------------------------- |
+| disabled     | `boolean` | `false` | Whether the button ignores user interaction.         |
+| nativeButton | `boolean` | `true`  | Whether the rendered element is a native `<button>`. |
 
 ### Portal
 
 A portal element that moves the popup to a different part of the DOM. By default it is appended to `<body>`. Renders a `<div>` with `data-base-ui-portal`, and nothing on the server. The popup mounts only while open, unless `keepMounted` is set.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| container | `Element \| ShadowRoot \| (() => Element \| ShadowRoot \| null)` | `document.body` | The element to mount into. |
-| keepMounted | `boolean` | `false` | Whether the popup stays mounted while closed. |
-| class | `string \| ((state: Combobox.Portal.State) => string \| undefined)` | | CSS class applied to the element, or a function of the state. |
-| style | `JSX.CSSProperties \| ((state: Combobox.Portal.State) => JSX.CSSProperties \| undefined)` | | Style applied to the element, or a function of the state. |
-| render | `((props, state: Combobox.Portal.State) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | | Replaces the element. |
+| Prop        | Type                                                                                                   | Default         | Description                                                   |
+| :---------- | :----------------------------------------------------------------------------------------------------- | :-------------- | :------------------------------------------------------------ |
+| container   | `Element \| ShadowRoot \| (() => Element \| ShadowRoot \| null)`                                       | `document.body` | The element to mount into.                                    |
+| keepMounted | `boolean`                                                                                              | `false`         | Whether the popup stays mounted while closed.                 |
+| class       | `string \| ((state: Combobox.Portal.State) => string \| undefined)`                                    |                 | CSS class applied to the element, or a function of the state. |
+| style       | `JSX.CSSProperties \| ((state: Combobox.Portal.State) => JSX.CSSProperties \| undefined)`              |                 | Style applied to the element, or a function of the state.     |
+| render      | `((props, state: Combobox.Portal.State) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` |                 | Replaces the element.                                         |
 
 `Combobox.Portal.State` is an empty object.
 
@@ -904,56 +947,59 @@ An overlay below the popup. Renders a `<div>`. Has `data-open`, `data-closed`, `
 
 Positions the popup against the input group, the input, or the trigger when the input is inside the popup. Renders a `<div>` with `popover="manual"`, placed in the top layer with CSS anchor positioning.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| side | `"top" \| "bottom" \| "left" \| "right" \| "inline-start" \| "inline-end"` | `"bottom"` | The side of the anchor to place the popup on. |
-| sideOffset | `number` | `0` | Distance from the anchor in pixels. |
-| align | `"start" \| "center" \| "end"` | `"center"` | Alignment against the anchor. |
-| alignOffset | `number` | `0` | Offset along the alignment axis in pixels. |
-| collisionAvoidance | `{ side?: "flip" \| "none"; align?: "shift" \| "flip" \| "none" } \| "none"` | | `"none"` or `side: "none"` turns off flipping to the opposite side. |
-| positionMethod | `"absolute" \| "fixed"` | `"fixed"` | The CSS `position` of the positioner. |
-| anchor | `Element \| { current: Element \| null } \| (() => Element \| null \| undefined)` | | A custom anchor element. |
-| arrowPadding | `number` | `5` | Minimum distance between the arrow and the popup's edges in pixels. |
-| collisionBoundary, collisionPadding, sticky, disableAnchorTracking | | | Accepted for compatibility, have no effect. |
+| Prop                  | Type                                                                                                      | Default                | Description                                                                                                                                                                                        |
+| :-------------------- | :-------------------------------------------------------------------------------------------------------- | :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| side                  | `"top" \| "bottom" \| "left" \| "right" \| "inline-start" \| "inline-end"`                                | `"bottom"`             | The side of the anchor to place the popup on.                                                                                                                                                      |
+| sideOffset            | `number`                                                                                                  | `0`                    | Distance from the anchor in pixels.                                                                                                                                                                |
+| align                 | `"start" \| "center" \| "end"`                                                                            | `"center"`             | Alignment against the anchor.                                                                                                                                                                      |
+| alignOffset           | `number`                                                                                                  | `0`                    | Offset along the alignment axis in pixels.                                                                                                                                                         |
+| collisionAvoidance    | `{ side?: "flip" \| "shift" \| "none"; align?: "shift" \| "flip" \| "none" } \| "none"`                   |                        | `side` flips to the opposite side (default), shifts along the side axis or does neither. `align` other than `"none"` shifts the popup along the anchor into the boundary. `"none"` turns off both. |
+| positionMethod        | `"absolute" \| "fixed"`                                                                                   | `"fixed"`              | The CSS `position` of the positioner.                                                                                                                                                              |
+| anchor                | `Element \| { current: Element \| null } \| (() => Element \| null \| undefined)`                         |                        | A custom anchor element.                                                                                                                                                                           |
+| arrowPadding          | `number`                                                                                                  | `5`                    | Minimum distance between the arrow and the popup's edges in pixels.                                                                                                                                |
+| collisionBoundary     | `Element \| Element[] \| { x: number; y: number; width: number; height: number } \| "clipping-ancestors"` | `"clipping-ancestors"` | The area the popup is shifted into, cut to the viewport.                                                                                                                                           |
+| collisionPadding      | `number \| { top?: number; right?: number; bottom?: number; left?: number }`                              | `5`                    | Space kept between the popup and the boundary edges, when shifting and before flipping.                                                                                                            |
+| sticky                | `boolean`                                                                                                 | `false`                | Keeps the popup in view after its anchor scrolls out of view. Otherwise it leaves with the anchor.                                                                                                 |
+| disableAnchorTracking | `boolean`                                                                                                 | `false`                | Stops measuring again on scroll and element resize. The browser still moves the popup with its anchor, only the shift and the CSS variables keep their last values.                                |
 
-| Attribute | Description |
-| :--- | :--- |
-| data-open | Present when the popup is open. |
-| data-closed | Present when the popup is closed. |
-| data-side | The side the popup is placed on. |
-| data-align | The alignment of the popup. |
+| Attribute          | Description                                                                |
+| :----------------- | :------------------------------------------------------------------------- |
+| data-open          | Present when the popup is open.                                            |
+| data-closed        | Present when the popup is closed.                                          |
+| data-side          | The side the popup is placed on.                                           |
+| data-align         | The alignment of the popup.                                                |
 | data-anchor-hidden | Present when the anchor is scrolled out of view or clipped by an ancestor. |
-| data-empty | Present when the list has no items. |
+| data-empty         | Present when the list has no items.                                        |
 
-| Variable | Description |
-| :--- | :--- |
-| `--anchor-width` | The anchor's width. |
-| `--anchor-height` | The anchor's height. |
-| `--available-width` | The width between the anchor and the edge of the viewport. |
-| `--available-height` | The height between the anchor and the edge of the viewport. |
-| `--positioner-width` | The positioner's width. |
-| `--positioner-height` | The positioner's height. |
-| `--transform-origin` | The point the popup grows from, for animations. |
+| Variable              | Description                                                 |
+| :-------------------- | :---------------------------------------------------------- |
+| `--anchor-width`      | The anchor's width.                                         |
+| `--anchor-height`     | The anchor's height.                                        |
+| `--available-width`   | The width between the anchor and the edge of the viewport.  |
+| `--available-height`  | The height between the anchor and the edge of the viewport. |
+| `--positioner-width`  | The positioner's width.                                     |
+| `--positioner-height` | The positioner's height.                                    |
+| `--transform-origin`  | The point the popup grows from, for animations.             |
 
 ### Popup
 
 The container for the list. Renders a `<div>`. It has `role="dialog"` when the input is inside it.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| initialFocus | `boolean \| HTMLElement \| { current: HTMLElement \| null } \| ((type: InteractionType) => boolean \| HTMLElement \| null \| void)` | | The element to focus when the popup opens. `false` keeps focus where it is. |
-| finalFocus | same as `initialFocus` | | The element to focus when the popup closes. |
+| Prop         | Type                                                                                                                                | Default | Description                                                                 |
+| :----------- | :---------------------------------------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------- |
+| initialFocus | `boolean \| HTMLElement \| { current: HTMLElement \| null } \| ((type: InteractionType) => boolean \| HTMLElement \| null \| void)` |         | The element to focus when the popup opens. `false` keeps focus where it is. |
+| finalFocus   | same as `initialFocus`                                                                                                              |         | The element to focus when the popup closes.                                 |
 
-| Attribute | Description |
-| :--- | :--- |
-| data-open | Present when the popup is open. |
-| data-closed | Present when the popup is closed. |
-| data-side | The side the popup is placed on. |
-| data-align | The alignment of the popup. |
-| data-anchor-hidden | Present when the anchor is scrolled out of view or clipped by an ancestor. |
-| data-empty | Present when the list has no items. |
-| data-starting-style | Present while the popup animates in. |
-| data-ending-style | Present while the popup animates out. |
+| Attribute           | Description                                                                |
+| :------------------ | :------------------------------------------------------------------------- |
+| data-open           | Present when the popup is open.                                            |
+| data-closed         | Present when the popup is closed.                                          |
+| data-side           | The side the popup is placed on.                                           |
+| data-align          | The alignment of the popup.                                                |
+| data-anchor-hidden  | Present when the anchor is scrolled out of view or clipped by an ancestor. |
+| data-empty          | Present when the list has no items.                                        |
+| data-starting-style | Present while the popup animates in.                                       |
+| data-ending-style   | Present while the popup animates out.                                      |
 
 ### Arrow
 
@@ -971,9 +1017,9 @@ A polite live region whose children are shown only while the list is empty. Rend
 
 The list of items. Renders a `<div>` with `role="listbox"`, or `role="grid"` with `grid`.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| children | `JSX.Element \| ((item: Item, index: number) => JSX.Element)` | | Items, or a function rendered once per filtered item. |
+| Prop     | Type                                                          | Default | Description                                           |
+| :------- | :------------------------------------------------------------ | :------ | :---------------------------------------------------- |
+| children | `JSX.Element \| ((item: Item, index: number) => JSX.Element)` |         | Items, or a function rendered once per filtered item. |
 
 Has `data-empty` when the list has no items.
 
@@ -981,9 +1027,9 @@ Has `data-empty` when the list has no items.
 
 Renders the filtered items, or the items of the enclosing Group, with a function child. Renders no element.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| children | `(item: Item, index: number) => JSX.Element` | | Called for each item. |
+| Prop     | Type                                         | Default | Description           |
+| :------- | :------------------------------------------- | :------ | :-------------------- |
+| children | `(item: Item, index: number) => JSX.Element` |         | Called for each item. |
 
 ### Row
 
@@ -993,40 +1039,40 @@ A row of items in a grid list. Renders a `<div>` with `role="row"`. Items inside
 
 An item in the list. Renders a `<div>` with `role="option"`.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| value | `unknown` | `null` | The value that identifies the item. |
-| index | `number` | | The item's index among the filtered items. Required when `virtualized`. |
-| disabled | `boolean` | `false` | Whether the item ignores user interaction. |
-| onClick | `(event: MouseEvent) => void` | | Called when the item is chosen with the pointer or with Enter while highlighted. |
+| Prop     | Type                          | Default | Description                                                                      |
+| :------- | :---------------------------- | :------ | :------------------------------------------------------------------------------- |
+| value    | `unknown`                     | `null`  | The value that identifies the item.                                              |
+| index    | `number`                      |         | The item's index among the filtered items. Required when `virtualized`.          |
+| disabled | `boolean`                     | `false` | Whether the item ignores user interaction.                                       |
+| onClick  | `(event: MouseEvent) => void` |         | Called when the item is chosen with the pointer or with Enter while highlighted. |
 
-| Attribute | Description |
-| :--- | :--- |
-| data-selected | Present when the item is selected. |
+| Attribute        | Description                           |
+| :--------------- | :------------------------------------ |
+| data-selected    | Present when the item is selected.    |
 | data-highlighted | Present when the item is highlighted. |
-| data-disabled | Present when the item is disabled. |
+| data-disabled    | Present when the item is disabled.    |
 
 ### ItemIndicator
 
 Marks the selected item. Renders a `<span>` hidden from screen readers. Shows a check mark (U+2714) when no children are given. Mounted only while its item is selected, unless `keepMounted` is set.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
+| Prop        | Type      | Default | Description                                                            |
+| :---------- | :-------- | :------ | :--------------------------------------------------------------------- |
 | keepMounted | `boolean` | `false` | Whether the indicator stays in the DOM while its item is not selected. |
 
-| Attribute | Description |
-| :--- | :--- |
-| data-selected | Present when the item is selected. |
-| data-starting-style | Present while the indicator animates in. |
-| data-ending-style | Present while the indicator animates out. |
+| Attribute           | Description                               |
+| :------------------ | :---------------------------------------- |
+| data-selected       | Present when the item is selected.        |
+| data-starting-style | Present while the indicator animates in.  |
+| data-ending-style   | Present while the indicator animates out. |
 
 ### Group
 
 Groups related items. Renders a `<div>` with `role="group"`, or `role="rowgroup"` with `grid`, labelled by its GroupLabel.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| items | `Item[]` | | The items of this group, rendered by a nested `Combobox.Collection`. |
+| Prop  | Type     | Default | Description                                                          |
+| :---- | :------- | :------ | :------------------------------------------------------------------- |
+| items | `Item[]` |         | The items of this group, rendered by a nested `Combobox.Collection`. |
 
 ### GroupLabel
 
@@ -1036,8 +1082,8 @@ The heading of a group. Renders a `<div>`.
 
 A visual separator between items or groups. Renders a `<div>` with `role="presentation"`.
 
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
+| Prop        | Type                         | Default        | Description                                     |
+| :---------- | :--------------------------- | :------------- | :---------------------------------------------- |
 | orientation | `"horizontal" \| "vertical"` | `"horizontal"` | The orientation, exposed as `data-orientation`. |
 
 ## Utilities
@@ -1054,12 +1100,12 @@ const filter = Combobox.useFilter({ sensitivity: "base" });
 </Combobox.Root>;
 ```
 
-| Option | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| locale | `Intl.LocalesArgument` | runtime locale | The locale for string comparison. |
-| multiple | `boolean` | `false` | Whether the combobox selects several items. |
-| value | `unknown` | | The selected value. While the query equals its label, `contains` keeps every item visible. Pass a getter to keep it current. |
-| ...Intl.CollatorOptions | | `sensitivity: "base"`, `ignorePunctuation: true` | Passed to `Intl.Collator`. |
+| Option                  | Type                   | Default                                          | Description                                                                                                                  |
+| :---------------------- | :--------------------- | :----------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
+| locale                  | `Intl.LocalesArgument` | runtime locale                                   | The locale for string comparison.                                                                                            |
+| multiple                | `boolean`              | `false`                                          | Whether the combobox selects several items.                                                                                  |
+| value                   | `unknown`              |                                                  | The selected value. While the query equals its label, `contains` keeps every item visible. Pass a getter to keep it current. |
+| ...Intl.CollatorOptions |                        | `sensitivity: "base"`, `ignorePunctuation: true` | Passed to `Intl.Collator`.                                                                                                   |
 
 ### useFilteredItems
 
@@ -1084,7 +1130,7 @@ const items = Combobox.createItems(data, {
 ## Differences from Base UI
 
 - `class` replaces `className`. `render` also accepts a tag name. The JSX element form only works in the browser, use the function form for server rendered parts.
-- Positioning uses CSS anchor positioning in the top layer instead of Floating UI. `sideOffset` and `alignOffset` take numbers only, not functions. `collisionPadding`, `collisionBoundary`, `sticky` and `disableAnchorTracking` are accepted for compatibility but have no effect. Collision handling is limited to flipping through `position-try-fallbacks`.
+- Positioning uses CSS anchor positioning in the top layer instead of Floating UI. `sideOffset` and `alignOffset` take numbers only, not functions. The browser flips sides through `position-try-fallbacks`, then a measure pass shifts the popup into `collisionBoundary` less `collisionPadding` like Floating UI's `shift` and `limitShift`, and moves the arrow and `--transform-origin` with it. `collisionAvoidance.align` set to `"flip"` shifts like `"shift"` and only swaps start and end when the browser's inline flip fits, `fallbackAxisSide` is not supported, and `disableAnchorTracking` only pauses the measure pass because the browser always tracks the anchor.
 - The Positioner also exposes `--positioner-width` and `--positioner-height`.
 - `modal` locks page scroll. Blocking pointer interaction outside the popup is not documented for this package.
 - `actionsRef` is a plain `{ current }` object and `inputRef` is a ref callback.

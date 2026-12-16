@@ -278,13 +278,28 @@ export default function ControlledTooltip() {
     <Tooltip.Provider>
       <div class="Container">
         <div class="ButtonGroup">
-          <Tooltip.Trigger class="IconButton" handle={demoTooltip} id="trigger-1" aria-label="Trigger 1">
+          <Tooltip.Trigger
+            class="IconButton"
+            handle={demoTooltip}
+            id="trigger-1"
+            aria-label="Trigger 1"
+          >
             1
           </Tooltip.Trigger>
-          <Tooltip.Trigger class="IconButton" handle={demoTooltip} id="trigger-2" aria-label="Trigger 2">
+          <Tooltip.Trigger
+            class="IconButton"
+            handle={demoTooltip}
+            id="trigger-2"
+            aria-label="Trigger 2"
+          >
             2
           </Tooltip.Trigger>
-          <Tooltip.Trigger class="IconButton" handle={demoTooltip} id="trigger-3" aria-label="Trigger 3">
+          <Tooltip.Trigger
+            class="IconButton"
+            handle={demoTooltip}
+            id="trigger-3"
+            aria-label="Trigger 3"
+          >
             3
           </Tooltip.Trigger>
         </div>
@@ -358,7 +373,12 @@ export default function AnimatedTooltip() {
         >
           A
         </Tooltip.Trigger>
-        <Tooltip.Trigger class="Button" handle={demoTooltip} payload="Set a timer" aria-label="Set a timer">
+        <Tooltip.Trigger
+          class="Button"
+          handle={demoTooltip}
+          payload="Set a timer"
+          aria-label="Set a timer"
+        >
           T
         </Tooltip.Trigger>
         <Tooltip.Trigger
@@ -377,7 +397,9 @@ export default function AnimatedTooltip() {
             <Tooltip.Positioner sideOffset={11} class="Positioner">
               <Tooltip.Popup class="Popup">
                 <Tooltip.Arrow class="Arrow" />
-                <Tooltip.Viewport class="Viewport">{state.payload}</Tooltip.Viewport>
+                <Tooltip.Viewport class="Viewport">
+                  {state.payload}
+                </Tooltip.Viewport>
               </Tooltip.Popup>
             </Tooltip.Positioner>
           </Tooltip.Portal>
@@ -470,31 +492,31 @@ export default function AnimatedTooltip() {
 
 Shares delays between tooltips. Once a tooltip is visible, or was closed less than `timeout` ago, the next tooltip in the same provider opens at once. Renders no element.
 
-| Prop       | Type          | Default | Description                                                                               |
-| :--------- | :------------ | :------ | :---------------------------------------------------------------------------------------- |
-| delay      | `number`      | -       | How long to wait before opening a tooltip on hover, in milliseconds.                      |
-| closeDelay | `number`      | -       | How long to wait before closing a tooltip, in milliseconds.                               |
+| Prop       | Type          | Default | Description                                                                                   |
+| :--------- | :------------ | :------ | :-------------------------------------------------------------------------------------------- |
+| delay      | `number`      | -       | How long to wait before opening a tooltip on hover, in milliseconds.                          |
+| closeDelay | `number`      | -       | How long to wait before closing a tooltip, in milliseconds.                                   |
 | timeout    | `number`      | `400`   | Another tooltip opens instantly if the previous one closed within this time, in milliseconds. |
-| children   | `JSX.Element` | -       | The tooltips that share the delays.                                                       |
+| children   | `JSX.Element` | -       | The tooltips that share the delays.                                                           |
 
 ### Root
 
 Groups all parts of the tooltip. Renders no element.
 
-| Prop                  | Type                                                                  | Default  | Description                                                                                                  |
-| :-------------------- | :-------------------------------------------------------------------- | :------- | :----------------------------------------------------------------------------------------------------------- |
-| defaultOpen           | `boolean`                                                             | `false`  | Whether the tooltip is initially open. Use `open` for a controlled tooltip.                                   |
-| open                  | `boolean`                                                             | -        | Whether the tooltip is currently open.                                                                       |
-| onOpenChange          | `(open: boolean, eventDetails: Tooltip.Root.ChangeEventDetails) => void` | -     | Called when the tooltip opens or closes. Call `eventDetails.cancel()` to keep the current state.              |
-| onOpenChangeComplete  | `(open: boolean) => void`                                             | -        | Called after the open or close animations finish.                                                            |
-| actionsRef            | `{ current: Tooltip.Root.Actions \| null }`                           | -        | Receives imperative actions. `close()` closes the tooltip. `unmount()` ends a closing phase held by `preventUnmountOnClose()`. |
-| defaultTriggerId      | `string \| null`                                                      | -        | ID of the trigger the tooltip is initially associated with. Use with `defaultOpen`.                           |
-| triggerId             | `string \| null`                                                      | -        | ID of the active trigger. Use with `open` for a controlled tooltip.                                           |
-| handle                | `Tooltip.Handle<Payload>`                                             | -        | Links the root with detached triggers and allows imperative control.                                         |
-| trackCursorAxis       | `'none' \| 'x' \| 'y' \| 'both'`                                      | `'none'` | Which axis the tooltip follows the cursor on.                                                                |
-| disabled              | `boolean`                                                             | `false`  | Whether the tooltip is disabled. Disabling an open tooltip closes it.                                         |
-| disableHoverablePopup | `boolean`                                                             | `false`  | Whether the tooltip closes as soon as the pointer leaves the trigger, instead of staying open over the popup. |
-| children              | `JSX.Element \| ((state: { payload: Payload \| undefined }) => JSX.Element)` | - | The tooltip content, or a function that receives the active trigger's payload.                          |
+| Prop                  | Type                                                                         | Default  | Description                                                                                                                    |
+| :-------------------- | :--------------------------------------------------------------------------- | :------- | :----------------------------------------------------------------------------------------------------------------------------- |
+| defaultOpen           | `boolean`                                                                    | `false`  | Whether the tooltip is initially open. Use `open` for a controlled tooltip.                                                    |
+| open                  | `boolean`                                                                    | -        | Whether the tooltip is currently open.                                                                                         |
+| onOpenChange          | `(open: boolean, eventDetails: Tooltip.Root.ChangeEventDetails) => void`     | -        | Called when the tooltip opens or closes. Call `eventDetails.cancel()` to keep the current state.                               |
+| onOpenChangeComplete  | `(open: boolean) => void`                                                    | -        | Called after the open or close animations finish.                                                                              |
+| actionsRef            | `{ current: Tooltip.Root.Actions \| null }`                                  | -        | Receives imperative actions. `close()` closes the tooltip. `unmount()` ends a closing phase held by `preventUnmountOnClose()`. |
+| defaultTriggerId      | `string \| null`                                                             | -        | ID of the trigger the tooltip is initially associated with. Use with `defaultOpen`.                                            |
+| triggerId             | `string \| null`                                                             | -        | ID of the active trigger. Use with `open` for a controlled tooltip.                                                            |
+| handle                | `Tooltip.Handle<Payload>`                                                    | -        | Links the root with detached triggers and allows imperative control.                                                           |
+| trackCursorAxis       | `'none' \| 'x' \| 'y' \| 'both'`                                             | `'none'` | Which axis the tooltip follows the cursor on.                                                                                  |
+| disabled              | `boolean`                                                                    | `false`  | Whether the tooltip is disabled. Disabling an open tooltip closes it.                                                          |
+| disableHoverablePopup | `boolean`                                                                    | `false`  | Whether the tooltip closes as soon as the pointer leaves the trigger, instead of staying open over the popup.                  |
+| children              | `JSX.Element \| ((state: { payload: Payload \| undefined }) => JSX.Element)` | -        | The tooltip content, or a function that receives the active trigger's payload.                                                 |
 
 #### Root.ChangeEventDetails
 
@@ -524,24 +546,24 @@ type Actions = { close: () => void; unmount: () => void };
 
 An element to attach the tooltip to. Renders a `<button>` element.
 
-| Prop         | Type                                                              | Default | Description                                                                                         |
-| :----------- | :---------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------- |
-| handle       | `Tooltip.Handle<Payload>`                                         | -       | Links a detached trigger with a tooltip.                                                            |
-| payload      | `Payload`                                                         | -       | A value passed to the tooltip when this trigger opens it.                                           |
-| id           | `string`                                                          | -       | ID of the trigger. Also used to match the root's `triggerId`.                                       |
-| closeOnClick | `boolean`                                                         | `true`  | Whether the tooltip closes when this trigger is pressed.                                            |
-| disabled     | `boolean`                                                         | `false` | Whether the tooltip ignores this trigger. Does not set the `disabled` attribute on the element.      |
-| delay        | `number`                                                          | `600`   | How long to wait before opening on hover, in milliseconds.                                          |
-| closeDelay   | `number`                                                          | `0`     | How long to wait before closing, in milliseconds.                                                   |
-| class        | `string \| ((state: Tooltip.Trigger.State) => string \| undefined)` | -     | Class for the element, or a function of the state.                                                  |
-| style        | `JSX.CSSProperties \| string \| ((state: Tooltip.Trigger.State) => JSX.CSSProperties \| string \| undefined)` | - | Style for the element, or a function of the state. |
-| render       | `((props, state: Tooltip.Trigger.State) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | - | Replaces the rendered element. Prefer the function form, which also works with SSR. |
+| Prop         | Type                                                                                                          | Default | Description                                                                                     |
+| :----------- | :------------------------------------------------------------------------------------------------------------ | :------ | :---------------------------------------------------------------------------------------------- |
+| handle       | `Tooltip.Handle<Payload>`                                                                                     | -       | Links a detached trigger with a tooltip.                                                        |
+| payload      | `Payload`                                                                                                     | -       | A value passed to the tooltip when this trigger opens it.                                       |
+| id           | `string`                                                                                                      | -       | ID of the trigger. Also used to match the root's `triggerId`.                                   |
+| closeOnClick | `boolean`                                                                                                     | `true`  | Whether the tooltip closes when this trigger is pressed.                                        |
+| disabled     | `boolean`                                                                                                     | `false` | Whether the tooltip ignores this trigger. Does not set the `disabled` attribute on the element. |
+| delay        | `number`                                                                                                      | `600`   | How long to wait before opening on hover, in milliseconds.                                      |
+| closeDelay   | `number`                                                                                                      | `0`     | How long to wait before closing, in milliseconds.                                               |
+| class        | `string \| ((state: Tooltip.Trigger.State) => string \| undefined)`                                           | -       | Class for the element, or a function of the state.                                              |
+| style        | `JSX.CSSProperties \| string \| ((state: Tooltip.Trigger.State) => JSX.CSSProperties \| string \| undefined)` | -       | Style for the element, or a function of the state.                                              |
+| render       | `((props, state: Tooltip.Trigger.State) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element`        | -       | Replaces the rendered element. Prefer the function form, which also works with SSR.             |
 
 A delay set on the trigger wins over the provider's delay.
 
-| Attribute             | Description                                                                  |
-| :-------------------- | :--------------------------------------------------------------------------- |
-| data-popup-open       | Present when the tooltip is open and was opened by this trigger.             |
+| Attribute             | Description                                                                             |
+| :-------------------- | :-------------------------------------------------------------------------------------- |
+| data-popup-open       | Present when the tooltip is open and was opened by this trigger.                        |
 | data-trigger-disabled | Present when the trigger is disabled, by its own `disabled` prop or by a disabled root. |
 
 ```ts
@@ -552,55 +574,55 @@ type TriggerState = { open: boolean };
 
 A portal element that moves the popup into `document.body`, or into `container`. Renders a `<div>` element with `data-base-ui-portal`. A portal inside another portal's content renders its `<div>` in place, since the top layer already lifts the popup. Nothing in the portal is rendered on the server.
 
-| Prop        | Type                                                                           | Default | Description                                                 |
-| :---------- | :----------------------------------------------------------------------------- | :------ | :---------------------------------------------------------- |
-| container   | `Element \| ShadowRoot \| (() => Element \| ShadowRoot)`                       | -       | Where to mount the portal instead of `document.body`.       |
-| keepMounted | `boolean`                                                                      | `false` | Accepted for compatibility. The popup always stays mounted. |
-| children    | `JSX.Element`                                                                  | -       | The positioner.                                            |
-| class       | `string \| ((state: Tooltip.Portal.State) => string \| undefined)`                | -       | Class for the element.                                      |
-| style       | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element.                                      |
+| Prop        | Type                                                                            | Default | Description                                                 |
+| :---------- | :------------------------------------------------------------------------------ | :------ | :---------------------------------------------------------- |
+| container   | `Element \| ShadowRoot \| (() => Element \| ShadowRoot)`                        | -       | Where to mount the portal instead of `document.body`.       |
+| keepMounted | `boolean`                                                                       | `false` | Accepted for compatibility. The popup always stays mounted. |
+| children    | `JSX.Element`                                                                   | -       | The positioner.                                             |
+| class       | `string \| ((state: Tooltip.Portal.State) => string \| undefined)`              | -       | Class for the element.                                      |
+| style       | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element.                                      |
 | render      | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                              |
 
 ### Positioner
 
 Positions the tooltip against the trigger. Renders a `<div>` element with `popover="manual"`, placed in the top layer and positioned with CSS anchor positioning.
 
-| Prop                  | Type                                                              | Default      | Description                                                                         |
-| :-------------------- | :---------------------------------------------------------------- | :----------- | :---------------------------------------------------------------------------------- |
-| side                  | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | `'top'` | Which side of the trigger to place the popup on. May flip to avoid collisions.  |
-| sideOffset            | `number`                                                          | `0`          | Distance between the trigger and the popup in pixels.                               |
-| align                 | `'start' \| 'center' \| 'end'`                                    | `'center'`   | How to align the popup relative to the side.                                        |
-| alignOffset           | `number`                                                          | `0`          | Additional offset along the alignment axis in pixels.                               |
-| collisionAvoidance    | `{ side?: 'flip' \| 'none'; align?: 'shift' \| 'flip' \| 'none' } \| 'none'` | - | Pass `'none'` or `{ side: 'none' }` to stop the popup from flipping sides.      |
-| positionMethod        | `'absolute' \| 'fixed'`                                           | `'fixed'`    | The CSS `position` of the positioner.                                               |
-| anchor                | `unknown`                                                         | -            | Accepted for compatibility, ignored. The popup is anchored to the active trigger.   |
-| collisionBoundary     | `unknown`                                                         | -            | Accepted for compatibility, ignored.                                                |
-| collisionPadding      | `unknown`                                                         | -            | Accepted for compatibility, ignored.                                                |
-| sticky                | `boolean`                                                         | -            | Accepted for compatibility, ignored.                                                |
-| arrowPadding          | `number` | `5` | Minimum distance between the arrow and the edges of the popup. |
-| disableAnchorTracking | `boolean`                                                         | -            | Accepted for compatibility, ignored.                                                |
-| class                 | `string \| ((state: Tooltip.Positioner.State) => string \| undefined)` | -       | Class for the element, or a function of the state.                                  |
-| style                 | `JSX.CSSProperties \| string \| ((state) => ...)`                 | -            | Style for the element, or a function of the state.                                  |
-| render                | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | - | Replaces the rendered element.                                              |
+| Prop                  | Type                                                                                                      | Default                | Description                                                                                                                                                                                        |
+| :-------------------- | :-------------------------------------------------------------------------------------------------------- | :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| side                  | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'`                                | `'top'`                | Which side of the trigger to place the popup on. May flip to avoid collisions.                                                                                                                     |
+| sideOffset            | `number`                                                                                                  | `0`                    | Distance between the trigger and the popup in pixels.                                                                                                                                              |
+| align                 | `'start' \| 'center' \| 'end'`                                                                            | `'center'`             | How to align the popup relative to the side.                                                                                                                                                       |
+| alignOffset           | `number`                                                                                                  | `0`                    | Additional offset along the alignment axis in pixels.                                                                                                                                              |
+| collisionAvoidance    | `{ side?: "flip" \| "shift" \| "none"; align?: "shift" \| "flip" \| "none" } \| "none"`                   |                        | `side` flips to the opposite side (default), shifts along the side axis or does neither. `align` other than `"none"` shifts the popup along the anchor into the boundary. `"none"` turns off both. |
+| positionMethod        | `'absolute' \| 'fixed'`                                                                                   | `'fixed'`              | The CSS `position` of the positioner.                                                                                                                                                              |
+| anchor                | `unknown`                                                                                                 | -                      | Accepted for compatibility, ignored. The popup is anchored to the active trigger.                                                                                                                  |
+| collisionBoundary     | `Element \| Element[] \| { x: number; y: number; width: number; height: number } \| "clipping-ancestors"` | `"clipping-ancestors"` | The area the popup is shifted into, cut to the viewport.                                                                                                                                           |
+| collisionPadding      | `number \| { top?: number; right?: number; bottom?: number; left?: number }`                              | `5`                    | Space kept between the popup and the boundary edges, when shifting and before flipping.                                                                                                            |
+| sticky                | `boolean`                                                                                                 | `false`                | Keeps the popup in view after its anchor scrolls out of view. Otherwise it leaves with the anchor.                                                                                                 |
+| arrowPadding          | `number`                                                                                                  | `5`                    | Minimum distance between the arrow and the edges of the popup.                                                                                                                                     |
+| disableAnchorTracking | `boolean`                                                                                                 | `false`                | Stops measuring again on scroll and element resize. The browser still moves the popup with its anchor, only the shift and the CSS variables keep their last values.                                |
+| class                 | `string \| ((state: Tooltip.Positioner.State) => string \| undefined)`                                    | -                      | Class for the element, or a function of the state.                                                                                                                                                 |
+| style                 | `JSX.CSSProperties \| string \| ((state) => ...)`                                                         | -                      | Style for the element, or a function of the state.                                                                                                                                                 |
+| render                | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element`                           | -                      | Replaces the rendered element.                                                                                                                                                                     |
 
-| Attribute    | Type                                                                       | Description                                                       |
-| :----------- | :------------------------------------------------------------------------- | :---------------------------------------------------------------- |
-| data-open    | -                                                                          | Present when the tooltip is open.                                 |
-| data-closed  | -                                                                          | Present when the tooltip is closed.                               |
-| data-anchor-hidden | - | Present when the trigger is scrolled out of view or clipped by an ancestor. |
-| data-side    | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup actually sits on, measured after flipping.     |
-| data-align   | `'start' \| 'center' \| 'end'`                                             | The measured alignment relative to the side.                      |
-| data-instant | `'delay' \| 'focus' \| 'dismiss' \| 'trigger-change' \| 'tracking-cursor'` | Present when animations should be skipped.                        |
+| Attribute          | Type                                                                       | Description                                                                 |
+| :----------------- | :------------------------------------------------------------------------- | :-------------------------------------------------------------------------- |
+| data-open          | -                                                                          | Present when the tooltip is open.                                           |
+| data-closed        | -                                                                          | Present when the tooltip is closed.                                         |
+| data-anchor-hidden | -                                                                          | Present when the trigger is scrolled out of view or clipped by an ancestor. |
+| data-side          | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup actually sits on, measured after flipping.               |
+| data-align         | `'start' \| 'center' \| 'end'`                                             | The measured alignment relative to the side.                                |
+| data-instant       | `'delay' \| 'focus' \| 'dismiss' \| 'trigger-change' \| 'tracking-cursor'` | Present when animations should be skipped.                                  |
 
-| Variable              | Description                                                                     |
-| :-------------------- | :------------------------------------------------------------------------------ |
-| `--anchor-width`      | The trigger's width.                                                            |
-| `--anchor-height`     | The trigger's height.                                                           |
-| `--available-width`   | The width between the trigger and the edge of the viewport.                     |
-| `--available-height`  | The height between the trigger and the edge of the viewport.                    |
-| `--positioner-width`  | The positioner's width. Set `width` to it when animating size changes.          |
-| `--positioner-height` | The positioner's height. Set `height` to it when animating size changes.        |
-| `--transform-origin`  | The point the popup is anchored to, for animations and transitions.             |
+| Variable              | Description                                                              |
+| :-------------------- | :----------------------------------------------------------------------- |
+| `--anchor-width`      | The trigger's width.                                                     |
+| `--anchor-height`     | The trigger's height.                                                    |
+| `--available-width`   | The width between the trigger and the edge of the viewport.              |
+| `--available-height`  | The height between the trigger and the edge of the viewport.             |
+| `--positioner-width`  | The positioner's width. Set `width` to it when animating size changes.   |
+| `--positioner-height` | The positioner's height. Set `height` to it when animating size changes. |
+| `--transform-origin`  | The point the popup is anchored to, for animations and transitions.      |
 
 ```ts
 type PositionerState = {
@@ -616,21 +638,21 @@ type PositionerState = {
 
 A container for the tooltip contents. Renders a `<div>` element.
 
-| Prop   | Type                                                                           | Default | Description                                         |
-| :----- | :----------------------------------------------------------------------------- | :------ | :-------------------------------------------------- |
-| class  | `string \| ((state: Tooltip.Popup.State) => string \| undefined)`              | -       | Class for the element, or a function of the state.  |
-| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element, or a function of the state.  |
-| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                      |
+| Prop   | Type                                                                            | Default | Description                                        |
+| :----- | :------------------------------------------------------------------------------ | :------ | :------------------------------------------------- |
+| class  | `string \| ((state: Tooltip.Popup.State) => string \| undefined)`               | -       | Class for the element, or a function of the state. |
+| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element, or a function of the state. |
+| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                     |
 
-| Attribute           | Type                                                                       | Description                                      |
-| :------------------ | :------------------------------------------------------------------------- | :----------------------------------------------- |
-| data-open           | -                                                                          | Present when the tooltip is open.                |
-| data-closed         | -                                                                          | Present when the tooltip is closed.              |
-| data-side           | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup sits on.                      |
-| data-align          | `'start' \| 'center' \| 'end'`                                             | The alignment relative to the side.              |
-| data-instant        | `'delay' \| 'focus' \| 'dismiss' \| 'trigger-change'`                      | Present when animations should be skipped.       |
-| data-starting-style | -                                                                          | Present when the tooltip begins animating in.    |
-| data-ending-style   | -                                                                          | Present when the tooltip is animating out.       |
+| Attribute           | Type                                                                       | Description                                   |
+| :------------------ | :------------------------------------------------------------------------- | :-------------------------------------------- |
+| data-open           | -                                                                          | Present when the tooltip is open.             |
+| data-closed         | -                                                                          | Present when the tooltip is closed.           |
+| data-side           | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup sits on.                   |
+| data-align          | `'start' \| 'center' \| 'end'`                                             | The alignment relative to the side.           |
+| data-instant        | `'delay' \| 'focus' \| 'dismiss' \| 'trigger-change'`                      | Present when animations should be skipped.    |
+| data-starting-style | -                                                                          | Present when the tooltip begins animating in. |
+| data-ending-style   | -                                                                          | Present when the tooltip is animating out.    |
 
 ```ts
 type PopupState = {
@@ -646,20 +668,20 @@ type PopupState = {
 
 An element pointing at the trigger. Renders a `<div>` element with `aria-hidden="true"`. Its `position` and its `left` (top or bottom side) or `top` (left or right side) are set inline so it lines up with the trigger's center.
 
-| Prop   | Type                                                                           | Default | Description                                         |
-| :----- | :----------------------------------------------------------------------------- | :------ | :-------------------------------------------------- |
-| class  | `string \| ((state: Tooltip.Arrow.State) => string \| undefined)`              | -       | Class for the element, or a function of the state.  |
-| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element, or a function of the state.  |
-| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                      |
+| Prop   | Type                                                                            | Default | Description                                        |
+| :----- | :------------------------------------------------------------------------------ | :------ | :------------------------------------------------- |
+| class  | `string \| ((state: Tooltip.Arrow.State) => string \| undefined)`               | -       | Class for the element, or a function of the state. |
+| style  | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element, or a function of the state. |
+| render | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                     |
 
-| Attribute   | Type                                                                       | Description                         |
-| :---------- | :------------------------------------------------------------------------- | :---------------------------------- |
-| data-open   | -                                                                          | Present when the tooltip is open.   |
-| data-closed | -                                                                          | Present when the tooltip is closed. |
-| data-side   | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup sits on.         |
-| data-align  | `'start' \| 'center' \| 'end'`                                             | The alignment relative to the side. |
-| data-uncentered | - | Present when `arrowPadding` keeps the arrow from centering on the trigger. |
-| data-instant | `'delay' \| 'focus' \| 'dismiss' \| 'trigger-change'` | Present when animations should be skipped. |
+| Attribute       | Type                                                                       | Description                                                                |
+| :-------------- | :------------------------------------------------------------------------- | :------------------------------------------------------------------------- |
+| data-open       | -                                                                          | Present when the tooltip is open.                                          |
+| data-closed     | -                                                                          | Present when the tooltip is closed.                                        |
+| data-side       | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-start' \| 'inline-end'` | The side the popup sits on.                                                |
+| data-align      | `'start' \| 'center' \| 'end'`                                             | The alignment relative to the side.                                        |
+| data-uncentered | -                                                                          | Present when `arrowPadding` keeps the arrow from centering on the trigger. |
+| data-instant    | `'delay' \| 'focus' \| 'dismiss' \| 'trigger-change'`                      | Present when animations should be skipped.                                 |
 
 ```ts
 type ArrowState = {
@@ -677,24 +699,24 @@ A container for animating content between triggers. Only needed when one tooltip
 
 When you use it, set `width: var(--positioner-width)` and `height: var(--positioner-height)` on the positioner, so its box keeps the measured size during the transition.
 
-| Prop     | Type                                                                           | Default | Description                                           |
-| :------- | :----------------------------------------------------------------------------- | :------ | :---------------------------------------------------- |
-| children | `JSX.Element`                                                                  | -       | The content to render inside the transition container. |
-| class    | `string \| ((state: Tooltip.Viewport.State) => string \| undefined)`           | -       | Class for the element, or a function of the state.    |
-| style    | `JSX.CSSProperties \| string \| ((state) => ...)`                              | -       | Style for the element, or a function of the state.    |
-| render   | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -      | Replaces the rendered element.                        |
+| Prop     | Type                                                                            | Default | Description                                            |
+| :------- | :------------------------------------------------------------------------------ | :------ | :----------------------------------------------------- |
+| children | `JSX.Element`                                                                   | -       | The content to render inside the transition container. |
+| class    | `string \| ((state: Tooltip.Viewport.State) => string \| undefined)`            | -       | Class for the element, or a function of the state.     |
+| style    | `JSX.CSSProperties \| string \| ((state) => ...)`                               | -       | Style for the element, or a function of the state.     |
+| render   | `((props, state) => JSX.Element) \| keyof JSX.IntrinsicElements \| JSX.Element` | -       | Replaces the rendered element.                         |
 
-| Attribute                 | Type                                         | Description                                                                  |
-| :------------------------ | :------------------------------------------- | :--------------------------------------------------------------------------- |
-| data-activation-direction | `` `${'left' \| 'right' \| ''} ${'up' \| 'down' \| ''}` `` | Where the new trigger sits relative to the previous one.         |
-| data-transitioning        | -                                            | Present while old and new content are both shown.                            |
-| data-instant              | `'delay' \| 'focus' \| 'dismiss' \| 'trigger-change'` | Present when animations should be skipped.                          |
-| data-current              | -                                            | On the child that wraps the current or incoming content.                     |
-| data-previous             | -                                            | On the child that holds a copy of the outgoing content during a transition.  |
+| Attribute                 | Type                                                       | Description                                                                 |
+| :------------------------ | :--------------------------------------------------------- | :-------------------------------------------------------------------------- |
+| data-activation-direction | `` `${'left' \| 'right' \| ''} ${'up' \| 'down' \| ''}` `` | Where the new trigger sits relative to the previous one.                    |
+| data-transitioning        | -                                                          | Present while old and new content are both shown.                           |
+| data-instant              | `'delay' \| 'focus' \| 'dismiss' \| 'trigger-change'`      | Present when animations should be skipped.                                  |
+| data-current              | -                                                          | On the child that wraps the current or incoming content.                    |
+| data-previous             | -                                                          | On the child that holds a copy of the outgoing content during a transition. |
 
-| Variable         | Description                                                                                         |
-| :--------------- | :-------------------------------------------------------------------------------------------------- |
-| `--popup-width`  | On the `data-previous` child, the popup's width with the previous content. Also set on the popup while it resizes. |
+| Variable         | Description                                                                                                         |
+| :--------------- | :------------------------------------------------------------------------------------------------------------------ |
+| `--popup-width`  | On the `data-previous` child, the popup's width with the previous content. Also set on the popup while it resizes.  |
 | `--popup-height` | On the `data-previous` child, the popup's height with the previous content. Also set on the popup while it resizes. |
 
 ```ts
@@ -717,17 +739,17 @@ function createHandle<Payload = unknown>(): Tooltip.Handle<Payload>;
 
 Controls a tooltip imperatively and links detached triggers with a root. Pass it to the `handle` prop of the root and of every trigger outside it. Its methods only work while a root with this handle is mounted.
 
-| Member              | Type                          | Description                                                                                      |
-| :------------------ | :---------------------------- | :----------------------------------------------------------------------------------------------- |
-| `open(triggerId)`   | `(triggerId: string) => void` | Opens the tooltip anchored to the trigger with this id. Throws if no such trigger is registered. |
-| `close()`           | `() => void`                  | Closes the tooltip.                                                                              |
-| `isOpen`            | `boolean` (read only)         | Whether the tooltip is open. `false` while no root is attached.                                  |
+| Member            | Type                          | Description                                                                                      |
+| :---------------- | :---------------------------- | :----------------------------------------------------------------------------------------------- |
+| `open(triggerId)` | `(triggerId: string) => void` | Opens the tooltip anchored to the trigger with this id. Throws if no such trigger is registered. |
+| `close()`         | `() => void`                  | Closes the tooltip.                                                                              |
+| `isOpen`          | `boolean` (read only)         | Whether the tooltip is open. `false` while no root is attached.                                  |
 
 Call the methods from event handlers or effects, not while rendering.
 
 ## Differences from Base UI
 
-- The positioner is a native `popover="manual"` element in the top layer, placed with CSS anchor positioning instead of Floating UI. Collision handling is limited to flipping sides through `position-try-fallbacks`. The `align` and `fallbackAxisSide` options of `collisionAvoidance`, shift behavior, `collisionBoundary`, `collisionPadding`, `sticky`, `anchor` and `disableAnchorTracking` are accepted but have no effect.
+- The positioner is a native `popover="manual"` element in the top layer, placed with CSS anchor positioning instead of Floating UI. The browser flips sides through `position-try-fallbacks`, then a measure pass shifts the popup into `collisionBoundary` less `collisionPadding` like Floating UI's `shift` and `limitShift`, and moves the arrow and `--transform-origin` with it. `collisionAvoidance.align` set to `"flip"` shifts like `"shift"` and only swaps start and end when the browser's inline flip fits, `fallbackAxisSide` is not supported, and `disableAnchorTracking` only pauses the measure pass because the browser always tracks the anchor. `anchor` is accepted but has no effect.
 - `sideOffset` and `alignOffset` take numbers only. Base UI also accepts a function.
 - `positionMethod` defaults to `'fixed'` instead of `'absolute'`.
 - The popup stays mounted while closed, as a hidden popover. The `keepMounted` prop of `Portal` has no effect. Nothing in the portal is rendered on the server.
