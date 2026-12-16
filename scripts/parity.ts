@@ -3,7 +3,7 @@
  * callbacks with eventDetails, data attributes and CSS variables per module.
  *
  * Base UI source comes from BASE_UI_DIR (a checkout of github.com/mui/base-ui at the
- * tag we port), default ../backup/base-ui next to this repo.
+ * tag we port), default ../base-ui next to this repo.
  * Exits 1 when something is missing on our side that scripts/parity-allow.json does not list.
  */
 import {
@@ -27,7 +27,7 @@ import {
 const ROOT = resolve(import.meta.dir, "..");
 const OURS = join(ROOT, "src");
 const BASE = resolve(
-  process.env.BASE_UI_DIR ?? join(ROOT, "../backup/base-ui"),
+  process.env.BASE_UI_DIR ?? join(ROOT, "../base-ui"),
 );
 const BASE_SRC = join(BASE, "packages/react/src");
 const ALLOW_FILE = join(import.meta.dir, "parity-allow.json");
