@@ -1,21 +1,13 @@
-import type { JSX } from "@solidjs/web";
-import { useField } from "../field";
-import { dataAttr } from "../utils/data";
+import { Field } from "../field";
 
-/** A native input wired to its Field: id, description, invalid and disabled states. */
-export function Input(props: JSX.IntrinsicElements["input"]) {
-  const field = useField();
-  return (
-    <input
-      id={field?.controlId}
-      aria-describedby={
-        field ? `${field.descriptionId} ${field.errorId}` : undefined
-      }
-      aria-invalid={field?.invalid() ? "true" : undefined}
-      disabled={field?.disabled()}
-      data-invalid={dataAttr(field?.invalid())}
-      data-disabled={dataAttr(field?.disabled() || props.disabled === true)}
-      {...props}
-    />
-  );
+/** A native input that works with Field, Base UI's Input is Field.Control. */
+export function Input(props: Input.Props) {
+  return <Field.Control {...props} />;
+}
+
+export namespace Input {
+  export type Props = Field.Control.Props;
+  export type State = Field.Control.State;
+  export type ChangeEventReason = Field.Control.ChangeEventReason;
+  export type ChangeEventDetails = Field.Control.ChangeEventDetails;
 }

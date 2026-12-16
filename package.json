@@ -1,75 +1,66 @@
 {
   "name": "solid-base-ui",
   "version": "0.1.0",
-  "description": "Headless UI primitives for SolidJS 2 on native web features, with a Base UI compatible API",
+  "description": "Base UI's API for SolidJS 2 on native web features (Popover API, dialog, anchor positioning), zero dependencies",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "files": [
-    "src"
+    "src",
+    "!src/**/*.test.*"
   ],
   "exports": {
-    ".": {
-      "types": "./src/index.ts",
-      "solid": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
-    "./button": {
-      "types": "./src/button/index.tsx",
-      "solid": "./src/button/index.tsx",
-      "default": "./src/button/index.tsx"
-    },
-    "./input": {
-      "types": "./src/input/index.tsx",
-      "solid": "./src/input/index.tsx",
-      "default": "./src/input/index.tsx"
-    },
-    "./field": {
-      "types": "./src/field/index.tsx",
-      "solid": "./src/field/index.tsx",
-      "default": "./src/field/index.tsx"
-    },
-    "./toggle": {
-      "types": "./src/toggle/index.tsx",
-      "solid": "./src/toggle/index.tsx",
-      "default": "./src/toggle/index.tsx"
-    },
-    "./toggle-group": {
-      "types": "./src/toggle-group/index.tsx",
-      "solid": "./src/toggle-group/index.tsx",
-      "default": "./src/toggle-group/index.tsx"
-    },
-    "./select": {
-      "types": "./src/select/index.tsx",
-      "solid": "./src/select/index.tsx",
-      "default": "./src/select/index.tsx"
-    },
-    "./menu": {
-      "types": "./src/menu/index.tsx",
-      "solid": "./src/menu/index.tsx",
-      "default": "./src/menu/index.tsx"
-    },
-    "./collapsible": {
-      "types": "./src/collapsible/index.tsx",
-      "solid": "./src/collapsible/index.tsx",
-      "default": "./src/collapsible/index.tsx"
+    "./*": {
+      "types": "./src/*/index.tsx",
+      "solid": "./src/*/index.tsx",
+      "default": "./src/*/index.tsx"
     }
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
-    "format": "oxfmt"
+    "format": "oxfmt",
+    "e2e": "playwright test --config e2e/playwright.config.ts",
+    "e2e:app": "vite --config e2e/app/vite.config.ts"
   },
   "peerDependencies": {
     "@solidjs/web": "^2.0.0",
     "solid-js": "^2.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66",
+    "@solidjs/vite-plugin": "^3",
     "@solidjs/web": "^2",
+    "@types/bun": "^1.4.5",
     "eslint-plugin-solid": "^0.20.1",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
     "solid-js": "^2",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "^8",
+    "webdriverio": "^10"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/werkright/solid-base-ui.git"
+  },
+  "homepage": "https://github.com/werkright/solid-base-ui#readme",
+  "bugs": {
+    "url": "https://github.com/werkright/solid-base-ui/issues"
+  },
+  "keywords": [
+    "solid",
+    "solidjs",
+    "solid-js",
+    "base-ui",
+    "headless",
+    "ui",
+    "popover",
+    "anchor-positioning",
+    "shadcn"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

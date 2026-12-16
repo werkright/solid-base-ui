@@ -1,80 +1,124 @@
 import type { JSX } from "@solidjs/web";
-import { createSignal, omit } from "solid-js";
-import { dataAttr } from "../utils/data";
-import { ToggleGroupContext } from "./context";
+import { createSignal, omit, useContext } from "solid-js";
+import { renderElement, type BaseProps } from "../internals/render";
+import { RovingContext, createRoving } from "../internals/roving";
+import { stableChildren } from "../internals/stable-children";
+import type { ChangeEventDetails as BaseChangeEventDetails } from "../internals/state";
+import {
+  ToggleGroupContext,
+  ToolbarContext,
+  ToolbarGroupContext,
+} from "../internals/toolbar";
 
-export type ToggleGroupProps = JSX.IntrinsicElements["div"] & {
-  value?: string[];
-  defaultValue?: string[];
-  onValueChange?: (value: string[]) => void;
-  /** Several toggles may be pressed at once, otherwise pressing one releases the others. */
-  multiple?: boolean;
-  disabled?: boolean;
-  orientation?: "horizontal" | "vertical";
+export type Orientation = "horizontal" | "vertical";
+export type ToggleGroupChangeEventDetails = BaseChangeEventDetails<"none">;
+export type ToggleGroupState = {
+  disabled: boolean;
+  multiple: boolean;
+  orientation: Orientation;
 };
 
-const KEYS: Record<string, -1 | 1> = {
-  ArrowRight: 1,
-  ArrowDown: 1,
-  ArrowLeft: -1,
-  ArrowUp: -1,
-};
+export type ToggleGroupProps<Value extends string = string> = Omit<
+  JSX.HTMLAttributes<HTMLDivElement>,
+  "class" | "style"
+> &
+  BaseProps<ToggleGroupState> & {
+    value?: readonly Value[];
+    defaultValue?: readonly Value[];
+    /** A method, so handlers typed for a narrower value are accepted. */
+    onValueChange?(
+      groupValue: string[],
+      details: BaseChangeEventDetails<"none">,
+    ): void;
+    disabled?: boolean;
+    orientation?: Orientation;
+    loopFocus?: boolean;
+    multiple?: boolean;
+  };
 
-/** Toggles sharing one value, arrow keys move between them like Base UI's roving focus. */
-export function ToggleGroup(props: ToggleGroupProps) {
+export function ToggleGroup<Value extends string = string>(
+  props: ToggleGroupProps<Value>,
+) {
+  const toolbar = useContext(ToolbarContext);
+  const toolbarGroup = useContext(ToolbarGroupContext);
   const rest = omit(
     props,
     "value",
     "defaultValue",
     "onValueChange",
-    "multiple",
     "disabled",
     "orientation",
-    "onKeyDown",
+    "loopFocus",
+    "multiple",
   );
-  const [local, setLocal] = createSignal(() => props.defaultValue ?? []);
-  const value = () => props.value ?? local();
+  const [local, setLocal] = createSignal<readonly string[]>(
+    () => props.defaultValue ?? [],
+  );
+  const value = (): readonly string[] => props.value ?? local();
+  const disabled = () =>
+    (toolbar?.disabled() ?? false) ||
+    (toolbarGroup?.disabled() ?? false) ||
+    (props.disabled ?? false);
+  const orientation = () => props.orientation ?? "horizontal";
   const context: ToggleGroupContext = {
-    isPressed: (item) => value().includes(item),
-    toggle: (item) => {
+    value,
+    disabled,
+    setGroupValue: (entry, pressed, details) => {
       const current = value();
-      const next = current.includes(item)
-        ? current.filter((v) => v !== item)
-        : props.multiple
-          ? [...current, item]
-          : [item];
-      setLocal(next);
-      props.onValueChange?.(next);
+      const next = props.multiple
+        ? pressed
+          ? [...current, entry]
+          : current.filter((item) => item !== entry)
+        : pressed
+          ? [entry]
+          : [];
+      props.onValueChange?.(next, details);
+      if (!details.isCanceled) setLocal(next);
     },
-    disabled: () => props.disabled ?? false,
   };
-  const onKeyDown: JSX.EventHandler<HTMLDivElement, KeyboardEvent> = (
-    event,
-  ) => {
-    if (typeof props.onKeyDown === "function") props.onKeyDown(event);
-    const step = KEYS[event.key];
-    if (!step) return;
-    const buttons = [
-      ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
-        "button:not(:disabled)",
-      ),
-    ];
-    const index = buttons.findIndex(
-      (button) => button === document.activeElement,
-    );
-    if (index === -1) return;
-    event.preventDefault();
-    buttons[(index + step + buttons.length) % buttons.length]?.focus();
+  // Inside a toolbar the toggles join the toolbar's focus group.
+  const roving = toolbar
+    ? null
+    : createRoving({
+        orientation,
+        loop: () => props.loopFocus ?? true,
+        homeEnd: true,
+      });
+  const state: ToggleGroupState = {
+    get disabled() {
+      return disabled();
+    },
+    get multiple() {
+      return props.multiple ?? false;
+    },
+    get orientation() {
+      return orientation();
+    },
   };
+  const element = () =>
+    renderElement("div", stableChildren(rest), {
+      state,
+      attributes: {
+        "data-disabled": (s) => s.disabled,
+        "data-orientation": (s) => s.orientation,
+        "data-multiple": (s) => s.multiple,
+      },
+      props: { role: "group", onKeyDown: roving?.onKeyDown },
+    });
   return (
     <ToggleGroupContext value={context}>
-      <div
-        role="group"
-        {...rest}
-        data-orientation={props.orientation ?? "horizontal"}
-        data-disabled={dataAttr(props.disabled)}
-        onKeyDown={onKeyDown}
-      />
+      {roving ? (
+        <RovingContext value={roving}>{element()}</RovingContext>
+      ) : (
+        element()
+      )}
     </ToggleGroupContext>
   );
+}
+
+export namespace ToggleGroup {
+  export type State = ToggleGroupState;
+  export type Props<Value extends string = string> = ToggleGroupProps<Value>;
+  export type ChangeEventReason = "none";
+  export type ChangeEventDetails = ToggleGroupChangeEventDetails;
 }

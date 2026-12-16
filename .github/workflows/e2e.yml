@@ -1,0 +1,57 @@
+name: E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  # Every fixture is server rendered and hydrated, so these also cover SSR.
+  playwright:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bunx playwright install --with-deps ${{ matrix.browser }}
+      - run: bun run e2e -- --project ${{ matrix.browser }}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: traces-${{ matrix.browser }}
+          path: test-results
+
+  # Real Safari through safaridriver. Not blocking yet: runner images lag Safari releases
+  # (Safari 27.2 while the floor is 27.3) and first Safari sessions are flaky on CI.
+  safari:
+    runs-on: macos-26
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        safari: ["Safari", "Safari Technology Preview"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - if: matrix.safari == 'Safari Technology Preview'
+        run: |
+          brew install --cask safari-technology-preview
+          sudo "/Applications/Safari Technology Preview.app/Contents/MacOS/safaridriver" --enable
+      - if: matrix.safari == 'Safari'
+        run: sudo safaridriver --enable
+      - run: /usr/bin/defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
+      - run: bun e2e/safari.ts
+        env:
+          SAFARI: ${{ matrix.safari }}

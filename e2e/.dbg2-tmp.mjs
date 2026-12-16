@@ -1,0 +1,16 @@
+import { chromium } from "playwright";
+const b = await chromium.launch();
+const p = await b.newPage();
+await p.goto(`http://localhost:4202/popover`);
+await p.waitForTimeout(500);
+await p.evaluate(() => { window.c = document.getElementById("width"); });
+await p.locator("#trigger").click();
+await p.waitForTimeout(300);
+console.log(await p.evaluate(() => ({ conn: c.isConnected })));
+await p.goto(`http://localhost:4202/menu`);
+await p.waitForTimeout(500);
+await p.evaluate(() => { window.c = document.querySelector("#menu .item"); });
+await p.locator("#trigger").click();
+await p.waitForTimeout(300);
+console.log(await p.evaluate(() => ({ menuItemConn: c.isConnected })));
+await b.close();
