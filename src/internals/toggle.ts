@@ -1,3 +1,4 @@
+import { flush } from "solid-js";
 import { fieldAttributes, type FieldContext, type FieldState } from "./field";
 import { clickInput, submitOnEnter } from "./form";
 
@@ -102,9 +103,9 @@ export function inputClick(options: {
       event.preventDefault();
       return;
     }
-    queueMicrotask(() => {
-      input.checked = options.checked();
-    });
+    // The bound `checked` owns the input: undo the browser's toggle, then apply the new state.
+    input.checked = options.checked();
+    flush();
   };
 }
 

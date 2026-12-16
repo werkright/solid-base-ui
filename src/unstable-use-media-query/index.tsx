@@ -22,12 +22,14 @@ export function useMediaQuery(
   const list = createMemo(() => {
     const media =
       options.matchMedia ??
-      (typeof window === "undefined" ? undefined : window.matchMedia.bind(window));
+      (typeof window === "undefined"
+        ? undefined
+        : window.matchMedia.bind(window));
     return media ? media(resolved()) : null;
   });
+  const onChange = () => setVersion((value) => value + 1);
   createEffect(list, (current) => {
     if (!current) return;
-    const onChange = () => setVersion((value) => value + 1);
     current.addEventListener("change", onChange);
     return () => current.removeEventListener("change", onChange);
   });

@@ -1,7 +1,9 @@
 import { expect, test } from "./fixture";
 
 test.describe("Slider", () => {
-  test("renders ARIA, data attributes and positions on the server", async ({ fixture }) => {
+  test("renders ARIA, data attributes and positions on the server", async ({
+    fixture,
+  }) => {
     const page = await fixture("slider");
     const root = page.locator("#single");
     await expect(root).toHaveAttribute("role", "group");
@@ -13,9 +15,18 @@ test.describe("Slider", () => {
     await expect(input).toHaveAttribute("aria-labelledby", "single-label");
     await expect(input).toHaveAttribute("aria-orientation", "horizontal");
     await expect(page.locator("#single-value")).toHaveText("30");
-    await expect(page.locator("#single-thumb")).toHaveAttribute("data-index", "0");
-    expect(await page.locator("#single-indicator").evaluate((el) => el.style.width)).toBe("30%");
-    expect(await page.locator("#single-thumb").evaluate((el) => el.style.insetInlineStart)).toBe("30%");
+    await expect(page.locator("#single-thumb")).toHaveAttribute(
+      "data-index",
+      "0",
+    );
+    expect(
+      await page.locator("#single-indicator").evaluate((el) => el.style.width),
+    ).toBe("30%");
+    expect(
+      await page
+        .locator("#single-thumb")
+        .evaluate((el) => el.style.insetInlineStart),
+    ).toBe("30%");
     await expect(page.locator("#single-value")).toHaveAttribute(
       "for",
       (await input.getAttribute("id")) ?? "",
@@ -51,42 +62,64 @@ test.describe("Slider", () => {
     const box = (await page.locator("#single-control").boundingBox())!;
     const y = box.y + box.height / 2;
     await page.mouse.click(box.x + box.width * 0.75, y);
-    await expect(page.locator("#single-thumb input")).toHaveAttribute("aria-valuenow", "75");
+    await expect(page.locator("#single-thumb input")).toHaveAttribute(
+      "aria-valuenow",
+      "75",
+    );
     await expect(page.locator("#log")).toHaveText("75 track-press 0");
     await expect(page.locator("#single-thumb input")).toBeFocused();
     const thumb = (await page.locator("#single-thumb").boundingBox())!;
-    await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2);
+    await page.mouse.move(
+      thumb.x + thumb.width / 2,
+      thumb.y + thumb.height / 2,
+    );
     await page.mouse.down();
     for (const ratio of [0.6, 0.5, 0.4, 0.3])
       await page.mouse.move(box.x + box.width * ratio, thumb.y + 40);
     await expect(page.locator("#single")).toHaveAttribute("data-dragging", "");
-    await expect(page.locator("#single-thumb input")).toHaveAttribute("aria-valuenow", "30");
+    await expect(page.locator("#single-thumb input")).toHaveAttribute(
+      "aria-valuenow",
+      "30",
+    );
     await page.mouse.move(box.x - 20, thumb.y);
     await page.mouse.up();
     await expect(page.locator("#single")).not.toHaveAttribute("data-dragging");
-    await expect(page.locator("#single-thumb input")).toHaveAttribute("aria-valuenow", "0");
+    await expect(page.locator("#single-thumb input")).toHaveAttribute(
+      "aria-valuenow",
+      "0",
+    );
     await expect(page.locator("#committed")).toHaveText("0 drag");
   });
 
-  test("range thumbs keep their distance, push on drag and format values", async ({ fixture }) => {
+  test("range thumbs keep their distance, push on drag and format values", async ({
+    fixture,
+  }) => {
     const page = await fixture("slider");
     const thumbs = page.locator(".range-thumb input");
     await expect(thumbs.nth(0)).toHaveAttribute("aria-label", "Minimum");
-    await expect(thumbs.nth(0)).toHaveAttribute("aria-valuetext", "20% start range");
-    await expect(thumbs.nth(1)).toHaveAttribute("aria-valuetext", "60% end range");
+    await expect(thumbs.nth(0)).toHaveAttribute(
+      "aria-valuetext",
+      "20% start range",
+    );
+    await expect(thumbs.nth(1)).toHaveAttribute(
+      "aria-valuetext",
+      "60% end range",
+    );
     await expect(page.locator("#range-value")).toHaveText("20% – 60%");
     const box = (await page.locator("#range-control").boundingBox())!;
     const y = box.y + box.height / 2;
     const first = (await page.locator(".range-thumb").nth(1).boundingBox())!;
     await page.mouse.move(first.x + first.width / 2, y);
     await page.mouse.down();
-    for (const ratio of [0.7, 0.8, 0.9]) await page.mouse.move(box.x + box.width * ratio, y);
+    for (const ratio of [0.7, 0.8, 0.9])
+      await page.mouse.move(box.x + box.width * ratio, y);
     await page.mouse.up();
     await expect(thumbs.nth(1)).toHaveAttribute("aria-valuenow", "90");
     const low = (await page.locator(".range-thumb").nth(0).boundingBox())!;
     await page.mouse.move(low.x + low.width / 2, y);
     await page.mouse.down();
-    for (const ratio of [0.5, 0.95, 1.05]) await page.mouse.move(box.x + box.width * ratio, y);
+    for (const ratio of [0.5, 0.95, 1.05])
+      await page.mouse.move(box.x + box.width * ratio, y);
     await page.mouse.up();
     await expect(thumbs.nth(0)).toHaveAttribute("aria-valuenow", "95");
     await expect(thumbs.nth(1)).toHaveAttribute("aria-valuenow", "100");
@@ -107,7 +140,9 @@ test.describe("Slider", () => {
     await page.keyboard.press("Home");
     await expect(thumbs.nth(1)).toHaveAttribute("aria-valuenow", "90");
     const indicator = page.locator("#range-indicator");
-    expect(await indicator.evaluate((el) => el.style.insetInlineStart)).toBe("85%");
+    expect(await indicator.evaluate((el) => el.style.insetInlineStart)).toBe(
+      "85%",
+    );
     expect(await indicator.evaluate((el) => el.style.width)).toBe("5%");
   });
 
@@ -138,7 +173,10 @@ test.describe("Slider", () => {
     await page.keyboard.press("ArrowLeft");
     await expect(rtl).toHaveAttribute("aria-valuenow", "51");
     const rtlBox = (await page.locator("#rtl-control").boundingBox())!;
-    await page.mouse.click(rtlBox.x + rtlBox.width * 0.25, rtlBox.y + rtlBox.height / 2);
+    await page.mouse.click(
+      rtlBox.x + rtlBox.width * 0.25,
+      rtlBox.y + rtlBox.height / 2,
+    );
     await expect(rtl).toHaveAttribute("aria-valuenow", "75");
     const edge = (await page.locator("#edge-control").boundingBox())!;
     const edgeThumb = (await page.locator("#edge-thumb").boundingBox())!;
@@ -146,22 +184,29 @@ test.describe("Slider", () => {
     await page.locator("#edge-thumb input").focus();
     await page.keyboard.press("End");
     const endThumb = (await page.locator("#edge-thumb").boundingBox())!;
-    expect(Math.round(endThumb.x + endThumb.width)).toBe(Math.round(edge.x + edge.width));
-    await expect(page.locator("#disabled")).toHaveAttribute("data-disabled", "");
+    expect(Math.round(endThumb.x + endThumb.width)).toBe(
+      Math.round(edge.x + edge.width),
+    );
+    await expect(page.locator("#disabled")).toHaveAttribute(
+      "data-disabled",
+      "",
+    );
     await expect(page.locator("#disabled-thumb input")).toBeDisabled();
   });
 
   test("Field label, control id and form submission", async ({ fixture }) => {
     const page = await fixture("slider");
     const input = page.locator("#price-thumb input");
-    await expect(page.locator("#price")).toHaveAttribute("aria-labelledby", "price-label");
+    await expect(page.locator("#price")).toHaveAttribute(
+      "aria-labelledby",
+      "price-label",
+    );
     await expect(input).toHaveAttribute("name", "price");
     await page.locator("#submit").click();
     await expect(page.locator("#submitted")).toHaveText("25");
   });
 
-  // Field.Root re-creates its children when its data attributes change, which drops focus.
-  test.fixme("Field dirty state after keyboard input", async ({ fixture }) => {
+  test("Field dirty state after keyboard input", async ({ fixture }) => {
     const page = await fixture("slider");
     const input = page.locator("#price-thumb input");
     await input.focus();

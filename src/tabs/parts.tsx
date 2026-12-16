@@ -22,7 +22,6 @@ import {
   createRoving,
   useRovingItem,
 } from "../internals/roving";
-import { stableChildren } from "../internals/stable-children";
 import {
   createControllable,
   eventDetails,
@@ -259,7 +258,7 @@ export function Root(props: RootProps) {
   };
   return (
     <RootContext value={context}>
-      {renderElement("div", stableChildren(rest), {
+      {renderElement("div", rest, {
         state,
         attributes: rootAttributes,
       })}
@@ -343,7 +342,7 @@ export function List(props: ListProps) {
   return (
     <ListContext value={context}>
       <RovingContext value={roving}>
-        {renderElement("div", stableChildren(rest), {
+        {renderElement("div", rest, {
           state,
           attributes: rootAttributes,
           props: {
@@ -441,7 +440,7 @@ export function Tab(props: TabProps) {
       return root.direction();
     },
   };
-  return renderElement("button", stableChildren(rest), {
+  return renderElement("button", rest, {
     state,
     attributes: {
       "data-disabled": (s) => s.disabled,
@@ -554,7 +553,7 @@ export function Panel(props: PanelProps) {
         setRegistered(undefined);
       };
     });
-    return renderElement("div", stableChildren(rest), {
+    return renderElement("div", rest, {
       state,
       attributes: {
         ...rootAttributes,

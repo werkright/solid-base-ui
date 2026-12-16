@@ -9,7 +9,10 @@ test.describe("Radio", () => {
     await expect(red).toHaveAttribute("aria-checked", "true");
     await expect(red).toHaveAttribute("data-checked", "");
     await expect(blue).toHaveAttribute("data-unchecked", "");
-    await expect(page.locator("#red-indicator")).toHaveAttribute("data-checked", "");
+    await expect(page.locator("#red-indicator")).toHaveAttribute(
+      "data-checked",
+      "",
+    );
     await expect(page.locator("#blue-indicator")).toHaveCount(0);
     await page.getByText("Blue").click();
     await expect(blue).toHaveAttribute("aria-checked", "true");

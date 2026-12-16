@@ -3,7 +3,9 @@ import { createContext, useContext } from "solid-js";
 
 export type TextDirection = "ltr" | "rtl";
 
-const DirectionContext = createContext<{ direction: () => TextDirection } | null>(null);
+const DirectionContext = createContext<{
+  direction: () => TextDirection;
+} | null>(null);
 
 export type DirectionProviderProps = {
   children?: JSX.Element;

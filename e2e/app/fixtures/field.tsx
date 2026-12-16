@@ -8,7 +8,9 @@ export default function FieldFixture() {
       <Field.Root id="name-field" validationMode="onBlur">
         <Field.Label id="name-label">Name</Field.Label>
         <Field.Control id="name" required minLength={3} />
-        <Field.Description id="name-description">Your full name</Field.Description>
+        <Field.Description id="name-description">
+          Your full name
+        </Field.Description>
         <Field.Error id="name-error" />
         <Field.Error id="name-missing" match="valueMissing">
           Name is required
@@ -31,10 +33,14 @@ export default function FieldFixture() {
         <Field.Error id="user-error" />
       </Field.Root>
       <p id="validated">{validated()}</p>
-      <Field.Root id="async-field" validationMode="onBlur" validate={async (value) => {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        return value === "bad" ? ["Bad value", "Try again"] : null;
-      }}>
+      <Field.Root
+        id="async-field"
+        validationMode="onBlur"
+        validate={async (value) => {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          return value === "bad" ? ["Bad value", "Try again"] : null;
+        }}
+      >
         <Field.Label>Async</Field.Label>
         <Field.Control id="async" />
         <Field.Error id="async-error" />

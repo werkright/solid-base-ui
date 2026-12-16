@@ -26,13 +26,13 @@ import {
   type OpenChangeDetails,
   type OpenChangeReason,
   type PopupState,
-  type PopupStore,
   type PositionerOptions,
   type PositionerState,
   type Side,
 } from "../internals/popup";
 import {
   openAttributes,
+  renderElement,
   transitionAttributes,
   type BaseProps,
   type TransitionStatus,
@@ -46,8 +46,6 @@ import {
 import { Separator as SeparatorPart } from "../separator";
 import {
   MenuContext,
-  Untracked,
-  renderPart,
   MenubarContext,
   createMenu,
   menuItems,
@@ -60,7 +58,6 @@ import {
   FilterProviderContext,
   VisibilityContext,
   createVisibility,
-  getFilter,
   type FilterChangeDetails,
   type FilterChangeReason,
   type FilterOptions,
@@ -72,13 +69,6 @@ type Div = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "style">;
 // A click this soon after a hover or focus open keeps the menu open instead of toggling it.
 const STICK_MS = 500;
 
-/**
- * Open as the popup shows it. The store writes `mounted` and `transitionStatus` together after the
- * open state changes, so reading only those keeps one render per change.
- */
-const shownOpen = (store: PopupStore) =>
-  store.mounted() && store.transitionStatus() !== "ending";
-
 // Root
 
 export function Root<Payload = unknown>(props: MenuRootProps<Payload>) {
@@ -89,9 +79,7 @@ export function Root<Payload = unknown>(props: MenuRootProps<Payload>) {
   const children = rootChildren(menu, () => props.children);
   return (
     <FilterProviderContext value={null}>
-      <MenuContext value={menu}>
-        <Untracked render={children} />
-      </MenuContext>
+      <MenuContext value={menu}>{children()}</MenuContext>
     </FilterProviderContext>
   );
 }
@@ -118,9 +106,7 @@ export function SubmenuRoot(props: SubmenuRootProps) {
   const children = rootChildren(menu, () => props.children);
   return (
     <FilterProviderContext value={null}>
-      <MenuContext value={menu}>
-        <Untracked render={children} />
-      </MenuContext>
+      <MenuContext value={menu}>{children()}</MenuContext>
     </FilterProviderContext>
   );
 }
@@ -264,7 +250,7 @@ export function Trigger<Payload = unknown>(props: TriggerProps<Payload>) {
     native: () => props.nativeButton ?? true,
     props,
   });
-  return renderPart("button", rest, {
+  return renderElement("button", rest, {
     state,
     attributes: {
       "data-popup-open": (s) => s.open,
@@ -281,9 +267,9 @@ export function Trigger<Payload = unknown>(props: TriggerProps<Payload>) {
       get id() {
         return id();
       },
-      ref: (element: HTMLElement) => {
-        node = element;
-        setElement(element);
+      ref: (el: HTMLElement) => {
+        node = el;
+        setElement(el);
       },
       get role() {
         return menuOf()?.menubar ? "menuitem" : button.role;
@@ -401,13 +387,13 @@ export function Backdrop(props: BackdropProps) {
   const store = menu.store;
   const state: BackdropState = {
     get open() {
-      return shownOpen(store);
+      return store.open();
     },
     get transitionStatus() {
       return store.transitionStatus();
     },
   };
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state,
     attributes: {
       ...openAttributes<BackdropState>(),
@@ -461,7 +447,7 @@ export function Positioner(props: PositionerProps) {
     "sticky",
     "arrowPadding",
   );
-  const state: MenuPositionerState = Object.assign(positionerState(store), {
+  const state: MenuPositionerState = merge(positionerState(store), {
     nested: menu.nested,
   });
   const side = (): Side => {
@@ -482,7 +468,7 @@ export function Positioner(props: PositionerProps) {
           props.sideOffset ?? -5,
         ]
       : [0, 0];
-  return renderPart("div", rest, {
+  return renderElement("div", rest, {
     state,
     attributes: positionerAttributes,
     props: {
@@ -562,11 +548,10 @@ export function Popup(props: PopupProps) {
       });
     },
   );
-  const state: MenuPopupState = Object.assign(popupState(store), {
+  const state: MenuPopupState = merge(popupState(store), {
     nested: menu.nested,
   });
-  Object.defineProperty(state, "open", { get: () => shownOpen(store) });
-  return renderPart("div", rest, {
+  return renderElement("div", rest, {
     state,
     attributes: popupAttributes,
     props: {
@@ -711,7 +696,7 @@ export function Viewport(props: ViewportProps) {
     },
     instant: undefined,
   };
-  return renderPart("div", rest, {
+  return renderElement("div", rest, {
     state,
     attributes: {
       "data-activation-direction": (s) => s.activationDirection,
@@ -778,7 +763,7 @@ export function Arrow(props: Div & BaseProps<ArrowState>) {
     },
     uncentered: false,
   };
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state,
     attributes: {
       ...openAttributes<ArrowState>(),
@@ -825,7 +810,7 @@ function createFilterable(
     onSettled(() => {
       setText(node?.textContent ?? "");
     });
-    onCleanup(filter.visibility.register(visible));
+    onCleanup(filter.visibility.register(visible, () => node));
     const group = useContext(VisibilityContext);
     if (group) onCleanup(group.register(visible));
   }
@@ -938,7 +923,7 @@ export function Item(props: ItemProps) {
       return item.highlighted();
     },
   };
-  return renderPart("div", rest, {
+  return renderElement("div", rest, {
     state,
     attributes: {
       "data-disabled": (s) => s.disabled,
@@ -982,7 +967,7 @@ export function LinkItem(props: LinkItemProps) {
       return item.highlighted();
     },
   };
-  return renderPart("a", rest, {
+  return renderElement("a", rest, {
     state,
     attributes: { "data-highlighted": (s) => s.highlighted },
     props: merge({ role: "menuitem" }, item.props, {
@@ -1068,26 +1053,22 @@ export function CheckboxItem(props: CheckboxItemProps) {
   };
   return (
     <CheckedContext value={state}>
-      <Untracked
-        render={() =>
-          renderPart("div", rest, {
-            state,
-            attributes: checkedAttributes,
-            props: merge(
-              {
-                role: "menuitemcheckbox",
-                get "aria-checked"() {
-                  return checked() ? "true" : "false";
-                },
-                get "data-label"() {
-                  return props.label;
-                },
-              },
-              item.props,
-            ),
-          })
-        }
-      />
+      {renderElement("div", rest, {
+        state,
+        attributes: checkedAttributes,
+        props: merge(
+          {
+            role: "menuitemcheckbox",
+            get "aria-checked"() {
+              return checked() ? "true" : "false";
+            },
+            get "data-label"() {
+              return props.label;
+            },
+          },
+          item.props,
+        ),
+      })}
     </CheckedContext>
   );
 }
@@ -1125,18 +1106,14 @@ function Indicator(props: IndicatorProps, part: string) {
   };
   return (
     <Show when={props.keepMounted || item.checked}>
-      <Untracked
-        render={() =>
-          renderPart("span", rest, {
-            state,
-            attributes: {
-              ...checkedAttributes,
-              ...transitionAttributes<IndicatorState>(),
-            },
-            props: { "aria-hidden": "true" },
-          })
-        }
-      />
+      {renderElement("span", rest, {
+        state,
+        attributes: {
+          ...checkedAttributes,
+          ...transitionAttributes<IndicatorState>(),
+        },
+        props: { "aria-hidden": "true" },
+      })}
     </Show>
   );
 }
@@ -1207,20 +1184,16 @@ export function RadioGroup(props: RadioGroupProps) {
   return (
     <VisibilityContext value={group.visibility}>
       <RadioGroupContext value={context}>
-        <Untracked
-          render={() =>
-            renderPart("div", rest, {
-              state,
-              attributes: { "data-disabled": (s) => s.disabled },
-              props: {
-                role: "group",
-                get hidden() {
-                  return group.hidden() || undefined;
-                },
-              },
-            })
-          }
-        />
+        {renderElement("div", rest, {
+          state,
+          attributes: { "data-disabled": (s) => s.disabled },
+          props: {
+            role: "group",
+            get hidden() {
+              return group.hidden() || undefined;
+            },
+          },
+        })}
       </RadioGroupContext>
     </VisibilityContext>
   );
@@ -1280,26 +1253,22 @@ export function RadioItem(props: RadioItemProps) {
   };
   return (
     <CheckedContext value={state}>
-      <Untracked
-        render={() =>
-          renderPart("div", rest, {
-            state,
-            attributes: checkedAttributes,
-            props: merge(
-              {
-                role: "menuitemradio",
-                get "aria-checked"() {
-                  return checked() ? "true" : "false";
-                },
-                get "data-label"() {
-                  return props.label;
-                },
-              },
-              item.props,
-            ),
-          })
-        }
-      />
+      {renderElement("div", rest, {
+        state,
+        attributes: checkedAttributes,
+        props: merge(
+          {
+            role: "menuitemradio",
+            get "aria-checked"() {
+              return checked() ? "true" : "false";
+            },
+            get "data-label"() {
+              return props.label;
+            },
+          },
+          item.props,
+        ),
+      })}
     </CheckedContext>
   );
 }
@@ -1328,20 +1297,16 @@ export function Group(props: Div & BaseProps<Record<string, never>>) {
   return (
     <VisibilityContext value={group.visibility}>
       <GroupContext value={{ labelId }}>
-        <Untracked
-          render={() =>
-            renderPart("div", props, {
-              state: {},
-              props: {
-                role: "group",
-                "aria-labelledby": labelId,
-                get hidden() {
-                  return group.hidden() || undefined;
-                },
-              },
-            })
-          }
-        />
+        {renderElement("div", props, {
+          state: {},
+          props: {
+            role: "group",
+            "aria-labelledby": labelId,
+            get hidden() {
+              return group.hidden() || undefined;
+            },
+          },
+        })}
       </GroupContext>
     </VisibilityContext>
   );
@@ -1353,7 +1318,7 @@ export namespace Group {
 
 export function GroupLabel(props: Div & BaseProps<Record<string, never>>) {
   const group = useContext(GroupContext);
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state: {},
     props: { id: group?.labelId, role: "presentation" },
   });
@@ -1431,7 +1396,7 @@ export function SubmenuTrigger(props: SubmenuTriggerProps) {
       return store.open();
     },
   };
-  return renderPart("div", rest, {
+  return renderElement("div", rest, {
     state,
     attributes: {
       "data-disabled": (s) => s.disabled,
@@ -1568,7 +1533,7 @@ export function Input(props: InputProps) {
       return focusVisible() && (!filter.keyboard() || !filter.highlighted());
     },
   };
-  return renderPart("input", props, {
+  return renderElement("input", props, {
     state,
     attributes: { "data-highlighted": (s) => s.highlighted },
     props: {
@@ -1645,7 +1610,7 @@ export function List(props: ListProps) {
   const menu = useMenu("List");
   const fallbackId = useId("menu-list");
   onCleanup(() => menu.setList(undefined));
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state: {},
     props: {
       get id() {
@@ -1688,30 +1653,26 @@ export function Clear(props: ClearProps) {
   };
   return (
     <Show when={filter.query() !== ""}>
-      <Untracked
-        render={() =>
-          renderPart("button", rest, {
-            state,
-            attributes: { "data-disabled": (s) => s.disabled },
-            props: merge(
-              buttonProps({
-                disabled,
-                native: () => props.nativeButton ?? true,
-              }),
-              {
-                tabindex: -1,
-                "aria-hidden": "true",
-                onMouseDown: (event: MouseEvent) => event.preventDefault(),
-                onClick: (event: MouseEvent) => {
-                  if (disabled()) return;
-                  filter.setQuery("", eventDetails("clear-press", event));
-                  filter.input()?.focus({ preventScroll: true });
-                },
-              },
-            ),
-          })
-        }
-      />
+      {renderElement("button", rest, {
+        state,
+        attributes: { "data-disabled": (s) => s.disabled },
+        props: merge(
+          buttonProps({
+            disabled,
+            native: () => props.nativeButton ?? true,
+          }),
+          {
+            tabindex: -1,
+            "aria-hidden": "true",
+            onMouseDown: (event: MouseEvent) => event.preventDefault(),
+            onClick: (event: MouseEvent) => {
+              if (disabled()) return;
+              filter.setQuery("", eventDetails("clear-press", event));
+              filter.input()?.focus({ preventScroll: true });
+            },
+          },
+        ),
+      })}
     </Show>
   );
 }
@@ -1728,18 +1689,14 @@ export function Empty(props: EmptyProps) {
   const { filter } = useFilterPart("Empty");
   return (
     <Show when={filter.query().trim() !== "" && !filter.visibility.any()}>
-      <Untracked
-        render={() =>
-          renderPart("div", props, {
-            state: {},
-            props: {
-              role: "status",
-              "aria-live": "polite",
-              "aria-atomic": "true",
-            },
-          })
-        }
-      />
+      {renderElement("div", props, {
+        state: {},
+        props: {
+          role: "status",
+          "aria-live": "polite",
+          "aria-atomic": "true",
+        },
+      })}
     </Show>
   );
 }
@@ -1749,4 +1706,4 @@ export namespace Empty {
   export type State = Record<string, never>;
 }
 
-export const useFilter = getFilter;
+export { getFilter as useFilter } from "../internals/filter";

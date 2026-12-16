@@ -17,14 +17,22 @@ test.describe("OTPField", () => {
     await expect(slots.nth(1)).toHaveAttribute("aria-label", "Digit 2");
     await expect(slots.nth(0)).not.toHaveAttribute("aria-label");
     await expect(slots.nth(3)).toHaveAttribute("enterkeyhint", "done");
-    await expect(page.locator("#separator")).toHaveAttribute("role", "separator");
+    await expect(page.locator("#separator")).toHaveAttribute(
+      "role",
+      "separator",
+    );
     const labelId = await page.locator("label[for=code]").getAttribute("id");
     expect(labelId).toBeTruthy();
     await expect(root).toHaveAttribute("aria-labelledby", labelId ?? "");
-    await expect(page.locator("#code-hidden-input")).toHaveAttribute("aria-hidden", "true");
+    await expect(page.locator("#code-hidden-input")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
   });
 
-  test("typing moves focus, filters, completes and Backspace goes back", async ({ fixture }) => {
+  test("typing moves focus, filters, completes and Backspace goes back", async ({
+    fixture,
+  }) => {
     const page = await fixture("otp-field");
     const slots = page.locator(".slot");
     await slots.nth(2).click();
@@ -74,7 +82,9 @@ test.describe("OTPField", () => {
     const page = await fixture("otp-field");
     const slots = page.locator(".controlled-slot");
     await expect(slots.nth(0)).toHaveValue("");
-    await expect(page.locator(".controlled")).not.toHaveAttribute("data-filled");
+    await expect(page.locator(".controlled")).not.toHaveAttribute(
+      "data-filled",
+    );
     await slots.nth(0).focus();
     await page.keyboard.type("ab");
     await expect(page.locator("#controlled-value")).toHaveText("ab");

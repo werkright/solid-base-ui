@@ -41,6 +41,8 @@ export type OpenChangeReason =
   | "list-navigation"
   | "sibling-open"
   | "imperative-action"
+  | "cancel-open"
+  | "window-resize"
   | "none";
 
 export type OpenChangeDetails = ChangeEventDetails<OpenChangeReason>;
@@ -86,9 +88,19 @@ export function createPopupStore(
     defaultValue: () => props.defaultOpen ?? false,
     onChange: (next, details) => props.onOpenChange?.(next, details),
   });
-  const [mounted, setMounted] = createSignal(false);
-  const [transitionStatus, setTransitionStatus] =
-    createSignal<TransitionStatus>(undefined);
+  // Written only from frame and animation callbacks, never from an effect, so readers of `open`
+  // and the derived values below see one consistent state.
+  const [settled, setSettled] = createSignal(false);
+  const [lingering, setLingering] = createSignal(false);
+  const mounted = () => open() || lingering();
+  const transitionStatus = (): TransitionStatus =>
+    open()
+      ? settled()
+        ? undefined
+        : "starting"
+      : lingering()
+        ? "ending"
+        : undefined;
   const [trigger, setTrigger] = createSignal<HTMLElement>();
   const [positioner, setPositioner] = createSignal<HTMLElement>();
   const [popup, setPopup] = createSignal<HTMLElement>();
@@ -129,10 +141,10 @@ export function createPopupStore(
         if (!element.matches(":popover-open"))
           element.showPopover(source ? { source } : undefined);
         isMountedNow = true;
-        setMounted(true);
-        setTransitionStatus("starting");
         requestAnimationFrame(() => {
-          if (isOpenNow) setTransitionStatus(undefined);
+          if (!isOpenNow) return;
+          setSettled(true);
+          setLingering(true);
         });
         void animationsFinished(content).then(() => {
           if (isOpenNow) props.onOpenChangeComplete?.(true);
@@ -141,18 +153,20 @@ export function createPopupStore(
       }
       if (!isMountedNow) return;
       const token = ++closing;
-      setTransitionStatus("ending");
       const hadFocus = element.contains(document.activeElement);
       void animationsFinished(content ?? element).then(() => {
         if (token !== closing) return;
         if (element.matches(":popover-open")) element.hidePopover();
         isMountedNow = false;
-        setMounted(false);
-        setTransitionStatus(undefined);
+        setLingering(false);
+        setSettled(false);
         // Chrome blurs before a close request reaches us, so focus lost to the body counts too.
         const lost =
           !document.activeElement || document.activeElement === document.body;
-        if ((hadFocus || lost) && lastReason !== "outside-press")
+        if (
+          (hadFocus && lastReason !== "outside-press") ||
+          (lost && lastReason === "escape-key")
+        )
           source?.focus({ preventScroll: true });
         props.onOpenChangeComplete?.(false);
       });
@@ -203,7 +217,9 @@ export function createPopupStore(
             ? "right"
             : "left";
     // Base UI reports logical sides as requested, so map the measured physical side back.
-    const logical = /\binline-(start|end)\b/.test(element.style.getPropertyValue("position-area"));
+    const logical = /(^|\s)inline-(start|end)\b/.test(
+      element.style.getPropertyValue("position-area"),
+    );
     const rtl = getComputedStyle(element).direction === "rtl";
     setSide(
       logical && (measured === "left" || measured === "right")
@@ -333,11 +349,21 @@ export type PositionerOptions = {
 };
 
 // Keywords of one position-area must be all physical or all logical, or the browser drops it.
-const AREA: Record<Align, { inline: string; block: string; physical: string }> = {
-  start: { inline: "span-inline-end", block: "span-block-end", physical: "span-bottom" },
-  center: { inline: "center", block: "center", physical: "center" },
-  end: { inline: "span-inline-start", block: "span-block-start", physical: "span-top" },
-};
+const AREA: Record<Align, { inline: string; block: string; physical: string }> =
+  {
+    start: {
+      inline: "span-inline-end",
+      block: "span-block-end",
+      physical: "span-bottom",
+    },
+    // A center track is capped at the anchor size, span-all lets a wider popup center itself.
+    center: { inline: "span-all", block: "span-all", physical: "span-all" },
+    end: {
+      inline: "span-inline-start",
+      block: "span-block-start",
+      physical: "span-top",
+    },
+  };
 
 const SIDE_AREA: Record<Side, string> = {
   top: "block-start",
@@ -381,7 +407,7 @@ export function positionerStyle(options: PositionerOptions): JSX.CSSProperties {
     overflow: "visible",
     "position-anchor": "auto",
     "position-area": `${SIDE_AREA[side]} ${area}`,
-    "position-visibility": "anchors-visible",
+    "position-visibility": "anchor-visible",
     [OPPOSITE_MARGIN[side]]: `${options.sideOffset ?? 0}px`,
   };
   if (flip)

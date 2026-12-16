@@ -7,7 +7,11 @@ test.describe("RadioGroup", () => {
     const page = await fixture("radio-group");
     const group = page.locator("#size");
     await expect(group).toHaveAttribute("role", "radiogroup");
-    const [s, m, l] = ["#size [role=radio] >> nth=0", "#size [role=radio] >> nth=1", "#size [role=radio] >> nth=2"].map((sel) => page.locator(sel));
+    const [s, m, l] = [
+      "#size [role=radio] >> nth=0",
+      "#size [role=radio] >> nth=1",
+      "#size [role=radio] >> nth=2",
+    ].map((sel) => page.locator(sel));
     await expect(m).toHaveAttribute("tabindex", "0");
     await expect(s).toHaveAttribute("tabindex", "-1");
     await m.focus();

@@ -1,6 +1,9 @@
 import { createSignal } from "solid-js";
 import { CSPProvider } from "../../../src/csp-provider";
-import { DirectionProvider, useDirection } from "../../../src/direction-provider";
+import {
+  DirectionProvider,
+  useDirection,
+} from "../../../src/direction-provider";
 import { useMediaQuery } from "../../../src/unstable-use-media-query";
 
 function Direction(props: { id: string }) {
@@ -9,7 +12,9 @@ function Direction(props: { id: string }) {
 }
 
 function Media() {
-  const wide = useMediaQuery("@media (min-width: 800px)", { defaultMatches: true });
+  const wide = useMediaQuery("@media (min-width: 800px)", {
+    defaultMatches: true,
+  });
   return <span id="wide">{String(wide())}</span>;
 }
 
@@ -21,7 +26,11 @@ export default function DirectionFixture() {
       <DirectionProvider direction={dir()}>
         <Direction id="inside" />
       </DirectionProvider>
-      <button id="toggle" type="button" onClick={() => setDir(dir() === "rtl" ? "ltr" : "rtl")}>
+      <button
+        id="toggle"
+        type="button"
+        onClick={() => setDir(dir() === "rtl" ? "ltr" : "rtl")}
+      >
         Toggle
       </button>
       <Media />

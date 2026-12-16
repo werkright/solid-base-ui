@@ -39,16 +39,11 @@ type Div = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "style">;
 type Orientation = "horizontal" | "vertical";
 type SliderValue = number | readonly number[];
 
-type ChangeEventReason =
-  | "input-change"
-  | "track-press"
-  | "drag"
-  | "keyboard"
-  | "none";
-type ChangeEventDetails = BaseChangeEventDetails<ChangeEventReason> & {
+type Reason = "input-change" | "track-press" | "drag" | "keyboard" | "none";
+type ChangeDetails = BaseChangeEventDetails<Reason> & {
   activeThumbIndex: number;
 };
-type CommitEventDetails = BaseChangeEventDetails<ChangeEventReason>;
+type CommitDetails = BaseChangeEventDetails<Reason>;
 
 type SliderRootState = FieldState & {
   activeThumbIndex: number;
@@ -103,13 +98,10 @@ type SliderContext = {
   setThumbSize: (size: number) => void;
   control: () => HTMLElement | undefined;
   setControl: (element: HTMLElement) => void;
-  setValue: (value: number | number[], details: ChangeEventDetails) => boolean;
-  commit: (
-    value: number | readonly number[],
-    details: CommitEventDetails,
-  ) => void;
+  setValue: (value: number | number[], details: ChangeDetails) => boolean;
+  commit: (value: number | readonly number[], details: CommitDetails) => void;
   inputChange: (value: number, index: number, event: Event) => void;
-  lastReason: { current: ChangeEventReason };
+  lastReason: { current: Reason };
   pressed: {
     index: number;
     centerOffset: number | null;
@@ -117,6 +109,16 @@ type SliderContext = {
   };
   field: ReturnType<typeof useField>;
 };
+
+const emit = (
+  value: number | readonly number[],
+  callback: unknown,
+  details: unknown,
+) => {
+  if (typeof callback === "function") callback(value, details);
+};
+
+const px = (value: string) => Number.parseFloat(value) || 0;
 
 const SliderContext = createContext<SliderContext | null>(null);
 
@@ -130,10 +132,10 @@ function useSlider(part: string): SliderContext {
 }
 
 function changeDetails(
-  reason: ChangeEventReason,
+  reason: Reason,
   event: Event,
   activeThumbIndex: number,
-): ChangeEventDetails {
+): ChangeDetails {
   return Object.assign(eventDetails(reason, event), { activeThumbIndex });
 }
 
@@ -154,7 +156,7 @@ function getSliderValue(
     values[index - 1] ?? -Infinity,
     values[index + 1] ?? Infinity,
   );
-  return output.sort((a, b) => a - b);
+  return output.toSorted((a, b) => a - b);
 }
 
 function validDistance(
@@ -170,10 +172,6 @@ function validDistance(
 
 // Root
 
-type SliderChangeEventReason = ChangeEventReason;
-type SliderChangeEventDetails = ChangeEventDetails;
-type SliderCommitEventDetails = CommitEventDetails;
-
 export type SliderRootProps<Value extends SliderValue = SliderValue> = Omit<
   Div,
   "defaultValue" | "onChange"
@@ -183,11 +181,11 @@ export type SliderRootProps<Value extends SliderValue = SliderValue> = Omit<
     value?: Value;
     onValueChange?: (
       value: Value extends number ? number : Value,
-      details: ChangeEventDetails,
+      details: ChangeDetails,
     ) => void;
     onValueCommitted?: (
       value: Value extends number ? number : Value,
-      details: CommitEventDetails,
+      details: CommitDetails,
     ) => void;
     disabled?: boolean;
     format?: Intl.NumberFormatOptions;
@@ -238,7 +236,7 @@ export function Root<Value extends SliderValue = SliderValue>(
   const step = () => props.step ?? 1;
   const disabled = () =>
     (field?.disabled() ?? false) || (props.disabled ?? false);
-  const [raw, setRaw] = createControllable<SliderValue, ChangeEventReason>({
+  const [raw, setRaw] = createControllable<SliderValue, Reason>({
     value: () => props.value,
     defaultValue: () => props.defaultValue ?? min(),
   });
@@ -248,7 +246,7 @@ export function Root<Value extends SliderValue = SliderValue>(
     if (typeof current === "number") return [clamp(current, min(), max())];
     return current
       .map((value) => clamp(value, min(), max()))
-      .sort((a, b) => a - b);
+      .toSorted((a, b) => a - b);
   });
   const fieldValue = () => (range() ? values() : values()[0]!);
   const [labelId, setLabelId] = createSignal<string>();
@@ -259,15 +257,8 @@ export function Root<Value extends SliderValue = SliderValue>(
   const [thumbSize, setThumbSize] = createSignal<number>();
   const [control, setControl] = createSignal<HTMLElement>();
   const [root, setRoot] = createSignal<HTMLElement>();
-  const lastReason: { current: ChangeEventReason } = { current: "none" };
-
-  const emit = (
-    value: number | readonly number[],
-    callback: unknown,
-    details: unknown,
-  ) => {
-    if (typeof callback === "function") callback(value, details);
-  };
+  const lastReason: { current: Reason } = { current: "none" };
+  let initial: number | readonly number[] | undefined;
 
   const state: SliderRootState = {
     get disabled() {
@@ -345,7 +336,7 @@ export function Root<Value extends SliderValue = SliderValue>(
     thumbs,
     registerThumb: (thumb) => {
       setThumbs((list) =>
-        [...list, thumb].sort((a, b) =>
+        [...list, thumb].toSorted((a, b) =>
           a.element.compareDocumentPosition(b.element) &
           Node.DOCUMENT_POSITION_FOLLOWING
             ? -1
@@ -373,6 +364,10 @@ export function Root<Value extends SliderValue = SliderValue>(
       lastReason.current = details.reason;
       setRaw(next, details);
       flush();
+      if (field && initial !== undefined) {
+        field.setDirty(!sameValue(fieldValue(), initial));
+        if (field.validationMode() === "onChange") field.validate();
+      }
       return true;
     },
     commit: (value, details) => emit(value, props.onValueCommitted, details),
@@ -401,18 +396,12 @@ export function Root<Value extends SliderValue = SliderValue>(
   };
 
   if (field) {
-    let initial: number | readonly number[] | undefined;
     onSettled(() => {
       initial = fieldValue();
       return field.registerControl({
         element: () => thumbs()[0]?.element.querySelector("input") ?? undefined,
         value: fieldValue,
       });
-    });
-    createEffect(fieldValue, (value) => {
-      if (initial === undefined) return;
-      field.setDirty(!sameValue(value, initial));
-      if (field.validationMode() === "onChange") field.validate();
     });
   }
 
@@ -430,7 +419,7 @@ export function Root<Value extends SliderValue = SliderValue>(
   );
 
   // Children resolve below the provider, so parts find the context.
-  const Element = () => {
+  const Part = () => {
     const content = resolveChildren(props);
     return renderElement("div", rest, {
       state,
@@ -452,7 +441,7 @@ export function Root<Value extends SliderValue = SliderValue>(
   };
   return (
     <SliderContext value={context}>
-      <Element />
+      <Part />
     </SliderContext>
   );
 }
@@ -461,10 +450,10 @@ export namespace Root {
   export type Props<Value extends SliderValue = SliderValue> =
     SliderRootProps<Value>;
   export type State = SliderRootState;
-  export type ChangeEventReason = SliderChangeEventReason;
-  export type ChangeEventDetails = SliderChangeEventDetails;
-  export type CommitEventReason = SliderChangeEventReason;
-  export type CommitEventDetails = SliderCommitEventDetails;
+  export type ChangeEventReason = Reason;
+  export type ChangeEventDetails = ChangeDetails;
+  export type CommitEventReason = Reason;
+  export type CommitEventDetails = CommitDetails;
 }
 
 // Label
@@ -541,13 +530,12 @@ export function Control(props: SliderControlProps) {
     const vertical = slider.vertical();
     const rect = element.getBoundingClientRect();
     const styles = getComputedStyle(element);
-    const size = (value: string) => Number.parseFloat(value) || 0;
     const start = vertical
-      ? size(styles.borderTopWidth) + size(styles.paddingTop)
-      : size(styles.borderInlineStartWidth) + size(styles.paddingInlineStart);
+      ? px(styles.borderTopWidth) + px(styles.paddingTop)
+      : px(styles.borderInlineStartWidth) + px(styles.paddingInlineStart);
     const end = vertical
-      ? size(styles.borderBottomWidth) + size(styles.paddingBottom)
-      : size(styles.borderInlineEndWidth) + size(styles.paddingInlineEnd);
+      ? px(styles.borderBottomWidth) + px(styles.paddingBottom)
+      : px(styles.borderInlineEndWidth) + px(styles.paddingInlineEnd);
     const length =
       (vertical ? rect.height : rect.width) - start - end - insetOffset * 2;
     const offset = pressed.centerOffset ?? 0;
@@ -733,7 +721,8 @@ export function Control(props: SliderControlProps) {
         if (
           slider
             .thumbs()
-            [state.thumbIndex]?.element.contains(document.activeElement)
+            .at(state.thumbIndex)
+            ?.element.contains(document.activeElement)
         )
           event.preventDefault();
         else {

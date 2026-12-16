@@ -8,6 +8,9 @@ const isOpen = (page: Page, popup: string) =>
       (el) => el.closest("[popover]")?.matches(":popover-open") ?? false,
     );
 
+const center = (box: { y: number; height: number } | null) =>
+  box ? box.y + box.height / 2 : Number.NaN;
+
 const option = (page: Page, popup: string, name: string) =>
   page.locator(popup).getByRole("option", { name, exact: true });
 
@@ -57,7 +60,7 @@ test.describe("Select", () => {
     await expect(first).toHaveAttribute("data-highlighted", "");
     const text = await first.locator("div").boundingBox();
     const value = await page.locator("#basic-value").boundingBox();
-    expect(Math.abs((text?.y ?? 0) - (value?.y ?? 99))).toBeLessThan(2);
+    expect(center(text) - center(value)).toBeCloseTo(0, 0);
     // Let the press that opened the popup age past the release guard.
     await page.waitForTimeout(450);
     await option(page, "#basic-popup", "Grapes").click();
@@ -73,7 +76,7 @@ test.describe("Select", () => {
     await expect(grapes.locator(".indicator")).toHaveCount(1);
     const box = await grapes.locator("div").boundingBox();
     const valueBox = await page.locator("#basic-value").boundingBox();
-    expect(Math.abs((box?.y ?? 0) - (valueBox?.y ?? 99))).toBeLessThan(2);
+    expect(center(box) - center(valueBox)).toBeCloseTo(0, 0);
     await page.keyboard.press("Escape");
     await expect.poll(() => isOpen(page, "#basic-popup")).toBe(false);
     await expect(trigger).toBeFocused();
@@ -137,6 +140,8 @@ test.describe("Select", () => {
     await expect(trigger).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(option(page, "#basic-popup", "Grapes")).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(option(page, "#basic-popup", "Blueberry")).toBeFocused();
     await page.keyboard.press("ArrowUp");
     await page.waitForTimeout(600);
     await page.keyboard.press(" ");
@@ -248,6 +253,7 @@ test.describe("Select", () => {
     await expect(trigger).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
+    await expect(option(page, "#required-popup", "Apple")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(trigger).toHaveText("Apple");
     await expect(trigger).toHaveAttribute("data-filled", "");

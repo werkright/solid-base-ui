@@ -1,13 +1,8 @@
 import type { JSX } from "@solidjs/web";
 import { createContext, onCleanup, useContext } from "solid-js";
-import type { BaseProps } from "../internals/render";
+import { renderElement, type BaseProps } from "../internals/render";
 import { eventDetails } from "../internals/state";
-import {
-  MenuContext,
-  createMenu,
-  renderPart,
-  type MenuRootProps,
-} from "../menu/context";
+import { MenuContext, createMenu, type MenuRootProps } from "../menu/context";
 import { FilterProviderContext } from "../menu/filter";
 import type { Root as MenuRoot } from "../menu/parts";
 
@@ -148,7 +143,7 @@ export function Trigger(props: TriggerProps) {
       return menu.store.open();
     },
   };
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state,
     attributes: {
       "data-popup-open": (s) => s.open,

@@ -9,7 +9,6 @@ import {
   type CollapsibleChangeDetails,
   type CollapsibleChangeReason,
 } from "../internals/collapsible";
-import { stableChildren } from "../internals/stable-children";
 import {
   renderElement,
   transitionAttributes,
@@ -74,7 +73,7 @@ export function Root(props: RootProps) {
   };
   return (
     <CollapsibleContext value={{ collapsible, state }}>
-      {renderElement("div", stableChildren(rest), {
+      {renderElement("div", rest, {
         state,
         attributes: rootAttributes,
       })}
@@ -106,7 +105,7 @@ export function Trigger(props: TriggerProps) {
     native: () => props.nativeButton ?? true,
     props,
   });
-  return renderElement("button", stableChildren(rest), {
+  return renderElement("button", rest, {
     state: context.state,
     attributes: {
       "data-panel-open": (s) => s.open,
@@ -163,7 +162,7 @@ export function Panel(props: PanelProps) {
         collapsible.open()
       }
     >
-      {renderElement("div", stableChildren(merge(rest, own)), {
+      {renderElement("div", merge(rest, own), {
         state: context.state,
         attributes: rootAttributes,
         props: panel.props,

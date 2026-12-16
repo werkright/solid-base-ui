@@ -20,13 +20,19 @@ export default function OTPFieldFixture() {
         class="code"
         length={4}
         onValueChange={(value, details) => setLog(`${value} ${details.reason}`)}
-        onValueComplete={(value, details) => setCompleted(`${value} ${details.reason}`)}
+        onValueComplete={(value, details) =>
+          setCompleted(`${value} ${details.reason}`)
+        }
         onValueInvalid={(value) => setInvalid(value)}
       >
         <For each={[0, 1, 2, 3]}>
           {(index) => (
             <>
-              <OTPField.Input class="slot" aria-label={`Digit ${index + 1}`} style={slot} />
+              <OTPField.Input
+                class="slot"
+                aria-label={`Digit ${index + 1}`}
+                style={slot}
+              />
               {index === 1 ? <OTPField.Separator id="separator" /> : null}
             </>
           )}
@@ -55,7 +61,14 @@ export default function OTPFieldFixture() {
           setSubmitted(String(new FormData(event.currentTarget).get("pin")));
         }}
       >
-        <OTPField.Root class="pin" aria-label="PIN" name="pin" length={2} mask autoSubmit>
+        <OTPField.Root
+          class="pin"
+          aria-label="PIN"
+          name="pin"
+          length={2}
+          mask
+          autoSubmit
+        >
           <OTPField.Input class="pin-slot" style={slot} />
           <OTPField.Input class="pin-slot" style={slot} />
         </OTPField.Root>

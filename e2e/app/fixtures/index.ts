@@ -1,4 +1,5 @@
 import type { Component } from "solid-js";
+import Toast from "./toast";
 import OTPField from "./otp-field";
 import NumberField from "./number-field";
 import Combobox from "./combobox";
@@ -38,6 +39,7 @@ import PreviewCard from "./preview-card";
 import NavigationMenu from "./navigation-menu";
 
 export const fixtures: Record<string, Component> = {
+  toast: Toast,
   "otp-field": OTPField,
   "number-field": NumberField,
   combobox: Combobox,

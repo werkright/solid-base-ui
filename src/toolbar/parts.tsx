@@ -7,7 +7,6 @@ import {
   createRoving,
   useRovingItem,
 } from "../internals/roving";
-import { stableChildren } from "../internals/stable-children";
 import { ToolbarContext, ToolbarGroupContext } from "../internals/toolbar";
 import { Separator as SeparatorPart } from "../separator";
 
@@ -68,7 +67,7 @@ export function Root(props: RootProps) {
   return (
     <ToolbarContext value={context}>
       <RovingContext value={roving}>
-        {renderElement("div", stableChildren(rest), {
+        {renderElement("div", rest, {
           state,
           attributes: baseAttributes,
           props: {
@@ -111,7 +110,7 @@ export function Group(props: GroupProps) {
   };
   return (
     <ToolbarGroupContext value={{ disabled }}>
-      {renderElement("div", stableChildren(rest), {
+      {renderElement("div", rest, {
         state,
         attributes: baseAttributes,
         props: { role: "group" },
@@ -165,7 +164,7 @@ export function Button(props: ButtonProps) {
       return focusable();
     },
   };
-  return renderElement("button", stableChildren(rest), {
+  return renderElement("button", rest, {
     state,
     attributes: itemAttributes,
     props: merge(
@@ -200,7 +199,7 @@ export function Link(props: LinkProps) {
       return toolbar.orientation();
     },
   };
-  return renderElement("a", stableChildren(props), {
+  return renderElement("a", props, {
     state,
     attributes: { "data-orientation": (s) => s.orientation },
     props: roving?.props,

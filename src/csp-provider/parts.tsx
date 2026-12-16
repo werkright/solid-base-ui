@@ -35,4 +35,5 @@ export namespace CSPProvider {
 }
 
 /** Reads the nearest CSPProvider, an empty value outside one. */
-export const useCSPContext = (): CSPContextValue => useContext(CSPContext) ?? {};
+export const useCSPContext = (): CSPContextValue =>
+  useContext(CSPContext) ?? {};

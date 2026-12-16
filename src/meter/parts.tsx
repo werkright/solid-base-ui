@@ -83,7 +83,7 @@ export function Root(props: MeterRootProps) {
     setLabelId,
   };
   // Children are created below the provider, so parts find the context on the server too.
-  const Element = () => {
+  const Part = () => {
     const children = (
       <>
         {props.children}
@@ -120,7 +120,7 @@ export function Root(props: MeterRootProps) {
   };
   return (
     <MeterContext value={context}>
-      <Element />
+      <Part />
     </MeterContext>
   );
 }

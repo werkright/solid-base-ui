@@ -2,7 +2,6 @@ import type { JSX } from "@solidjs/web";
 import { createSignal, omit, useContext } from "solid-js";
 import { renderElement, type BaseProps } from "../internals/render";
 import { RovingContext, createRoving } from "../internals/roving";
-import { stableChildren } from "../internals/stable-children";
 import type { ChangeEventDetails as BaseChangeEventDetails } from "../internals/state";
 import {
   ToggleGroupContext,
@@ -96,7 +95,7 @@ export function ToggleGroup<Value extends string = string>(
     },
   };
   const element = () =>
-    renderElement("div", stableChildren(rest), {
+    renderElement("div", rest, {
       state,
       attributes: {
         "data-disabled": (s) => s.disabled,

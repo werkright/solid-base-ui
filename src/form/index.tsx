@@ -12,7 +12,7 @@ import { eventDetails, type ChangeEventDetails } from "../internals/state";
 
 export type FormActions = { validate: (fieldName?: string) => void };
 
-export type FormProps<Shape extends FormValues = FormValues> = Omit<
+export type FormProps = Omit<
   JSX.FormHTMLAttributes<HTMLFormElement>,
   "class" | "style" | "onSubmit"
 > &
@@ -20,7 +20,8 @@ export type FormProps<Shape extends FormValues = FormValues> = Omit<
     validationMode?: FieldValidationMode;
     errors?: FormErrors;
     onSubmit?: (event: SubmitEvent) => void;
-    onFormSubmit?: (values: Shape, details: Form.SubmitEventDetails) => void;
+    /** A method, so handlers typed with the form's value shape are accepted. */
+    onFormSubmit?(values: FormValues, details: Form.SubmitEventDetails): void;
     actionsRef?:
       | { current: FormActions | null }
       | ((actions: FormActions) => void);
@@ -35,9 +36,7 @@ const comesBefore = (node: Node, reference: Node) => {
 };
 
 /** A native form element with consolidated error handling. */
-export function Form<Shape extends FormValues = FormValues>(
-  props: FormProps<Shape>,
-) {
+export function Form(props: FormProps) {
   const rest = omit(
     props,
     "validationMode",
@@ -137,8 +136,7 @@ export function Form<Shape extends FormValues = FormValues>(
             props.onSubmit?.(event);
             if (!props.onFormSubmit) return;
             event.preventDefault();
-            // Field values are unknown at runtime, the caller declares their shape.
-            props.onFormSubmit(values() as Shape, eventDetails("none", event));
+            props.onFormSubmit(values(), eventDetails("none", event));
           },
         },
       })}
@@ -147,7 +145,8 @@ export function Form<Shape extends FormValues = FormValues>(
 }
 
 export namespace Form {
-  export type Props<Shape extends FormValues = FormValues> = FormProps<Shape>;
+  /** Generic like Base UI, field values are typed `unknown` until read. */
+  export type Props<_Shape extends FormValues = FormValues> = FormProps;
   export type State = Record<string, never>;
   export type Actions = FormActions;
   export type ValidationMode = FieldValidationMode;

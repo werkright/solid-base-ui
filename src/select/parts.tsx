@@ -470,6 +470,13 @@ export function Root(props: AnyRootProps): JSX.Element {
         return record !== undefined && isSelected(record.value());
       }),
     focusInitial: () => {
+      const popup = store.popup();
+      // Keys pressed before this frame already moved the highlight.
+      if (
+        popup?.contains(document.activeElement) &&
+        popup !== document.activeElement
+      )
+        return;
       const all = options();
       let target = ctx.selectedOption();
       if (!target) {
@@ -873,7 +880,25 @@ export function Trigger(props: TriggerProps) {
           else open(keyboard ? "keyboard" : "touch", "auto", event);
         },
         onKeyDown: (event: KeyboardEvent) => {
-          if (disabled() || store.open()) return;
+          if (disabled()) return;
+          if (store.open() && event.key === "Tab") {
+            store.setOpen(false, eventDetails("focus-out", event));
+            return;
+          }
+          if (store.open()) {
+            // Arrows pressed before focus reached the popup still move the highlight.
+            const step =
+              event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+            if (!step) return;
+            event.preventDefault();
+            ctx.focusInitial();
+            const all = ctx.options();
+            const index = all.findIndex(
+              (item) => item === document.activeElement,
+            );
+            all[Math.min(Math.max(index + step, 0), all.length - 1)]?.focus();
+            return;
+          }
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
             open("keyboard", event.key === "ArrowUp" ? "last" : "first", event);
@@ -1186,6 +1211,7 @@ export function Popup(props: PopupProps) {
     loop: () => false,
   });
   let typingUntil = 0;
+  let hovered = false;
   // Written apart from the `open` attributes: the store relays `open` into this status, and one
   // reader of both would render a torn first frame.
   createEffect(
@@ -1264,8 +1290,14 @@ export function Popup(props: PopupProps) {
           typingUntil = event.timeStamp + 500;
         navigation.onKeyDown(event);
       },
+      onPointerMove: () => {
+        hovered = true;
+      },
       onPointerLeave: (event: PointerEvent) => {
         const popup = store.popup();
+        // Layout moving the popup away from a resting pointer is not a leave.
+        if (!hovered) return;
+        hovered = false;
         if (
           popup &&
           event.pointerType !== "touch" &&

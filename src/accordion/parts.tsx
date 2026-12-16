@@ -23,7 +23,6 @@ import {
   type BaseProps,
   type TransitionStatus,
 } from "../internals/render";
-import { stableChildren } from "../internals/stable-children";
 import { useId } from "../internals/state";
 
 type Div = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "style">;
@@ -140,7 +139,7 @@ export function Root(props: RootProps) {
   };
   return (
     <RootContext value={context}>
-      {renderElement("div", stableChildren(rest), {
+      {renderElement("div", rest, {
         state,
         attributes: {
           "data-disabled": (s) => s.disabled,
@@ -255,7 +254,7 @@ export function Item(props: ItemProps) {
         setTriggerIdSource: (source) => setTriggerIdSource(source),
       }}
     >
-      {renderElement("div", stableChildren(rest), {
+      {renderElement("div", rest, {
         state,
         attributes: itemAttributes,
         props: {
@@ -285,7 +284,7 @@ export type HeaderProps = Omit<
 
 export function Header(props: HeaderProps) {
   const item = useItem("Header");
-  return renderElement("h3", stableChildren(props), {
+  return renderElement("h3", props, {
     state: item.state,
     attributes: itemAttributes,
   });
@@ -321,7 +320,7 @@ export function Trigger(props: TriggerProps) {
     props,
   });
   const id = () => (typeof props.id === "string" ? props.id : undefined);
-  return renderElement("button", stableChildren(rest), {
+  return renderElement("button", rest, {
     state: item.state,
     attributes: {
       "data-panel-open": (s) => s.open,
@@ -413,7 +412,7 @@ export function Panel(props: PanelProps) {
         collapsible.open()
       }
     >
-      {renderElement("div", stableChildren(merge(rest, own)), {
+      {renderElement("div", merge(rest, own), {
         state,
         attributes: {
           ...itemAttributes,

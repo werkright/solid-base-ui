@@ -184,7 +184,12 @@ export function Root(props: RootProps) {
   const representative = (): Validatable | undefined => {
     if (inputs.size) {
       let fallback: HTMLInputElement | undefined;
-      for (const input of inputs.keys()) {
+      const ordered = [...inputs.keys()].toSorted((a, b) =>
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
+      );
+      for (const input of ordered) {
         if (!eligible(input)) continue;
         if (!input.validity.valid) return input;
         fallback ??= input;

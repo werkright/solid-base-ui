@@ -38,7 +38,10 @@ export type FieldContext = {
    * The control registers its focusable element (for native constraint validation and focusing
    * on a failed submit) and an accessor for its value. Returns an unregister function.
    */
-  registerControl: (control: { element: () => HTMLElement | undefined; value: () => unknown }) => () => void;
+  registerControl: (control: {
+    element: () => HTMLElement | undefined;
+    value: () => unknown;
+  }) => () => void;
   /** Runs validation now, controls call it on blur or change depending on `validationMode`. */
   validate: () => void;
 };

@@ -72,11 +72,17 @@ export function Root(props: ProgressRootProps) {
   const [labelId, setLabelId] = createSignal<string>();
   const min = () => props.min ?? 0;
   const max = () => props.max ?? 100;
-  const computed = createMemo(() => {
+  type Computed = {
+    status: Status;
+    percentage: number | null;
+    clamped: number | null;
+    formatted: string;
+  };
+  const computed = createMemo((): Computed => {
     const value = props.value;
     if (value == null || !Number.isFinite(value))
       return {
-        status: "indeterminate" as Status,
+        status: "indeterminate",
         percentage: null,
         clamped: null,
         formatted: "",
@@ -85,7 +91,7 @@ export function Root(props: ProgressRootProps) {
     const percentage = clamp(Number.isNaN(raw) ? 0 : raw, 0, 100);
     const clamped = clamp(value, min(), max());
     return {
-      status: (clamped === max() ? "complete" : "progressing") as Status,
+      status: clamped === max() ? "complete" : "progressing",
       percentage,
       clamped,
       formatted: props.format
@@ -106,7 +112,7 @@ export function Root(props: ProgressRootProps) {
     setLabelId,
   };
   // Children are created below the provider, so parts find the context on the server too.
-  const Element = () => {
+  const Part = () => {
     const children = (
       <>
         {props.children}
@@ -147,7 +153,7 @@ export function Root(props: ProgressRootProps) {
   };
   return (
     <ProgressContext value={context}>
-      <Element />
+      <Part />
     </ProgressContext>
   );
 }

@@ -74,6 +74,9 @@ export function alignWithTrigger(options: {
     style.top = `${top}px`;
     style.height = `${height}px`;
     style.maxHeight = "none";
+    // Popup padding or borders leave the scroller less room than the positioner, give it back.
+    const missing = scroll - (scroller.scrollHeight - scroller.clientHeight);
+    if (missing > 0.5) style.height = `${height - missing}px`;
     scroller.scrollTop = scroll;
     if (textCenter !== undefined && height > 0)
       popup.style.setProperty(

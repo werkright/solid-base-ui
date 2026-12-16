@@ -1,10 +1,8 @@
 import type { JSX } from "@solidjs/web";
 import {
-  children as resolveChildren,
   createContext,
   createEffect,
   createSignal,
-  merge,
   onCleanup,
   useContext,
   type Accessor,
@@ -16,7 +14,6 @@ import {
   type OpenChangeReason,
   type PopupStore,
 } from "../internals/popup";
-import { renderElement, type BaseProps } from "../internals/render";
 import { createControllable, eventDetails } from "../internals/state";
 import {
   createFilterState,
@@ -166,6 +163,11 @@ export function createMenu(
         return;
       }
       props.onOpenChange?.(open, details);
+      if (!open && !details.isCanceled && menu.filter) {
+        menu.filter.setHighlighted(undefined);
+        if (menu.filter.query() !== "")
+          menu.filter.setQuery("", eventDetails("popup-close", details.event));
+      }
       if (
         !open &&
         !details.isCanceled &&
@@ -311,37 +313,6 @@ export function createMenu(
       },
     );
   }
-  if (menu.filter) {
-    const filter = menu.filter;
-    createEffect(
-      () => !store.open() && filter.query() !== "",
-      (reset) => {
-        if (reset) filter.setQuery("", eventDetails("popup-close"));
-      },
-    );
-    createEffect(
-      () => store.open(),
-      (open) => {
-        if (!open) filter.setHighlighted(undefined);
-      },
-    );
-    // A new query moves the highlight to the first match, or clears it without autoHighlight.
-    createEffect(
-      () => ({
-        open: store.open(),
-        query: filter.query().trim(),
-        auto: filter.options.autoHighlight ?? false,
-      }),
-      ({ open, query, auto }) => {
-        if (!open) return;
-        const first =
-          auto === "always" || (auto && query)
-            ? menuItems(store)[0]
-            : undefined;
-        filter.setHighlighted(first);
-      },
-    );
-  }
   createEffect(
     () => store.open() && menu.modal(),
     (locked) => (locked ? lockScroll() : undefined),
@@ -371,30 +342,4 @@ export function rootChildren(
         })
       : resolved;
   };
-}
-
-/** Renders below a provider inside a component body, so state reads while rendering never re-create the element. */
-export function Untracked(props: { render: () => JSX.Element }) {
-  return props.render();
-}
-
-/**
- * `renderElement` with children resolved once. The merged props re-read `children` whenever a
- * data attribute appears or disappears, which would otherwise re-create every child node.
- */
-export function renderPart<State>(
-  tag: string,
-  own: BaseProps<State> & { children?: JSX.Element },
-  options: Parameters<typeof renderElement<State>>[2],
-): JSX.Element {
-  const resolved = resolveChildren(() => own.children);
-  return renderElement(
-    tag,
-    merge(own, {
-      get children() {
-        return resolved();
-      },
-    }),
-    options,
-  );
 }

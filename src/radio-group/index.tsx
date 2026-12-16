@@ -21,10 +21,8 @@ export type RadioGroupProps<Value = unknown> = Omit<
   BaseProps<RadioGroupState> & {
     value?: Value;
     defaultValue?: Value;
-    onValueChange?: (
-      value: Value,
-      details: RadioGroupChangeEventDetails,
-    ) => void;
+    /** A method, so handlers typed with the radio value type are accepted. */
+    onValueChange?(value: unknown, details: RadioGroupChangeEventDetails): void;
     disabled?: boolean;
     readOnly?: boolean;
     required?: boolean;
@@ -68,9 +66,7 @@ export function RadioGroup<Value = unknown>(props: RadioGroupProps<Value>) {
   const disabled = () =>
     (field?.disabled() ?? false) || (props.disabled ?? false);
   const readOnly = () => props.readOnly ?? false;
-  const [local, setLocal] = createSignal<Value | undefined>(
-    () => props.defaultValue,
-  );
+  const [local, setLocal] = createSignal<unknown>(() => props.defaultValue);
   const value = () => (props.value !== undefined ? props.value : local());
   const [radios, setRadios] = createSignal<RegisteredRadio[]>([]);
   const enabled = () =>
@@ -118,11 +114,9 @@ export function RadioGroup<Value = unknown>(props: RadioGroupProps<Value>) {
   const context: RadioGroupContext = {
     value,
     setValue: (next, details) => {
-      // Radio values come from Radio.Root, the caller declares their type as `Value`.
-      const typed = next as Value;
-      props.onValueChange?.(typed, details);
+      props.onValueChange?.(next, details);
       if (details.isCanceled) return false;
-      setLocal(() => typed);
+      setLocal(() => next);
       return true;
     },
     disabled,

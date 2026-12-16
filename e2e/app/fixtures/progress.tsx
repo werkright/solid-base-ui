@@ -2,7 +2,12 @@ import { createSignal } from "solid-js";
 import { Meter } from "../../../src/meter";
 import { Progress } from "../../../src/progress";
 
-const track = { height: "6px", width: "200px", background: "#ddd", overflow: "hidden" };
+const track = {
+  height: "6px",
+  width: "200px",
+  background: "#ddd",
+  overflow: "hidden",
+};
 const indicator = { background: "#333" };
 
 export default function ProgressFixture() {
@@ -46,8 +51,15 @@ export default function ProgressFixture() {
           <Meter.Indicator id="meter-indicator" style={indicator} />
         </Meter.Track>
       </Meter.Root>
-      <Meter.Root id="meter-over" value={140} max={120} format={{ style: "unit", unit: "kilobyte" }}>
-        <Meter.Value id="meter-over-value">{(formatted, raw) => `${formatted} (${raw})`}</Meter.Value>
+      <Meter.Root
+        id="meter-over"
+        value={140}
+        max={120}
+        format={{ style: "unit", unit: "kilobyte" }}
+      >
+        <Meter.Value id="meter-over-value">
+          {(formatted, raw) => `${formatted} (${raw})`}
+        </Meter.Value>
         <Meter.Indicator id="meter-over-indicator" />
       </Meter.Root>
     </>

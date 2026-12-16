@@ -12,7 +12,10 @@ test.describe("Fieldset", () => {
     await expect(fieldset).toHaveAttribute("data-disabled", "");
     await expect(page.locator("#legend")).toHaveAttribute("data-disabled", "");
     await expect(page.locator("#street")).toBeDisabled();
-    await expect(page.locator("#street-field")).toHaveAttribute("data-disabled", "");
+    await expect(page.locator("#street-field")).toHaveAttribute(
+      "data-disabled",
+      "",
+    );
     await page.locator("#toggle").click();
     await expect(page.locator("#street")).toBeEnabled();
   });

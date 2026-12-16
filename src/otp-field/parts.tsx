@@ -24,18 +24,36 @@ import {
 export { Separator } from "../separator";
 
 type Div = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "style">;
-type InputMode = "decimal" | "email" | "none" | "numeric" | "search" | "tel" | "text" | "url";
-type ValidationType = "numeric" | "alpha" | "alphanumeric" | "none";
+type InputMode =
+  | "decimal"
+  | "email"
+  | "none"
+  | "numeric"
+  | "search"
+  | "tel"
+  | "text"
+  | "url";
+type Validation = "numeric" | "alpha" | "alphanumeric" | "none";
 type ChangeReason = "input-change" | "input-clear" | "input-paste" | "keyboard";
 type InputReason = "input-change" | "input-paste";
 type ChangeDetails = BaseChangeEventDetails<ChangeReason>;
 type InputDetails = BaseChangeEventDetails<InputReason>;
 
 const VALIDATION: Record<
-  Exclude<ValidationType, "none">,
-  { slot: string; root: (length: number) => string; reject: RegExp; inputMode: "numeric" | "text" }
+  Exclude<Validation, "none">,
+  {
+    slot: string;
+    root: (length: number) => string;
+    reject: RegExp;
+    inputMode: "numeric" | "text";
+  }
 > = {
-  numeric: { slot: "\\d{1}", root: (n) => `\\d{${n}}`, reject: /[^\d]/g, inputMode: "numeric" },
+  numeric: {
+    slot: "\\d{1}",
+    root: (n) => `\\d{${n}}`,
+    reject: /[^\d]/g,
+    inputMode: "numeric",
+  },
   alpha: {
     slot: "[a-zA-Z]{1}",
     root: (n) => `[a-zA-Z]{${n}}`,
@@ -50,18 +68,20 @@ const VALIDATION: Record<
   },
 };
 
-const config = (type: ValidationType) => (type === "none" ? null : VALIDATION[type]);
+const config = (type: Validation) =>
+  type === "none" ? null : VALIDATION[type];
 
 /** The value cut to `length` with rejected characters removed, and whether any were rejected. */
 function normalize(
   raw: string | null | undefined,
   length: number,
-  type: ValidationType,
+  type: Validation,
   custom?: (value: string) => string,
 ): readonly [string, boolean] {
   const stripped = (raw ?? "").replace(/\s/g, "");
   const rule = config(type);
-  const apply = (value: string) => (rule ? value.replace(rule.reject, "") : value);
+  const apply = (value: string) =>
+    rule ? value.replace(rule.reject, "") : value;
   let value = apply(stripped);
   let rejected = stripped.length > value.length;
   if (custom) {
@@ -137,7 +157,6 @@ type OTPChangeReason = ChangeReason;
 type OTPChangeDetails = ChangeDetails;
 type OTPInputReason = InputReason;
 type OTPInputDetails = InputDetails;
-type OTPValidationType = ValidationType;
 
 export type OTPFieldRootProps = Omit<Div, "onChange" | "inputMode"> &
   BaseProps<OTPFieldRootState> & {
@@ -152,7 +171,7 @@ export type OTPFieldRootProps = Omit<Div, "onChange" | "inputMode"> &
     autoSubmit?: boolean;
     mask?: boolean;
     inputMode?: InputMode;
-    validationType?: ValidationType;
+    validationType?: Validation;
     normalizeValue?: (value: string) => string;
     disabled?: boolean;
     readOnly?: boolean;
@@ -189,7 +208,8 @@ export function Root(props: OTPFieldRootProps) {
   );
   const fallbackId = useId("otp");
   const id = () => field?.controlId() || props.id || fallbackId;
-  const disabled = () => (field?.disabled() ?? false) || (props.disabled ?? false);
+  const disabled = () =>
+    (field?.disabled() ?? false) || (props.disabled ?? false);
   const readOnly = () => props.readOnly ?? false;
   const type = () => props.validationType ?? "numeric";
   const normalizeRaw = (raw: string | null | undefined) =>
@@ -250,7 +270,8 @@ export function Root(props: OTPFieldRootProps) {
 
   const focusInput = (index: number) => {
     const list = inputs();
-    const target = list[Math.min(Math.max(index, 0), Math.max(list.length - 1, 0))];
+    const target =
+      list[Math.min(Math.max(index, 0), Math.max(list.length - 1, 0))];
     target?.focus();
     target?.select();
   };
@@ -279,15 +300,18 @@ export function Root(props: OTPFieldRootProps) {
     inputs,
     register: (element) => {
       setInputs((list) =>
-        [...list, element].sort((a, b) =>
-          a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+        [...list, element].toSorted((a, b) =>
+          a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+            ? -1
+            : 1,
         ),
       );
       return () => setInputs((list) => list.filter((item) => item !== element));
     },
     nextIndex: () => created++,
     inputId: (index) => (index === 0 ? id() : `${id()}-${index + 1}`),
-    inputLabelledBy: () => (props["aria-labelledby"] == null ? labelledBy() : undefined),
+    inputLabelledBy: () =>
+      props["aria-labelledby"] == null ? labelledBy() : undefined,
     inputMode: () => props.inputMode ?? config(type())?.inputMode,
     pattern: () => config(type())?.slot,
     autoComplete: () => props.autoComplete ?? "one-time-code",
@@ -298,7 +322,8 @@ export function Root(props: OTPFieldRootProps) {
     setValue: (next, details) => {
       const normalized = normalizeRaw(next)[0];
       const current = value();
-      const canComplete = details.reason === "input-change" || details.reason === "input-paste";
+      const canComplete =
+        details.reason === "input-change" || details.reason === "input-paste";
       const completeDetails =
         canComplete &&
         normalized.length === props.length &&
@@ -323,10 +348,12 @@ export function Root(props: OTPFieldRootProps) {
         pendingFocus = null;
         if (target.value === value()) focusInput(target.index);
       }
-      if (completeDetails && value() === normalized) complete(normalized, completeDetails);
+      if (completeDetails && value() === normalized)
+        complete(normalized, completeDetails);
       return normalized;
     },
-    reportInvalid: (invalid, details) => props.onValueInvalid?.(invalid, details),
+    reportInvalid: (invalid, details) =>
+      props.onValueInvalid?.(invalid, details),
     focusInput,
     focusAfter: (index, next) => {
       if (next === value()) focusInput(index);
@@ -340,7 +367,8 @@ export function Root(props: OTPFieldRootProps) {
         return;
       }
       setFocusedIndex(index);
-      if (event.currentTarget instanceof HTMLInputElement) event.currentTarget.select();
+      if (event.currentTarget instanceof HTMLInputElement)
+        event.currentTarget.select();
     },
     onInputBlur: (event) => {
       const next = event.relatedTarget;
@@ -367,7 +395,11 @@ export function Root(props: OTPFieldRootProps) {
 
   // Without a Field label, the first input's own `<label>` labels the group, like Base UI.
   createEffect(
-    () => ({ first: inputs()[0], explicit: props["aria-labelledby"] || field?.labelId(), id: id() }),
+    () => ({
+      first: inputs()[0],
+      explicit: props["aria-labelledby"] || field?.labelId(),
+      id: id(),
+    }),
     ({ first, explicit, id: base }) => {
       if (explicit || !first) {
         setFallbackLabel(undefined);
@@ -375,13 +407,15 @@ export function Root(props: OTPFieldRootProps) {
       }
       const parent = first.parentElement;
       const label =
-        parent instanceof HTMLLabelElement ? parent : (first.labels?.[0] ?? undefined);
+        parent instanceof HTMLLabelElement
+          ? parent
+          : (first.labels?.[0] ?? undefined);
       if (label && !label.id) label.id = `${base}-label`;
       setFallbackLabel(label?.id || undefined);
     },
   );
 
-  const Element = () => {
+  const Part = () => {
     const content = resolveChildren(props);
     return renderElement("div", rest, {
       state,
@@ -393,8 +427,10 @@ export function Root(props: OTPFieldRootProps) {
           return labelledBy();
         },
         get "aria-describedby"() {
-          const ids = [props["aria-describedby"] || undefined, field?.describedBy()]
-            .flatMap((item) => item?.split(/\s+/).filter(Boolean) ?? []);
+          const ids = [
+            props["aria-describedby"] || undefined,
+            field?.describedBy(),
+          ].flatMap((item) => item?.split(/\s+/).filter(Boolean) ?? []);
           return ids.length ? [...new Set(ids)].join(" ") : undefined;
         },
         get children() {
@@ -408,7 +444,7 @@ export function Root(props: OTPFieldRootProps) {
 
   return (
     <OTPContext value={context}>
-      <Element />
+      <Part />
       <input
         ref={setHidden}
         type="text"
@@ -432,8 +468,15 @@ export function Root(props: OTPFieldRootProps) {
           if (event.defaultPrevented || disabled() || readOnly()) return;
           const rawValue = event.currentTarget.value;
           const [normalized, rejected] = normalizeRaw(rawValue);
-          if (rejected) context.reportInvalid(rawValue, eventDetails("input-change", event));
-          const committed = context.setValue(normalized, eventDetails("input-change", event));
+          if (rejected)
+            context.reportInvalid(
+              rawValue,
+              eventDetails("input-change", event),
+            );
+          const committed = context.setValue(
+            normalized,
+            eventDetails("input-change", event),
+          );
           if (committed) context.focusAfter(committed.length - 1, committed);
         }}
       />
@@ -444,7 +487,7 @@ export function Root(props: OTPFieldRootProps) {
 export namespace Root {
   export type Props = OTPFieldRootProps;
   export type State = OTPFieldRootState;
-  export type ValidationType = OTPValidationType;
+  export type ValidationType = Validation;
   export type ChangeEventReason = OTPChangeReason;
   export type ChangeEventDetails = OTPChangeDetails;
   export type InvalidEventReason = OTPInputReason;
@@ -455,7 +498,10 @@ export namespace Root {
 
 // Input
 
-export type OTPFieldInputProps = Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "class" | "style"> &
+export type OTPFieldInputProps = Omit<
+  JSX.InputHTMLAttributes<HTMLInputElement>,
+  "class" | "style"
+> &
   BaseProps<OTPFieldInputState>;
 
 export function Input(props: OTPFieldInputProps) {
@@ -479,7 +525,12 @@ export function Input(props: OTPFieldInputProps) {
 
   onSettled(() => (self ? otp.register(self) : undefined));
 
-  const commit = (rawValue: string, reason: InputReason, event: Event, input: HTMLInputElement) => {
+  const commit = (
+    rawValue: string,
+    reason: InputReason,
+    event: Event,
+    input: HTMLInputElement,
+  ) => {
     const [next, rejected] = otp.normalize(rawValue);
     if (rejected) otp.reportInvalid(rawValue, eventDetails(reason, event));
     const i = index();
@@ -487,7 +538,10 @@ export function Input(props: OTPFieldInputProps) {
       if (reason === "input-change") {
         if (rawValue === "") {
           const current = otp.value();
-          otp.setValue(current.slice(0, i) + current.slice(i + 1), eventDetails("input-clear", event));
+          otp.setValue(
+            current.slice(0, i) + current.slice(i + 1),
+            eventDetails("input-clear", event),
+          );
         } else {
           input.value = slot();
           if (slot() !== "") input.select();
@@ -496,7 +550,9 @@ export function Input(props: OTPFieldInputProps) {
       return;
     }
     const current = otp.value();
-    const replaced = otp.normalize(current.slice(0, i) + next + current.slice(i + next.length))[0];
+    const replaced = otp.normalize(
+      current.slice(0, i) + next + current.slice(i + next.length),
+    )[0];
     const committed = otp.setValue(replaced, eventDetails(reason, event));
     if (committed != null)
       otp.focusAfter(Math.min(i + next.length, otp.length() - 1), committed);
@@ -554,7 +610,9 @@ export function Input(props: OTPFieldInputProps) {
       },
       get "aria-labelledby"() {
         const label = index() === 0 ? undefined : props["aria-label"];
-        return label == null ? (props["aria-labelledby"] ?? otp.inputLabelledBy()) : undefined;
+        return label == null
+          ? (props["aria-labelledby"] ?? otp.inputLabelledBy())
+          : undefined;
       },
       get "aria-invalid"() {
         return !otp.state.disabled && otp.invalid() ? "true" : undefined;
@@ -576,7 +634,11 @@ export function Input(props: OTPFieldInputProps) {
         if (composing() == null) return;
         setComposing(null);
         const input = event.currentTarget;
-        if (!otp.state.disabled && !otp.state.readOnly && input instanceof HTMLInputElement)
+        if (
+          !otp.state.disabled &&
+          !otp.state.readOnly &&
+          input instanceof HTMLInputElement
+        )
           commit(input.value, "input-change", event, input);
       },
       onInput: (event: InputEvent) => {
@@ -648,7 +710,9 @@ export function Input(props: OTPFieldInputProps) {
           setKeyboard(value.slice(0, i) + value.slice(i + 1), i);
           return;
         }
-        const whole = input.selectionStart === 0 && input.selectionEnd === input.value.length;
+        const whole =
+          input.selectionStart === 0 &&
+          input.selectionEnd === input.value.length;
         if (event.key.length === 1 && whole && slot() === event.key) {
           stop();
           if (i < otp.length() - 1) otp.focusInput(i + 1);
@@ -671,7 +735,12 @@ export function Input(props: OTPFieldInputProps) {
         )
           return;
         event.preventDefault();
-        commit(event.clipboardData?.getData("text/plain") ?? "", "input-paste", event, input);
+        commit(
+          event.clipboardData?.getData("text/plain") ?? "",
+          "input-paste",
+          event,
+          input,
+        );
       },
     },
   });

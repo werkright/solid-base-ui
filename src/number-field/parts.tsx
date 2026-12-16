@@ -432,7 +432,7 @@ export function Root(props: NumberFieldRootProps) {
     },
   );
 
-  const Element = () => {
+  const Part = () => {
     const content = resolveChildren(props);
     return renderElement("div", rest, {
       state,
@@ -447,7 +447,7 @@ export function Root(props: NumberFieldRootProps) {
 
   return (
     <NumberFieldContext value={context}>
-      <Element />
+      <Part />
       <input
         ref={props.inputRef}
         type="number"
@@ -1004,6 +1004,9 @@ type ScrubContext = {
   setCursor: (element: HTMLElement) => void;
 };
 
+const wrap = (value: number, half: number, low: number, high: number) =>
+  value + half < low ? high - half : value + half > high ? low - half : value;
+
 const ScrubContext = createContext<ScrubContext | null>(null);
 
 export type NumberFieldScrubAreaProps = Span &
@@ -1060,8 +1063,6 @@ export function ScrubArea(props: NumberFieldScrubAreaProps) {
         }
       : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
   };
-  const wrap = (value: number, half: number, low: number, high: number) =>
-    value + half < low ? high - half : value + half > high ? low - half : value;
 
   const onMove = (event: PointerEvent) => {
     if (!active) return;
@@ -1145,7 +1146,7 @@ export function ScrubArea(props: NumberFieldScrubAreaProps) {
     },
   };
 
-  const Element = () => {
+  const Part = () => {
     const content = resolveChildren(props);
     return renderElement("span", rest, {
       state,
@@ -1198,7 +1199,7 @@ export function ScrubArea(props: NumberFieldScrubAreaProps) {
   };
   return (
     <ScrubContext value={scrub}>
-      <Element />
+      <Part />
     </ScrubContext>
   );
 }

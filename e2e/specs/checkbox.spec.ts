@@ -56,7 +56,9 @@ test.describe("Checkbox", () => {
       "",
     );
     expect(
-      await page.locator("input#mixed").evaluate((el) => el instanceof HTMLInputElement && el.indeterminate),
+      await page
+        .locator("input#mixed")
+        .evaluate((el) => el instanceof HTMLInputElement && el.indeterminate),
     ).toBe(true);
   });
 

@@ -13,10 +13,20 @@ const control = {
   "user-select": "none",
 };
 const track = { width: "100%", height: "4px", background: "#ddd" };
-const vertical = { ...control, "flex-direction": "column", height: "120px", width: "20px" };
+const vertical = {
+  ...control,
+  "flex-direction": "column",
+  height: "120px",
+  width: "20px",
+};
 const verticalTrack = { width: "4px", height: "100%", background: "#ddd" };
 const indicator = { background: "#333" };
-const thumb = { width: "16px", height: "16px", "border-radius": "50%", background: "#333" };
+const thumb = {
+  width: "16px",
+  height: "16px",
+  "border-radius": "50%",
+  background: "#333",
+};
 
 export default function SliderFixture() {
   const [log, setLog] = createSignal("");
@@ -34,7 +44,9 @@ export default function SliderFixture() {
         onValueChange={(value, details) =>
           setLog(`${value} ${details.reason} ${details.activeThumbIndex}`)
         }
-        onValueCommitted={(value, details) => setCommitted(`${value} ${details.reason}`)}
+        onValueCommitted={(value, details) =>
+          setCommitted(`${value} ${details.reason}`)
+        }
       >
         <Slider.Label id="single-label">Volume</Slider.Label>
         <Slider.Value id="single-value" />
@@ -83,15 +95,28 @@ export default function SliderFixture() {
           <Slider.Track style={track}>
             <Slider.Indicator style={indicator} />
           </Slider.Track>
-          <Slider.Thumb id="controlled-thumb" aria-label="Controlled" style={thumb} />
+          <Slider.Thumb
+            id="controlled-thumb"
+            aria-label="Controlled"
+            style={thumb}
+          />
         </Slider.Control>
       </Slider.Root>
-      <Slider.Root id="vertical" orientation="vertical" defaultValue={50} style={root}>
+      <Slider.Root
+        id="vertical"
+        orientation="vertical"
+        defaultValue={50}
+        style={root}
+      >
         <Slider.Control id="vertical-control" style={vertical}>
           <Slider.Track style={verticalTrack}>
             <Slider.Indicator id="vertical-indicator" style={indicator} />
           </Slider.Track>
-          <Slider.Thumb id="vertical-thumb" aria-label="Vertical" style={thumb} />
+          <Slider.Thumb
+            id="vertical-thumb"
+            aria-label="Vertical"
+            style={thumb}
+          />
         </Slider.Control>
       </Slider.Root>
       <DirectionProvider direction="rtl">
@@ -106,7 +131,12 @@ export default function SliderFixture() {
           </Slider.Root>
         </div>
       </DirectionProvider>
-      <Slider.Root id="edge" thumbAlignment="edge" defaultValue={0} style={root}>
+      <Slider.Root
+        id="edge"
+        thumbAlignment="edge"
+        defaultValue={0}
+        style={root}
+      >
         <Slider.Control id="edge-control" style={control}>
           <Slider.Track style={track}>
             <Slider.Indicator id="edge-indicator" style={indicator} />
@@ -117,14 +147,20 @@ export default function SliderFixture() {
       <Slider.Root id="disabled" disabled defaultValue={10} style={root}>
         <Slider.Control style={control}>
           <Slider.Track style={track} />
-          <Slider.Thumb id="disabled-thumb" aria-label="Disabled" style={thumb} />
+          <Slider.Thumb
+            id="disabled-thumb"
+            aria-label="Disabled"
+            style={thumb}
+          />
         </Slider.Control>
       </Slider.Root>
       <form
         id="form"
         onSubmit={(event) => {
           event.preventDefault();
-          setSubmitted(new FormData(event.currentTarget).getAll("price").join(","));
+          setSubmitted(
+            new FormData(event.currentTarget).getAll("price").join(","),
+          );
         }}
       >
         <Field.Root id="price-field" name="price">

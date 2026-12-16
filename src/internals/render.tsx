@@ -169,11 +169,16 @@ export function renderElement<State>(
   // Children come from a plain source: looking them up through the memo sources above would
   // track state, and every state change would re-create the child nodes.
   const props = merge(
-    mergeProps(merge(() => options.props ?? {}, attributes), merge(user, resolved)),
+    mergeProps(
+      merge(() => options.props ?? {}, attributes),
+      merge(user, resolved),
+    ),
     {
       get children(): unknown {
         const own = Reflect.get(user, "children");
-        return own === undefined ? Reflect.get(options.props ?? {}, "children") : own;
+        return own === undefined
+          ? Reflect.get(options.props ?? {}, "children")
+          : own;
       },
     },
   );
@@ -188,6 +193,13 @@ function renderWith<State>(
   props: Record<string, unknown>,
   state: State,
 ): JSX.Element {
+  // Solid hands `render={<Icon />}` over as a zero argument accessor of the created node.
+  if (typeof render === "function" && render.length === 0) {
+    const node: unknown = createComponent(() => render(props, state), {});
+    if (!isServer && node instanceof Element)
+      return renderIntoElement(node, props);
+    return <Dynamic component={tag} {...props} />;
+  }
   if (typeof render === "function")
     return createComponent(() => render(props, state), {});
   if (!isServer && render instanceof Element)

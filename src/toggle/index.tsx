@@ -3,7 +3,6 @@ import { createSignal, merge, omit, useContext } from "solid-js";
 import { BUTTON_HANDLERS, buttonProps } from "../internals/button";
 import { renderElement, type BaseProps } from "../internals/render";
 import { useRovingItem } from "../internals/roving";
-import { stableChildren } from "../internals/stable-children";
 import {
   eventDetails,
   useId,
@@ -66,7 +65,7 @@ export function Toggle<Value extends string = string>(
       return disabled();
     },
   };
-  return renderElement("button", stableChildren(rest), {
+  return renderElement("button", rest, {
     state,
     attributes: {
       "data-pressed": (s) => s.pressed,

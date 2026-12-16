@@ -1,14 +1,9 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, omit, onSettled } from "solid-js";
 import type { Orientation } from "../internals/composite";
-import type { BaseProps } from "../internals/render";
+import { renderElement, type BaseProps } from "../internals/render";
 import { eventDetails, useId } from "../internals/state";
-import {
-  MenubarContext,
-  Untracked,
-  renderPart,
-  type MenuContext,
-} from "../menu/context";
+import { MenubarContext, type MenuContext } from "../menu/context";
 
 export type MenubarState = {
   orientation: Orientation;
@@ -108,29 +103,25 @@ export function Menubar(props: MenubarProps) {
   };
   return (
     <MenubarContext value={bar}>
-      <Untracked
-        render={() =>
-          renderPart("div", rest, {
-            state,
-            attributes: {
-              "data-orientation": (s) => s.orientation,
-              "data-modal": (s) => s.modal,
-              "data-has-submenu-open": (s) => s.hasSubmenuOpen,
-            },
-            props: {
-              role: "menubar",
-              get id() {
-                return props.id ?? fallbackId;
-              },
-              get "aria-orientation"() {
-                return bar.orientation();
-              },
-              ref: (element: HTMLElement) => (root = element),
-              onKeyDown,
-            },
-          })
-        }
-      />
+      {renderElement("div", rest, {
+        state,
+        attributes: {
+          "data-orientation": (s) => s.orientation,
+          "data-modal": (s) => s.modal,
+          "data-has-submenu-open": (s) => s.hasSubmenuOpen,
+        },
+        props: {
+          role: "menubar",
+          get id() {
+            return props.id ?? fallbackId;
+          },
+          get "aria-orientation"() {
+            return bar.orientation();
+          },
+          ref: (element: HTMLElement) => (root = element),
+          onKeyDown,
+        },
+      })}
     </MenubarContext>
   );
 }

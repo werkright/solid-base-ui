@@ -15,7 +15,6 @@ import {
   type BaseProps,
   type TransitionStatus,
 } from "../internals/render";
-import { stableChildren } from "../internals/stable-children";
 import { createTransitionStatus } from "../internals/transition";
 
 export type ImageLoadingStatus = "idle" | "loading" | "loaded" | "error";
@@ -59,7 +58,7 @@ export function Root(props: RootProps) {
   };
   return (
     <AvatarContext value={context}>
-      {renderElement("span", stableChildren(props), { state })}
+      {renderElement("span", props, { state })}
     </AvatarContext>
   );
 }
@@ -197,7 +196,7 @@ export function Fallback(props: FallbackProps) {
   };
   return (
     <Show when={avatar.status() !== "loaded" && delayPassed()}>
-      {renderElement("span", stableChildren(rest), { state })}
+      {renderElement("span", rest, { state })}
     </Show>
   );
 }

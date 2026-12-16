@@ -8,17 +8,32 @@ test.describe("Field", () => {
     const control = page.locator("#name");
     await expect(page.locator("#name-label")).toHaveAttribute("for", "name");
     await expect(control).toHaveAttribute("aria-labelledby", "name-label");
-    await expect(control).toHaveAttribute("aria-describedby", "name-description");
+    await expect(control).toHaveAttribute(
+      "aria-describedby",
+      "name-description",
+    );
     await expect(page.locator("#name-error")).toHaveCount(0);
     await page.locator("#name-label").click();
     await expect(control).toBeFocused();
-    await expect(page.locator("#name-field")).toHaveAttribute("data-focused", "");
+    await expect(page.locator("#name-field")).toHaveAttribute(
+      "data-focused",
+      "",
+    );
     await control.fill("ab");
     await expect(page.locator("#name-field")).toHaveAttribute("data-dirty", "");
-    await expect(page.locator("#name-field")).toHaveAttribute("data-filled", "");
+    await expect(page.locator("#name-field")).toHaveAttribute(
+      "data-filled",
+      "",
+    );
     await control.blur();
-    await expect(page.locator("#name-field")).toHaveAttribute("data-touched", "");
-    await expect(page.locator("#name-field")).toHaveAttribute("data-invalid", "");
+    await expect(page.locator("#name-field")).toHaveAttribute(
+      "data-touched",
+      "",
+    );
+    await expect(page.locator("#name-field")).toHaveAttribute(
+      "data-invalid",
+      "",
+    );
     await expect(control).toHaveAttribute("aria-invalid", "true");
     await expect(page.locator("#name-error")).not.toHaveText("");
     await expect(page.locator("#name-validity")).toHaveText("false");
@@ -48,7 +63,10 @@ test.describe("Field", () => {
     const asyncControl = page.locator("#async");
     await asyncControl.fill("bad");
     await asyncControl.blur();
-    await expect(page.locator("#async-error li")).toHaveText(["Bad value", "Try again"]);
+    await expect(page.locator("#async-error li")).toHaveText([
+      "Bad value",
+      "Try again",
+    ]);
     await asyncControl.fill("good");
     await asyncControl.blur();
     await expect(page.locator("#async-error")).toHaveCount(0);
@@ -57,9 +75,18 @@ test.describe("Field", () => {
   test("disabled field and external invalid", async ({ fixture }) => {
     const page = await fixture("field");
     await expect(page.locator("#disabled")).toBeDisabled();
-    await expect(page.locator("#disabled-field")).toHaveAttribute("data-disabled", "");
-    await expect(page.locator("#disabled-label")).toHaveAttribute("data-disabled", "");
-    await expect(page.locator("#external-control")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("#disabled-field")).toHaveAttribute(
+      "data-disabled",
+      "",
+    );
+    await expect(page.locator("#disabled-label")).toHaveAttribute(
+      "data-disabled",
+      "",
+    );
+    await expect(page.locator("#external-control")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
     await expect(page.locator("#external-error")).toHaveText("Always shown");
   });
 });

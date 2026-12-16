@@ -17,7 +17,8 @@ export function buttonProps(options: {
   const user = (name: string, event: Event) => {
     const handler: unknown = options.props && Reflect.get(options.props, name);
     if (typeof handler === "function") handler(event);
-    else if (Array.isArray(handler) && typeof handler[0] === "function") handler[0](handler[1], event);
+    else if (Array.isArray(handler) && typeof handler[0] === "function")
+      handler[0](handler[1], event);
   };
   const native = () => options.native?.() ?? true;
   const soft = () =>
@@ -84,4 +85,10 @@ export function buttonProps(options: {
 }
 
 /** Handlers `buttonProps` calls itself when it receives the user's props. */
-export const BUTTON_HANDLERS = ["onClick", "onMouseDown", "onPointerDown", "onKeyDown", "onKeyUp"] as const;
+export const BUTTON_HANDLERS = [
+  "onClick",
+  "onMouseDown",
+  "onPointerDown",
+  "onKeyDown",
+  "onKeyUp",
+] as const;

@@ -37,7 +37,10 @@ import {
   type StateAttributes,
   type TransitionStatus,
 } from "../internals/render";
-import { eventDetails, type ChangeEventDetails } from "../internals/state";
+import {
+  eventDetails,
+  type ChangeEventDetails as BaseChangeEventDetails,
+} from "../internals/state";
 
 export { Close, Description, Portal, Title, Trigger } from "../dialog/parts";
 
@@ -45,8 +48,12 @@ type Div = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "style">;
 type Empty = Record<string, never>;
 
 export type SwipeDirection = "up" | "down" | "left" | "right";
-export type SnapPoint = number | string;
-type ResolvedSnapPoint = { value: SnapPoint; height: number; offset: number };
+export type SnapPointValue = number | string;
+type ResolvedSnapPoint = {
+  value: SnapPointValue;
+  height: number;
+  offset: number;
+};
 
 const FAST_SWIPE_VELOCITY = 0.5;
 const SNAP_VELOCITY_THRESHOLD = 0.5;
@@ -104,7 +111,11 @@ function registerProperties() {
     }
 }
 
-function resolveSnapPoint(point: SnapPoint, viewport: number, rem: number) {
+function resolveSnapPoint(
+  point: SnapPointValue,
+  viewport: number,
+  rem: number,
+) {
   if (typeof point === "number") {
     if (!Number.isFinite(point)) return null;
     return point <= 1 ? clamp(point, 0, 1) * viewport : point;
@@ -220,17 +231,18 @@ export namespace IndentBackground {
 
 // Root
 
-export type SnapPointChangeDetails = ChangeEventDetails<Root.ChangeEventReason>;
+export type SnapPointChangeDetails =
+  BaseChangeEventDetails<Root.ChangeEventReason>;
 
 type DrawerContext = {
   store: DialogStore;
   parent: DrawerContext | null;
   swipeDirection: () => SwipeDirection;
-  snapPoints: () => SnapPoint[] | undefined;
+  snapPoints: () => SnapPointValue[] | undefined;
   sequential: () => boolean;
-  activeSnapPoint: () => SnapPoint | null;
+  activeSnapPoint: () => SnapPointValue | null;
   setActiveSnapPoint: (
-    point: SnapPoint | null,
+    point: SnapPointValue | null,
     details: SnapPointChangeDetails,
   ) => boolean;
   resolvedSnapPoints: () => ResolvedSnapPoint[];
@@ -283,12 +295,12 @@ export type RootProps<Payload = unknown> = {
   defaultTriggerId?: string | null;
   children?: PayloadChildren<Payload>;
   swipeDirection?: SwipeDirection;
-  snapPoints?: SnapPoint[];
+  snapPoints?: SnapPointValue[];
   snapToSequentialPoints?: boolean;
-  snapPoint?: SnapPoint | null;
-  defaultSnapPoint?: SnapPoint | null;
+  snapPoint?: SnapPointValue | null;
+  defaultSnapPoint?: SnapPointValue | null;
   onSnapPointChange?: (
-    snapPoint: SnapPoint | null,
+    snapPoint: SnapPointValue | null,
     details: SnapPointChangeDetails,
   ) => void;
 };
@@ -300,7 +312,7 @@ export function Root<Payload = unknown>(props: RootProps<Payload>) {
     props.defaultSnapPoint !== undefined
       ? props.defaultSnapPoint
       : (props.snapPoints?.[0] ?? null);
-  const [localSnap, setLocalSnap] = createSignal<SnapPoint | null>(() =>
+  const [localSnap, setLocalSnap] = createSignal<SnapPointValue | null>(() =>
     defaultSnap(),
   );
   const activeSnapPoint = () => {
@@ -313,7 +325,7 @@ export function Root<Payload = unknown>(props: RootProps<Payload>) {
       : defaultSnap();
   };
   const setActiveSnapPoint = (
-    point: SnapPoint | null,
+    point: SnapPointValue | null,
     details: SnapPointChangeDetails,
   ) => {
     props.onSnapPointChange?.(point, details);
@@ -448,9 +460,12 @@ export function Root<Payload = unknown>(props: RootProps<Payload>) {
   if (parent) onCleanup(parent.addChild(drawer));
   if (provider) {
     const key = {};
-    createEffect(store.open, (open) => {
-      provider.setDrawerOpen(key, open);
-    });
+    createEffect(
+      () => store.open(),
+      (open) => {
+        provider.setDrawerOpen(key, open);
+      },
+    );
     onCleanup(() => provider.setDrawerOpen(key, false));
   }
 
@@ -632,7 +647,7 @@ export function Viewport(props: Div & BaseProps<ViewportState>) {
     const offsets = drawer
       .resolvedSnapPoints()
       .map((point) => point.offset)
-      .sort((a, b) => a - b);
+      .toSorted((a, b) => a - b);
     const [min = 0, next = 0] = offsets;
     return offsets.length > 1 && vertical(drawer.swipeDirection())
       ? { min, range: next - min }
@@ -842,7 +857,7 @@ export function Viewport(props: Div & BaseProps<ViewportState>) {
       drawer.setActiveSnapPoint(point.value, details());
       settle();
     };
-    const ordered = [...points].sort((a, b) => a.offset - b.offset);
+    const ordered = points.toSorted((a, b) => a.offset - b.offset);
     const offsets = ordered.map((point) => point.offset);
     if (drawer.sequential()) {
       const index = closestIndex(offsets, offset);

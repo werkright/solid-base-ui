@@ -20,13 +20,19 @@ export default function NumberFieldFixture() {
         min={0}
         max={20}
         onValueChange={(value, details) =>
-          setLog(`${value} ${details.reason}${details.direction ? ` ${details.direction}` : ""}`)
+          setLog(
+            `${value} ${details.reason}${details.direction ? ` ${details.direction}` : ""}`,
+          )
         }
-        onValueCommitted={(value, details) => setCommitted(`${value} ${details.reason}`)}
+        onValueCommitted={(value, details) =>
+          setCommitted(`${value} ${details.reason}`)
+        }
       >
         <NumberField.ScrubArea id="scrub" style={{ cursor: "ew-resize" }}>
           <label for="amount-input">Amount</label>
-          <NumberField.ScrubAreaCursor id="scrub-cursor">↔</NumberField.ScrubAreaCursor>
+          <NumberField.ScrubAreaCursor id="scrub-cursor">
+            ↔
+          </NumberField.ScrubAreaCursor>
         </NumberField.ScrubArea>
         <NumberField.Group id="amount-group" style={group}>
           <NumberField.Decrement id="dec">-</NumberField.Decrement>
@@ -34,7 +40,13 @@ export default function NumberFieldFixture() {
           <NumberField.Increment id="inc">+</NumberField.Increment>
         </NumberField.Group>
       </NumberField.Root>
-      <NumberField.Root id="wheel-input" defaultValue={1} allowWheelScrub step={0.5} largeStep={5}>
+      <NumberField.Root
+        id="wheel-input"
+        defaultValue={1}
+        allowWheelScrub
+        step={0.5}
+        largeStep={5}
+      >
         <NumberField.Input aria-label="Wheel" />
       </NumberField.Root>
       <NumberField.Root
@@ -57,7 +69,12 @@ export default function NumberFieldFixture() {
         <NumberField.Input aria-label="Controlled" />
         <NumberField.Increment id="controlled-inc">+</NumberField.Increment>
       </NumberField.Root>
-      <NumberField.Root id="disabled-input" class="disabled" disabled defaultValue={3}>
+      <NumberField.Root
+        id="disabled-input"
+        class="disabled"
+        disabled
+        defaultValue={3}
+      >
         <NumberField.Input aria-label="Disabled" />
         <NumberField.Increment id="disabled-inc">+</NumberField.Increment>
       </NumberField.Root>
@@ -65,7 +82,9 @@ export default function NumberFieldFixture() {
         id="form"
         onSubmit={(event) => {
           event.preventDefault();
-          setSubmitted(String(new FormData(event.currentTarget).get("quantity")));
+          setSubmitted(
+            String(new FormData(event.currentTarget).get("quantity")),
+          );
         }}
       >
         <Field.Root name="quantity">

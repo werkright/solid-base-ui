@@ -10,7 +10,6 @@ import {
   useContext,
 } from "solid-js";
 import { renderElement, type BaseProps } from "../internals/render";
-import { stableChildren } from "../internals/stable-children";
 
 type Div = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "style">;
 type Axis = "vertical" | "horizontal";
@@ -463,7 +462,7 @@ export function Root(props: RootProps) {
   };
   return (
     <ScrollAreaContext value={area}>
-      {renderElement("div", stableChildren(rest), {
+      {renderElement("div", rest, {
         state: rootState(area),
         attributes: rootAttributes,
         props: {
@@ -526,7 +525,7 @@ export function Viewport(props: ViewportProps) {
       clearTimeout(scrollEnd);
     };
   });
-  return renderElement("div", stableChildren(props), {
+  return renderElement("div", props, {
     state: rootState(area),
     attributes: rootAttributes,
     props: {
@@ -577,7 +576,7 @@ export function Content(props: ContentProps) {
     observer.observe(element);
     return () => observer.disconnect();
   });
-  return renderElement("div", stableChildren(props), {
+  return renderElement("div", props, {
     state: rootState(area),
     attributes: rootAttributes,
     props: {
@@ -656,7 +655,7 @@ export function Scrollbar(props: ScrollbarProps) {
         else area.elements.scrollbarX = undefined;
       };
     });
-    return renderElement("div", stableChildren(rest), {
+    return renderElement("div", rest, {
       state,
       attributes: {
         ...rootAttributes,
@@ -785,7 +784,7 @@ export function Thumb(props: ThumbProps) {
       return orientation();
     },
   };
-  return renderElement("div", stableChildren(props), {
+  return renderElement("div", props, {
     state,
     attributes: {
       "data-orientation": (s) => s.orientation,

@@ -48,16 +48,28 @@ test.describe("Collapsible", () => {
       "style",
       /--collapsible-panel-height: auto/,
     );
-    const full = await panel.evaluate(
-      (el) => el.getBoundingClientRect().height,
-    );
+    const full = await panel.evaluate((el) => el.scrollHeight);
+    // Records every attribute state of the panel until it leaves the DOM.
+    await panel.evaluate((el) => {
+      const seen: string[] = [];
+      Reflect.set(window, "__panelStates", seen);
+      const record = () =>
+        seen.push(
+          `${el.style.getPropertyValue("--collapsible-panel-height")}|${el.hasAttribute("data-ending-style")}|${el.isConnected}`,
+        );
+      new MutationObserver(record).observe(el, { attributes: true });
+      new MutationObserver(() => {
+        if (!el.isConnected) record();
+      }).observe(el.parentElement ?? document.body, { childList: true });
+    });
     await page.locator("#basic-trigger").click();
-    await expect(panel).toHaveAttribute("data-ending-style", "");
-    await expect(panel).toHaveAttribute(
-      "style",
-      new RegExp(`--collapsible-panel-height: ${full}px`),
-    );
     await expect(panel).toHaveCount(0);
+    const states: string[] = await page.evaluate(() =>
+      Reflect.get(window, "__panelStates"),
+    );
+    const ending = states.find((entry) => entry.endsWith("|true|true"));
+    expect(ending, states.join(" ")).toBe(`${full}px|true|true`);
+    expect(states.at(-1), states.join(" ")).toMatch(/\|false$/);
   });
 
   test("controlled state, keepMounted and change details", async ({
