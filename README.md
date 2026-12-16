@@ -1,4 +1,4 @@
-# solid-base-ui
+# @werkright/solid-base-ui
 
 The [Base UI](https://base-ui.com) v1.9 API for SolidJS 2, built on what browsers now do natively. Same parts, props, state, data attributes and CSS variables as Base UI, so components written for Base UI (shadcn's base styles included) port to Solid with only Solid syntax changes.
 
@@ -21,7 +21,7 @@ Current stable releases only, no polyfills: Chrome 159, Firefox 162, Safari 27.3
 ## Install
 
 ```sh
-bun add solid-base-ui
+bun add @werkright/solid-base-ui
 ```
 
 Peer dependencies are `solid-js` and `@solidjs/web` 2.x. The package ships source under the `solid` export condition, so `@solidjs/vite-plugin` compiles it with your app's settings (client, server or hydratable).
@@ -29,7 +29,7 @@ Peer dependencies are `solid-js` and `@solidjs/web` 2.x. The package ships sourc
 ## Use
 
 ```tsx
-import { Menu } from "solid-base-ui/menu";
+import { Menu } from "@werkright/solid-base-ui/menu";
 
 <Menu.Root>
   <Menu.Trigger class="btn">Options</Menu.Trigger>
@@ -44,7 +44,7 @@ import { Menu } from "solid-base-ui/menu";
 </Menu.Root>;
 ```
 
-Every module is its own entry point (`solid-base-ui/select`, `solid-base-ui/dialog`, `solid-base-ui/use-render` and so on), matching Base UI's module names.
+Every module is its own entry point (`@werkright/solid-base-ui/select`, `@werkright/solid-base-ui/dialog`, `@werkright/solid-base-ui/use-render` and so on), matching Base UI's module names.
 
 ## Differences from Base UI
 

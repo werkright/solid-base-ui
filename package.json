@@ -1,5 +1,5 @@
 {
-  "name": "solid-base-ui",
+  "name": "@werkright/solid-base-ui",
   "version": "0.1.0",
   "description": "Base UI's API for SolidJS 2 on native web features (Popover API, dialog, anchor positioning), zero dependencies",
   "license": "MIT",
