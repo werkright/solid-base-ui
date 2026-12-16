@@ -1,12 +1,16 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixture";
 
+// Closed popups unmount, so a missing popup counts as closed.
 const isOpen = (page: Page, popup: string) =>
-  page
-    .locator(popup)
-    .evaluate(
-      (el) => el.closest("[popover]")?.matches(":popover-open") ?? false,
-    );
+  page.evaluate(
+    (selector) =>
+      document
+        .querySelector(selector)
+        ?.closest("[popover]")
+        ?.matches(":popover-open") ?? false,
+    popup,
+  );
 
 const center = (box: { y: number; height: number } | null) =>
   box ? box.y + box.height / 2 : Number.NaN;
@@ -282,5 +286,157 @@ test.describe("Select", () => {
     await expect(disabled).toHaveAttribute("data-disabled", "");
     await disabled.click({ force: true });
     expect(await isOpen(page, "#disabled-popup")).toBe(false);
+  });
+});
+
+test.describe("Select extras", () => {
+  test("items mount on the first trigger focus and stay mounted", async ({
+    fixture,
+  }) => {
+    const page = await fixture("select");
+    await expect(page.locator("#basic-popup")).toHaveCount(0);
+    await page.locator("#basic").focus();
+    await expect(page.locator("#basic-popup")).toHaveCount(1);
+    expect(await isOpen(page, "#basic-popup")).toBe(false);
+  });
+
+  test("modal: an outside press closes without reaching the element under it", async ({
+    fixture,
+  }) => {
+    const page = await fixture("select");
+    await page.locator("#basic").click();
+    await expect.poll(() => isOpen(page, "#basic-popup")).toBe(true);
+    await expect(page.locator("[data-base-ui-inert]")).toHaveCount(1);
+    await page.locator("#outside").click({ force: true });
+    await expect.poll(() => isOpen(page, "#basic-popup")).toBe(false);
+    await expect(page.locator("#outside-clicks")).toHaveText("0");
+    await expect(page.locator("[data-base-ui-inert]")).toHaveCount(0);
+    await page.locator("#outside").click();
+    await expect(page.locator("#outside-clicks")).toHaveText("1");
+  });
+
+  test("aligned popup grows while the list scrolls, arrows transition", async ({
+    fixture,
+  }) => {
+    const page = await fixture("select");
+    await page.locator("#long").scrollIntoViewIfNeeded();
+    await page.locator("#long").click();
+    await expect.poll(() => isOpen(page, "#long-popup")).toBe(true);
+    await expect(page.locator("#long-popup")).toHaveAttribute(
+      "data-side",
+      "none",
+    );
+    const positioner = page.locator("#long-popup").locator("..");
+    await expect
+      .poll(
+        async () =>
+          (await page.locator("#long-up").count()) > 0 ||
+          (await page.locator("#long-down").count()) > 0,
+      )
+      .toBe(true);
+    const before = await positioner.boundingBox();
+    await page.locator("#long-list").evaluate((list) => {
+      list.scrollTop += 40;
+    });
+    await expect
+      .poll(async () => (await positioner.boundingBox())?.height ?? 0)
+      .toBeGreaterThan((before?.height ?? 0) + 20);
+    expect((await positioner.boundingBox())?.y ?? 0).toBeLessThan(
+      before?.y ?? 0,
+    );
+    await page.locator("#long-list").evaluate((list) => {
+      list.scrollTop = list.scrollHeight;
+    });
+    await expect(page.locator("#long-down")).toHaveAttribute(
+      "data-ending-style",
+      "",
+    );
+    await expect(page.locator("#long-down")).toHaveCount(0);
+  });
+
+  test("touch opening hides the scroll arrows", async ({ fixture }) => {
+    const page = await fixture("select");
+    await page.locator("#long").evaluate((trigger) => {
+      trigger.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          pointerType: "touch",
+          bubbles: true,
+        }),
+      );
+      trigger.dispatchEvent(
+        new MouseEvent("click", { detail: 1, bubbles: true }),
+      );
+    });
+    await expect.poll(() => isOpen(page, "#long-popup")).toBe(true);
+    await expect(page.locator("#long-popup")).not.toHaveAttribute(
+      "data-side",
+      "none",
+    );
+    await page.waitForTimeout(300);
+    await expect(page.locator("#long-up")).toHaveCount(0);
+    await expect(page.locator("#long-down")).toHaveCount(0);
+  });
+
+  test("reasons cancel-open and window-resize", async ({ fixture }) => {
+    const page = await fixture("select");
+    await page.locator("#long").scrollIntoViewIfNeeded();
+    const box = await page.locator("#long").boundingBox();
+    if (!box) throw new Error("no trigger box");
+    await page.mouse.move(box.x + 5, box.y + 5);
+    await page.mouse.down();
+    await expect.poll(() => isOpen(page, "#long-popup")).toBe(true);
+    await page.mouse.move(2, 2);
+    await page.mouse.up();
+    await expect(page.locator("#reasons")).toHaveText(
+      "true:trigger-press,false:cancel-open",
+    );
+    await page.locator("#long").click();
+    await expect.poll(() => isOpen(page, "#long-popup")).toBe(true);
+    const size = page.viewportSize();
+    await page.setViewportSize({
+      width: (size?.width ?? 1280) - 40,
+      height: size?.height ?? 720,
+    });
+    await expect(page.locator("#reasons")).toHaveText(/false:window-resize$/);
+  });
+
+  test("preventUnmountOnClose holds the popup until actionsRef unmount, finalFocus, indicator transitions", async ({
+    fixture,
+  }) => {
+    const page = await fixture("select");
+    await page.locator("#held").click();
+    await expect.poll(() => isOpen(page, "#held-popup")).toBe(true);
+    await expect(page.locator("#held-indicator-b")).not.toHaveAttribute(
+      "data-selected",
+    );
+    await expect(option(page, "#held-popup", "a")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#held-indicator-a")).toHaveAttribute(
+      "data-ending-style",
+      "",
+    );
+    await expect(page.locator("#held-popup")).toHaveAttribute(
+      "data-closed",
+      "",
+    );
+    await page.waitForTimeout(400);
+    expect(await isOpen(page, "#held-popup")).toBe(true);
+    await expect(page.locator("#held-popup")).toHaveAttribute(
+      "data-ending-style",
+      "",
+    );
+    await page.locator("#unmount").click();
+    await expect.poll(() => isOpen(page, "#held-popup")).toBe(false);
+    await page.locator("#held").focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => isOpen(page, "#held-popup")).toBe(true);
+    await expect(option(page, "#held-popup", "b")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    await page.evaluate(() => {
+      document.querySelector<HTMLButtonElement>("#unmount")?.click();
+    });
+    await expect(page.locator("#final-target")).toBeFocused();
   });
 });

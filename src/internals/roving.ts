@@ -137,14 +137,15 @@ export function useRovingItem(skip: () => boolean) {
     roving && element ? roving.register({ element, skip }) : undefined,
   );
   if (!roving) return null;
-  return {
-    props: merge(
-      roving.itemProps(() => element),
-      {
-        ref: (node: HTMLElement) => {
-          element = node;
-        },
+  const itemProps = merge(
+    roving.itemProps(() => element),
+    {
+      ref: (node: HTMLElement) => {
+        element = node;
       },
-    ),
+    },
+  );
+  return {
+    props: itemProps,
   };
 }

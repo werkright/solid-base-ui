@@ -320,6 +320,22 @@ export function Trigger(props: TriggerProps) {
     props,
   });
   const id = () => (typeof props.id === "string" ? props.id : undefined);
+  const triggerProps = merge(button, {
+    ref: () => item.setTriggerIdSource(() => id),
+    get id() {
+      return id() ?? item.defaultTriggerId;
+    },
+    get "aria-expanded"() {
+      return collapsible.open() ? "true" : "false";
+    },
+    get "aria-controls"() {
+      return collapsible.open() ? collapsible.panelId() : undefined;
+    },
+    onClick: (event: MouseEvent) => {
+      button.onClick(event);
+      if (!disabled()) collapsible.toggle(event);
+    },
+  });
   return renderElement("button", rest, {
     state: item.state,
     attributes: {
@@ -329,22 +345,7 @@ export function Trigger(props: TriggerProps) {
       "data-index": (s) => String(s.index),
       "data-hidden": (s) => s.hidden,
     },
-    props: merge(button, {
-      ref: () => item.setTriggerIdSource(() => id),
-      get id() {
-        return id() ?? item.defaultTriggerId;
-      },
-      get "aria-expanded"() {
-        return collapsible.open() ? "true" : "false";
-      },
-      get "aria-controls"() {
-        return collapsible.open() ? collapsible.panelId() : undefined;
-      },
-      onClick: (event: MouseEvent) => {
-        button.onClick(event);
-        if (!disabled()) collapsible.toggle(event);
-      },
-    }),
+    props: triggerProps,
   });
 }
 
@@ -403,6 +404,12 @@ export function Panel(props: PanelProps) {
       );
     },
   };
+  const panelProps = merge(panel.props, {
+    role: "region",
+    get "aria-labelledby"() {
+      return item.triggerId();
+    },
+  });
   return (
     <Show
       when={
@@ -418,12 +425,7 @@ export function Panel(props: PanelProps) {
           ...itemAttributes,
           ...transitionAttributes<PanelState>(),
         },
-        props: merge(panel.props, {
-          role: "region",
-          get "aria-labelledby"() {
-            return item.triggerId();
-          },
-        }),
+        props: panelProps,
       })}
     </Show>
   );

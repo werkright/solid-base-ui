@@ -11,8 +11,6 @@ import {
   anchoredStyle,
   animationsFinished,
   createTransition,
-  renderPart,
-  type PortalProps,
 } from "../internals/anchored-popup";
 import { BUTTON_HANDLERS, buttonProps } from "../internals/button";
 import { createListNavigation } from "../internals/composite";
@@ -22,7 +20,9 @@ import {
   tabbables,
 } from "../internals/hover-intent";
 import {
+  Portal as PopupPortal,
   createPopupStore,
+  type PortalProps,
   type Align,
   type OpenChangeReason,
   type PopupStore,
@@ -32,6 +32,7 @@ import {
 import {
   dataAttributes,
   openAttributes,
+  renderElement,
   transitionAttributes,
   type BaseProps,
   type TransitionStatus,
@@ -95,7 +96,6 @@ type NavContext = {
   /** The element the menu opens from for `value`, set by its trigger. */
   triggers: Map<unknown, HTMLElement>;
   instant: () => boolean;
-  transition: ReturnType<typeof createTransition>;
 };
 
 const NavContext = createContext<NavContext | null>(null);
@@ -132,7 +132,8 @@ const setSize = (element: HTMLElement, prefix: string, size?: Size) => {
 type Size = { width: number; height: number };
 
 // The first entry of a comma separated list whose entries may contain commas, like cubic-bezier().
-const firstValue = (list: string) => /^[^,(]*(?:\([^)]*\))?/.exec(list)?.[0] ?? "ease";
+const firstValue = (list: string) =>
+  /^[^,(]*(?:\([^)]*\))?/.exec(list)?.[0] ?? "ease";
 const sizeOf = (element: HTMLElement): Size => ({
   width: element.offsetWidth,
   height: element.offsetHeight,
@@ -232,7 +233,6 @@ export function Root(props: RootProps) {
     intents: new Map(),
     triggers: new Map(),
     instant: () => instant(),
-    transition: createTransition(() => value() != null, store.popup),
     setValue: (next, details) => {
       const from = current;
       if (next === from) return;
@@ -285,6 +285,33 @@ export function Root(props: RootProps) {
     if (trigger && trigger !== anchorNow) anchorTo(trigger);
   });
 
+  // Grows or shrinks the popup from `from` to the content's own size, then lets it follow content.
+  let resizing = 0;
+  const resizeFrom = (
+    popup: HTMLElement,
+    positioner: HTMLElement,
+    from: Size,
+  ) => {
+    const mine = ++resizing;
+    setSize(popup, "popup");
+    setSize(positioner, "positioner");
+    const to = sizeOf(popup);
+    if (to.width === from.width && to.height === from.height) return to;
+    setSize(popup, "popup", from);
+    setSize(positioner, "positioner", to);
+    requestAnimationFrame(() => {
+      if (mine !== resizing) return;
+      setSize(popup, "popup", to);
+      void animationsFinished(popup).then(() => {
+        if (mine !== resizing) return;
+        popup.style.setProperty("--popup-width", "auto");
+        popup.style.setProperty("--popup-height", "auto");
+        setSize(positioner, "positioner");
+      });
+    });
+    return to;
+  };
+
   // Animate the popup from the old content's size and place to the new one.
   createEffect(
     () => ({
@@ -296,11 +323,7 @@ export function Root(props: RootProps) {
       const from = switchFrom;
       switchFrom = null;
       if (!from || !popup || !positioner) return;
-      setSize(popup, "popup");
-      setSize(positioner, "positioner");
-      const to = sizeOf(popup);
-      setSize(popup, "popup", from.size);
-      setSize(positioner, "positioner", to);
+      resizeFrom(popup, positioner, from.size);
       const rect = positioner.getBoundingClientRect();
       const dx = from.rect.left - rect.left;
       const dy = from.rect.top - rect.top;
@@ -311,16 +334,48 @@ export function Root(props: RootProps) {
           [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
           { duration, easing: firstValue(timing.transitionTimingFunction) },
         );
-      requestAnimationFrame(() => {
-        setSize(popup, "popup", to);
-        void animationsFinished(popup).then(() => {
-          if (popup.style.getPropertyValue("--popup-width") !== `${to.width}px`)
-            return;
-          popup.style.setProperty("--popup-width", "auto");
-          popup.style.setProperty("--popup-height", "auto");
-          setSize(positioner, "positioner");
-        });
+    },
+  );
+
+  // Content that changes while open resizes the popup the same way, a window resize snaps it.
+  createEffect(
+    () => {
+      const content = activeContent();
+      const popup = store.popup();
+      const positioner = store.positioner();
+      return nav.open() && content && popup && positioner
+        ? { content, popup, positioner }
+        : undefined;
+    },
+    (targets) => {
+      if (!targets) return;
+      const { content, popup, positioner } = targets;
+      let size = sizeOf(popup);
+      const sizes = new ResizeObserver(() => {
+        size = sizeOf(popup);
       });
+      sizes.observe(popup);
+      const mutations = new MutationObserver(() => {
+        size = resizeFrom(popup, positioner, size);
+      });
+      mutations.observe(content, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ["hidden"],
+      });
+      const resize = () => {
+        resizing++;
+        setSize(popup, "popup");
+        setSize(positioner, "positioner");
+      };
+      addEventListener("resize", resize);
+      return () => {
+        sizes.disconnect();
+        mutations.disconnect();
+        removeEventListener("resize", resize);
+      };
     },
   );
 
@@ -398,7 +453,7 @@ export function Root(props: RootProps) {
   };
   return (
     <NavContext value={nav}>
-      {renderPart(nav.nested ? "div" : "nav", rest, {
+      {renderElement(nav.nested ? "div" : "nav", rest, {
         state,
         attributes: dataAttributes<RootState>(["open", "nested"]),
         props: { ref: setRoot, onKeyDown, onFocusOut },
@@ -453,13 +508,13 @@ export function List(props: ListProps) {
       return nav.open();
     },
   };
-  return renderPart("ul", props, {
+  return renderElement("ul", props, {
     state,
     attributes: dataAttributes<ListState>(["open"]),
     props: {
       ref: (el: HTMLElement) => (element = el),
       onKeyDown: (event: KeyboardEvent) => {
-        if (nav.nested || !keys().includes(event.key)) return;
+        if (!keys().includes(event.key)) return;
         navigation.onKeyDown(event);
         event.stopPropagation();
       },
@@ -488,7 +543,7 @@ export function Item(props: ItemProps) {
   };
   return (
     <ItemContext value={item}>
-      {renderPart("li", rest, { state: {} })}
+      {renderElement("li", rest, { state: {} })}
     </ItemContext>
   );
 }
@@ -519,6 +574,7 @@ export function Trigger(props: TriggerProps) {
   const disabled = () => props.disabled ?? false;
   const active = () => nav.value() === item.value;
   const isActiveNow = () => nav.current() === item.value;
+  const inline = () => nav.nested && !store.positioner();
   const open = (
     reason: "trigger-hover" | "trigger-press" | "list-navigation",
     event: Event,
@@ -540,9 +596,15 @@ export function Trigger(props: TriggerProps) {
     delay: () => (nav.current() != null ? 0 : nav.delay()),
     closeDelay: nav.closeDelay,
     isOpen: isActiveNow,
-    closable: () => nav.openedBy.current === "hover",
+    // An inline nested menu keeps its content when the pointer moves on, like Base UI.
+    closable: () => nav.openedBy.current === "hover" && !inline(),
     reference: () => element,
     floating: () => store.positioner() ?? nav.viewport(),
+    blockScope: () => {
+      if (!nav.open() || !element) return undefined;
+      if (nav.nested && !inline()) return document.body;
+      return element.closest("ul") ?? undefined;
+    },
     onOpen: (event) => open("trigger-hover", event),
     onClose: (event) => {
       if (isActiveNow())
@@ -574,7 +636,7 @@ export function Trigger(props: TriggerProps) {
       return disabled();
     },
   };
-  const trigger = renderPart("button", rest, {
+  const trigger = renderElement("button", rest, {
     state,
     attributes: {
       "data-popup-open": (s) => s.open,
@@ -685,7 +747,7 @@ export function Content(props: ContentProps) {
     },
   };
   const content = (hidden: () => boolean) =>
-    renderPart("div", rest, {
+    renderElement("div", rest, {
       state,
       attributes: {
         ...openAttributes<ContentState>(),
@@ -751,7 +813,7 @@ export function Link(props: LinkProps) {
       return props.active ?? false;
     },
   };
-  return renderPart("a", rest, {
+  return renderElement("a", rest, {
     state,
     attributes: { "data-active": (s) => s.active },
     props: {
@@ -788,7 +850,7 @@ export function Icon(props: IconProps) {
       return nav.value() === item.value;
     },
   };
-  return renderPart("span", props, {
+  return renderElement("span", props, {
     state,
     attributes: { "data-popup-open": (s) => s.open },
     props: { "aria-hidden": "true", children: "▼" },
@@ -802,8 +864,8 @@ export namespace Icon {
 
 // Portal, Backdrop, Positioner, Popup, Viewport, Arrow
 
-export function Portal(props: PortalProps) {
-  return <>{props.children}</>;
+export function Portal(props: Portal.Props) {
+  return <PopupPortal {...props} />;
 }
 
 export namespace Portal {
@@ -823,10 +885,10 @@ export function Backdrop(props: Div & BaseProps<BackdropState>) {
       return nav.open();
     },
     get transitionStatus() {
-      return nav.transition.status();
+      return nav.store.transitionStatus();
     },
   };
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state,
     attributes: {
       ...openAttributes<BackdropState>(),
@@ -835,7 +897,7 @@ export function Backdrop(props: Div & BaseProps<BackdropState>) {
     props: {
       role: "presentation",
       get hidden() {
-        return !nav.transition.mounted();
+        return !nav.store.mounted();
       },
       style: { "user-select": "none", "-webkit-user-select": "none" },
     },
@@ -899,7 +961,7 @@ export function Positioner(props: PositionerProps) {
       return nav.instant();
     },
   };
-  return renderPart("div", rest, {
+  return renderElement("div", rest, {
     state,
     attributes: {
       ...openAttributes<PositionerState>(),
@@ -960,7 +1022,7 @@ export function Popup(
       return nav.open();
     },
     get transitionStatus() {
-      return nav.transition.status();
+      return nav.store.transitionStatus();
     },
     get side() {
       return store.side();
@@ -970,7 +1032,7 @@ export function Popup(
     },
     anchorHidden: false,
   };
-  return renderPart("nav", props, {
+  return renderElement("nav", props, {
     state,
     attributes: {
       ...openAttributes<PopupState>(),
@@ -1002,7 +1064,7 @@ export namespace Popup {
 
 export function Viewport(props: Div & BaseProps<Record<string, never>>) {
   const nav = useNav("Viewport");
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state: {},
     props: { id: nav.viewportId, ref: nav.setViewport },
   });
@@ -1034,7 +1096,7 @@ export function Arrow(props: Div & BaseProps<ArrowState>) {
     },
     uncentered: false,
   };
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state,
     attributes: {
       ...openAttributes<ArrowState>(),

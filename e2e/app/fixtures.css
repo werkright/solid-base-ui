@@ -68,3 +68,4 @@ body {
 .drawer-popup[data-starting-style], .drawer-popup[data-ending-style] { transform: translateY(100%); }
 .drawer-popup[data-ending-style] { transition-duration: calc(var(--drawer-swipe-strength) * 200ms); }
 .drawer-handle { height: 40px; background: #eee; }
+.swipe-area { position: fixed; inset-inline: 0; bottom: 0; height: 40px; background: rgb(0 0 255 / 0.1); }

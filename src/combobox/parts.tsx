@@ -1,18 +1,25 @@
-import type { JSX } from "@solidjs/web";
+import { isServer, type JSX } from "@solidjs/web";
 import {
   For,
   Show,
   createContext,
+  createEffect,
   createMemo,
   createSignal,
   merge,
   omit,
+  onCleanup,
   onSettled,
   useContext,
 } from "solid-js";
 import { BUTTON_HANDLERS, buttonProps } from "../internals/button";
 import type { FieldState } from "../internals/field";
 import { stringifyAsLabel } from "../internals/filter";
+import {
+  VISUALLY_HIDDEN,
+  VISUALLY_HIDDEN_INPUT,
+  type FocusTarget,
+} from "../internals/listbox";
 import {
   Portal as PopupPortal,
   popupAttributes,
@@ -27,13 +34,16 @@ import {
   type Side,
 } from "../internals/popup";
 import {
+  mergeProps,
   openAttributes,
   renderElement,
   transitionAttributes,
   type BaseProps,
   type TransitionStatus,
 } from "../internals/render";
+import { useDirection } from "../direction-provider/parts";
 import { useId } from "../internals/state";
+import { createTransitionStatus } from "../internals/transition";
 import {
   ComboboxContext,
   changeDetails,
@@ -48,6 +58,7 @@ import {
   type Group as ItemGroup,
   type HighlightEventDetails as ComboboxHighlightEventDetails,
   type HighlightEventReason as ComboboxHighlightEventReason,
+  type ItemCollection,
   type OpenChangeEventDetails as ComboboxOpenChangeEventDetails,
 } from "./store";
 
@@ -67,43 +78,6 @@ export type ItemRenderer = {
   bivarianceHack(item: unknown, index: number): JSX.Element;
 }["bivarianceHack"];
 
-/** Button props whose handlers run after the user's and the disabled guard. */
-function buttonPart(options: Parameters<typeof buttonProps>[0], own: object) {
-  const base = buttonProps(options);
-  const handlers: Record<string, (event: Event) => void> = {};
-  for (const key of BUTTON_HANDLERS) {
-    const mine: unknown = Reflect.get(own, key);
-    const internal: unknown = Reflect.get(base, key);
-    handlers[key] = (event) => {
-      if (typeof internal === "function")
-        Reflect.apply(internal, undefined, [event]);
-      if (typeof mine === "function" && !options.disabled())
-        Reflect.apply(mine, undefined, [event]);
-    };
-  }
-  return merge(base, own, handlers);
-}
-
-/**
- * renderElement with the children read once into a memo, so a change of any other prop never
- * re-creates them. A default from the internal props applies when the user passes none.
- */
-function renderPart<State>(
-  tag: string,
-  own: BaseProps<State> & { children?: JSX.Element },
-  options: Parameters<typeof renderElement<State>>[2],
-) {
-  const internal = options.props ?? {};
-  const fallback: unknown = Reflect.get(internal, "children");
-  const children = createMemo(() => own.children ?? fallback);
-  const props = merge(internal, {
-    get children() {
-      return children();
-    },
-  });
-  return renderElement(tag, omit(own, "children"), { ...options, props });
-}
-
 const isRenderer = (children: unknown): children is ItemRenderer =>
   typeof children === "function" && children.length > 0;
 
@@ -114,28 +88,6 @@ const NO_FIELD: FieldState = {
   valid: null,
   filled: false,
   focused: false,
-};
-
-const visuallyHidden: JSX.CSSProperties = {
-  "clip-path": "inset(50%)",
-  overflow: "hidden",
-  "white-space": "nowrap",
-  border: "0",
-  padding: "0",
-  width: "1px",
-  height: "1px",
-  margin: "0",
-  position: "fixed",
-  top: "0",
-  left: "0",
-};
-
-const visuallyHiddenInput: JSX.CSSProperties = {
-  ...visuallyHidden,
-  margin: "-1px",
-  position: "absolute",
-  top: undefined,
-  left: undefined,
 };
 
 const fieldStateAttributes = (state: FieldState) => ({
@@ -293,7 +245,7 @@ export function renderRoot(combobox: Combobox) {
         }
         readonly={combobox.readOnly()}
         value={serialized()}
-        style={hiddenName() ? visuallyHiddenInput : visuallyHidden}
+        style={hiddenName() ? VISUALLY_HIDDEN_INPUT : VISUALLY_HIDDEN}
         tabindex={-1}
         aria-hidden="true"
         onFocus={() =>
@@ -423,65 +375,105 @@ export type InputProps = Omit<
 > &
   BaseProps<InputState> & { disabled?: boolean };
 
-function navigate(combobox: Combobox, event: KeyboardEvent) {
-  const list = combobox.options();
-  const current = combobox.current();
-  const index = current ? list.indexOf(current) : -1;
-  const last = list.length - 1;
+/** Next index in a flat list, `null` when the highlight escapes back to the input. */
+function step(
+  index: number,
+  forward: boolean,
+  count: number,
+  loop: boolean,
+  escape: boolean,
+): number | null {
+  const last = count - 1;
+  if (index === -1) return forward ? 0 : last;
+  const edge = forward ? last : 0;
+  if (index !== edge) return index + (forward ? 1 : -1);
+  if (!loop) return edge;
+  return escape ? null : forward ? 0 : last;
+}
+
+/**
+ * ArrowUp and ArrowDown in a grid: the same column of the next `role="row"`, or the last cell of
+ * a shorter row. Rows wrap when the list loops, otherwise the highlight stays.
+ */
+function gridStep(
+  combobox: Combobox,
+  index: number,
+  down: boolean,
+  loop: boolean,
+) {
+  const cells = combobox.options();
+  const count = combobox.itemCount();
+  if (index === -1) return down ? 0 : count - 1;
+  const rows: HTMLElement[][] = [];
+  let row: Element | null | undefined;
+  for (const cell of cells) {
+    const own = cell.closest("[role=row]");
+    if (own !== row || !rows.length) rows.push([]);
+    row = own;
+    rows.at(-1)?.push(cell);
+  }
+  const at = rows.findIndex((cellsOfRow) =>
+    cellsOfRow.some((cell) => combobox.indexOfElement(cell) === index),
+  );
+  if (at === -1) return index;
+  const column = rows[at]?.findIndex(
+    (cell) => combobox.indexOfElement(cell) === index,
+  );
+  let target = at + (down ? 1 : -1);
+  if (target < 0 || target >= rows.length) {
+    if (!loop) return index;
+    target = target < 0 ? rows.length - 1 : 0;
+  }
+  const targetRow = rows[target] ?? [];
+  const cell = targetRow[Math.min(column ?? 0, targetRow.length - 1)];
+  return cell ? (combobox.indexOfElement(cell) ?? index) : index;
+}
+
+function navigate(combobox: Combobox, event: KeyboardEvent, rtl: boolean) {
+  const index = combobox.currentIndex() ?? -1;
   const loop = combobox.props.loopFocus ?? true;
-  const escape = loop && !combobox.autoHighlight();
-  let next: number | null = index;
-  if (combobox.props.grid && current) {
-    const rows = [
-      ...new Set(list.map((element) => element.closest("[role=row]"))),
-    ];
-    const row = rows.indexOf(current.closest("[role=row]"));
-    const cells = (at: number) =>
-      list.filter((element) => element.closest("[role=row]") === rows[at]);
-    const column = cells(row).indexOf(current);
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-      const step = event.key === "ArrowRight" ? 1 : -1;
-      next = loop
-        ? (index + step + list.length) % list.length
-        : Math.min(Math.max(index + step, 0), last);
-    } else {
-      const step = event.key === "ArrowDown" ? 1 : -1;
-      const target = row + step;
-      if (target < 0 || target >= rows.length)
-        next = escape ? null : loop ? index : index;
-      else {
-        const targetCells = cells(target);
-        const cell = targetCells[Math.min(column, targetCells.length - 1)];
-        next = cell ? list.indexOf(cell) : index;
+  const vertical = event.key === "ArrowDown" || event.key === "ArrowUp";
+  const next =
+    combobox.props.grid && vertical
+      ? gridStep(combobox, index, event.key === "ArrowDown", loop)
+      : step(
+          index,
+          event.key === "ArrowDown" ||
+            event.key === (rtl ? "ArrowLeft" : "ArrowRight"),
+          combobox.itemCount(),
+          loop,
+          loop && !combobox.autoHighlight(),
+        );
+  combobox.highlightAt(next, "keyboard", event, true);
+}
+
+/** Base UI's focus manager is modal unless the input sits inside a non modal popup. */
+const focusTrapped = (combobox: Combobox) =>
+  !combobox.insidePopup() || (combobox.props.modal ?? false);
+
+/** A visually hidden close control at each end of the popup, for screen reader users. */
+function DismissButton() {
+  const combobox = useCombobox("Popup");
+  let own: HTMLElement | undefined;
+  onCleanup(() => {
+    if (own) combobox.els.dismiss.delete(own);
+  });
+  return (
+    <span
+      ref={(element) => {
+        own = element;
+        combobox.els.dismiss.add(element);
+      }}
+      role="button"
+      aria-label="Dismiss"
+      style={VISUALLY_HIDDEN_INPUT}
+      onClick={(event) =>
+        combobox.setOpen(
+          false,
+          changeDetails("close-press", event, event.currentTarget),
+        )
       }
-    }
-  } else if (event.key === "ArrowDown")
-    next =
-      index === -1
-        ? 0
-        : index === last
-          ? loop
-            ? escape
-              ? null
-              : 0
-            : last
-          : index + 1;
-  else if (event.key === "ArrowUp")
-    next =
-      index === -1
-        ? last
-        : index === 0
-          ? loop
-            ? escape
-              ? null
-              : last
-            : 0
-          : index - 1;
-  combobox.highlight(
-    next === null ? undefined : list[next],
-    "keyboard",
-    event,
-    true,
+    />
   );
 }
 
@@ -504,6 +496,8 @@ export function Input(props: InputProps) {
   const generatedId = useId("base-ui-combobox-input");
   const field = combobox.field;
   const inPopup = () => inPositioner || combobox.inline();
+  const direction = useDirection();
+  if (!isServer) combobox.registerInput(inPositioner);
   const disabled = () => combobox.disabled() || (props.disabled ?? false);
   const state = createControlState(
     combobox,
@@ -551,7 +545,8 @@ export function Input(props: InputProps) {
     const open = combobox.open();
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      if (open || combobox.inline()) navigate(combobox, event);
+      if (open || combobox.inline())
+        navigate(combobox, event, direction() === "rtl");
       else {
         combobox.setOpenKey(event.key === "ArrowDown" ? "first" : "last");
         combobox.setOpen(true, changeDetails("list-navigation", event));
@@ -560,11 +555,11 @@ export function Input(props: InputProps) {
     }
     if (
       combobox.props.grid &&
-      combobox.current() &&
+      combobox.currentIndex() !== null &&
       (event.key === "ArrowLeft" || event.key === "ArrowRight")
     ) {
       event.preventDefault();
-      navigate(combobox, event);
+      navigate(combobox, event, direction() === "rtl");
       return;
     }
     if (event.shiftKey) return;
@@ -634,12 +629,12 @@ export function Input(props: InputProps) {
         combobox.setOpen(false, changeDetails("none", event));
     }
   };
-  return renderElement("input", rest, {
+  const element = renderElement("input", rest, {
     state,
     attributes: controlAttributes,
     props: {
-      ref: (element: HTMLInputElement) =>
-        combobox.setInputElement(element, inPopup()),
+      ref: (node: HTMLInputElement) =>
+        combobox.setInputElement(node, inPopup()),
       get id() {
         return (
           props.id ??
@@ -669,7 +664,10 @@ export function Input(props: InputProps) {
           : (combobox.props.autoComplete ?? "list");
       },
       get "aria-activedescendant"() {
-        return combobox.expanded() ? combobox.highlighted()?.id : undefined;
+        if (!combobox.expanded()) return undefined;
+        if (!combobox.virtualized()) return combobox.highlighted()?.id;
+        const at = combobox.activeIndex();
+        return at === null ? undefined : `${combobox.id()}-${at}`;
       },
       get "aria-readonly"() {
         return combobox.readOnly() ? "true" : undefined;
@@ -744,6 +742,31 @@ export function Input(props: InputProps) {
       onKeyDown,
     },
   });
+  // Inserted by hand: a sibling rendered next to the input would make Solid move the focused input.
+  createEffect(
+    () =>
+      combobox.open() && focusTrapped(combobox)
+        ? combobox.inputElement()
+        : undefined,
+    (input) => {
+      if (!input) return;
+      const dismiss = document.createElement("span");
+      dismiss.setAttribute("role", "button");
+      dismiss.setAttribute("aria-label", "Dismiss");
+      for (const [name, value] of Object.entries(VISUALLY_HIDDEN_INPUT))
+        if (value !== undefined) dismiss.style.setProperty(name, String(value));
+      dismiss.addEventListener("click", (event) =>
+        combobox.setOpen(false, changeDetails("close-press", event, dismiss)),
+      );
+      input.before(dismiss);
+      combobox.els.dismiss.add(dismiss);
+      return () => {
+        dismiss.remove();
+        combobox.els.dismiss.delete(dismiss);
+      };
+    },
+  );
+  return element;
 }
 
 export namespace Input {
@@ -767,7 +790,7 @@ export function InputGroup(props: InputGroupProps) {
     () => combobox.field?.state ?? NO_FIELD,
     placeholder(combobox),
   );
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state,
     attributes: controlAttributes,
     props: {
@@ -835,34 +858,29 @@ export function Trigger(props: TriggerProps) {
         ? event.key.toLowerCase()
         : typed + event.key.toLowerCase();
     typedAt = event.timeStamp;
-    const match = combobox
-      .options()
-      .find((element) =>
-        (element.textContent ?? "").trim().toLowerCase().startsWith(typed),
-      );
+    // With `items` the labels come from the data, the list itself stays unmounted.
+    const candidates = combobox.hasItems()
+      ? combobox
+          .flatFilteredValues()
+          .map((value) => ({ value, text: combobox.label(value) }))
+      : combobox.options().map((element) => ({
+          value: combobox.valueOf(element),
+          text: element.textContent ?? "",
+        }));
+    const match = candidates.find((candidate) =>
+      candidate.text.trim().toLowerCase().startsWith(typed),
+    );
     if (match)
-      combobox.setSelectedValue(
-        combobox.valueOf(match),
-        changeDetails("none", event),
-      );
+      combobox.setSelectedValue(match.value, changeDetails("none", event));
   };
-  return renderPart("button", rest, {
-    state,
-    attributes: controlAttributes,
-    props: buttonPart(
-      { disabled, native: () => props.nativeButton ?? true, props },
+  const triggerProps = merge(
+    mergeProps(
       {
         ref: combobox.setTriggerElement,
         get id() {
           return combobox.insidePopup()
             ? (props.id ?? combobox.id())
             : props.id;
-        },
-        get tabindex() {
-          return combobox.insidePopup() ? 0 : -1;
-        },
-        get role() {
-          return combobox.insidePopup() ? "combobox" : undefined;
         },
         get "aria-expanded"() {
           return combobox.open() ? "true" : "false";
@@ -892,7 +910,10 @@ export function Trigger(props: TriggerProps) {
         onPointerDown: (event: PointerEvent) => {
           pointerType = event.pointerType;
         },
-        onFocus: () => field?.setFocused(true),
+        onFocus: () => {
+          field?.setFocused(true);
+          if (!disabled()) setTimeout(combobox.forceMount);
+        },
         onBlur: (event: FocusEvent) => {
           const next = event.relatedTarget;
           if (
@@ -906,6 +927,7 @@ export function Trigger(props: TriggerProps) {
         },
         onMouseDown: (event: MouseEvent) => {
           if (disabled() || event.button !== 0) return;
+          combobox.forceMount();
           if (pointerType === "touch") return;
           if (!combobox.insidePopup()) {
             combobox.els.input?.focus();
@@ -947,7 +969,25 @@ export function Trigger(props: TriggerProps) {
           typeahead(event);
         },
       },
+      buttonProps({
+        disabled,
+        native: () => props.nativeButton ?? true,
+        props,
+      }),
     ),
+    {
+      get tabindex() {
+        return combobox.insidePopup() ? 0 : -1;
+      },
+      get role() {
+        return combobox.insidePopup() ? "combobox" : undefined;
+      },
+    },
+  );
+  return renderElement("button", rest, {
+    state,
+    attributes: controlAttributes,
+    props: triggerProps,
   });
 }
 
@@ -990,6 +1030,8 @@ export function Clear(props: ClearProps) {
       : combobox.single()
         ? combobox.selected() != null
         : combobox.selectedArray().length > 0;
+  const [element, setElement] = createSignal<HTMLElement>();
+  const transition = createTransitionStatus(visible, element);
   const state: ClearState = {
     get open() {
       return combobox.open();
@@ -1001,12 +1043,43 @@ export function Clear(props: ClearProps) {
       return visible();
     },
     get transitionStatus() {
-      return undefined;
+      return transition.status();
     },
   };
+  const clearProps = merge(
+    mergeProps(
+      {
+        ref: (node: HTMLElement) => {
+          combobox.els.clear = node;
+          setElement(node);
+        },
+        children: "x",
+        onMouseDown: (event: MouseEvent) => event.preventDefault(),
+        onClick: (event: MouseEvent) => {
+          if (disabled() || combobox.readOnly()) return;
+          const reason = event.detail === 0 ? "keyboard" : "pointer";
+          combobox.setInputValue("", changeDetails("clear-press", event));
+          if (combobox.mode() !== "none")
+            combobox.setSelectedValue(
+              combobox.multiple() ? [] : null,
+              changeDetails("clear-press", event),
+            );
+          combobox.highlight(undefined, reason, event);
+          combobox.els.input?.focus();
+          combobox.syncHighlight();
+        },
+      },
+      buttonProps({
+        disabled,
+        native: () => props.nativeButton ?? true,
+        props,
+      }),
+    ),
+    { tabindex: -1 },
+  );
   return (
-    <Show when={props.keepMounted || visible()}>
-      {renderPart("button", rest, {
+    <Show when={props.keepMounted || transition.mounted()}>
+      {renderElement("button", rest, {
         state,
         attributes: {
           "data-popup-open": (s) => s.open,
@@ -1014,28 +1087,7 @@ export function Clear(props: ClearProps) {
           "data-visible": (s) => s.visible,
           ...transitionAttributes<ClearState>(),
         },
-        props: buttonPart(
-          { disabled, native: () => props.nativeButton ?? true, props },
-          {
-            ref: (element: HTMLElement) => (combobox.els.clear = element),
-            tabindex: -1,
-            children: "x",
-            onMouseDown: (event: MouseEvent) => event.preventDefault(),
-            onClick: (event: MouseEvent) => {
-              if (disabled() || combobox.readOnly()) return;
-              const reason = event.detail === 0 ? "keyboard" : "pointer";
-              combobox.setInputValue("", changeDetails("clear-press", event));
-              if (combobox.mode() !== "none")
-                combobox.setSelectedValue(
-                  combobox.multiple() ? [] : null,
-                  changeDetails("clear-press", event),
-                );
-              combobox.highlight(undefined, reason, event);
-              combobox.els.input?.focus();
-              combobox.syncHighlight();
-            },
-          },
-        ),
+        props: clearProps,
       })}
     </Show>
   );
@@ -1054,10 +1106,12 @@ export type ValueProps = {
 };
 
 function itemLabel(
+  combobox: Combobox,
   value: unknown,
   items: readonly unknown[] | undefined,
   toString: ((item: never) => string) | undefined,
 ): JSX.Element {
+  if (combobox.collection()) return combobox.label(value);
   if (toString && value != null) return stringifyAsLabel(value, toString);
   if (value && typeof value === "object") {
     const own: unknown = Reflect.get(value, "label");
@@ -1098,7 +1152,7 @@ export function Value(props: ValueProps) {
     if (typeof children === "function")
       return Reflect.apply(children, undefined, [value]);
     if (children != null) return children;
-    const items = combobox.props.items;
+    const items = combobox.sourceItems();
     if (
       !combobox.hasSelectedValue() &&
       props.placeholder != null &&
@@ -1107,8 +1161,10 @@ export function Value(props: ValueProps) {
       return props.placeholder;
     const toString = combobox.props.itemToStringLabel;
     if (combobox.multiple() && Array.isArray(value))
-      return value.map((entry) => itemLabel(entry, items, toString)).join(", ");
-    return itemLabel(value, items, toString);
+      return value
+        .map((entry) => itemLabel(combobox, entry, items, toString))
+        .join(", ");
+    return itemLabel(combobox, value, items, toString);
   };
   return <>{content()}</>;
 }
@@ -1124,7 +1180,7 @@ export type IconProps = Html<HTMLSpanElement> &
   BaseProps<Record<string, never>>;
 
 export function Icon(props: IconProps) {
-  return renderPart("span", props, {
+  return renderElement("span", props, {
     state: {},
     props: { "aria-hidden": "true", children: "▼" },
   });
@@ -1161,7 +1217,7 @@ export function Label(props: LabelProps) {
       return combobox.field?.state.focused ?? false;
     },
   };
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state,
     attributes: (s) => ({
       "data-disabled": s.disabled,
@@ -1194,7 +1250,16 @@ export type PortalProps = {
 };
 
 export function Portal(props: PortalProps) {
-  return <PopupPortal {...props} />;
+  const combobox = useCombobox("Portal");
+  return (
+    <Show
+      when={
+        combobox.popup.mounted() || props.keepMounted || combobox.forceMounted()
+      }
+    >
+      <PopupPortal container={props.container}>{props.children}</PopupPortal>
+    </Show>
+  );
 }
 
 export namespace Portal {
@@ -1219,7 +1284,7 @@ export function Backdrop(props: BackdropProps) {
       return combobox.transitionStatus();
     },
   };
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state,
     attributes: {
       ...openAttributes<BackdropState>(),
@@ -1313,7 +1378,7 @@ export function Positioner(props: PositionerProps) {
   };
   return (
     <PositionerContext value={true}>
-      {renderPart("div", rest, {
+      {renderElement("div", rest, {
         state,
         attributes: {
           ...positionerAttributes,
@@ -1357,8 +1422,8 @@ export type ComboboxPopupState = PopupState & {
 };
 export type PopupProps = Html &
   BaseProps<ComboboxPopupState> & {
-    initialFocus?: unknown;
-    finalFocus?: unknown;
+    initialFocus?: FocusTarget;
+    finalFocus?: FocusTarget;
   };
 
 export function Popup(props: PopupProps) {
@@ -1366,6 +1431,13 @@ export function Popup(props: PopupProps) {
   const popup = combobox.popup;
   const rest = omit(props, "initialFocus", "finalFocus", "id");
   const base = popupState(popup);
+  createEffect(
+    () => ({ initial: props.initialFocus, final: props.finalFocus }),
+    (targets) => {
+      combobox.focusTargets.initial = targets.initial;
+      combobox.focusTargets.final = targets.final;
+    },
+  );
   const state: ComboboxPopupState = {
     get open() {
       return base.open;
@@ -1384,7 +1456,7 @@ export function Popup(props: PopupProps) {
       return combobox.listEmpty();
     },
   };
-  return renderPart("div", rest, {
+  const element = renderElement("div", rest, {
     state,
     attributes: {
       ...popupAttributes,
@@ -1418,6 +1490,14 @@ export function Popup(props: PopupProps) {
       },
     },
   });
+  return (
+    <>
+      {element}
+      <Show when={focusTrapped(combobox)}>
+        <DismissButton />
+      </Show>
+    </>
+  );
 }
 
 export namespace Popup {
@@ -1447,7 +1527,7 @@ export function Arrow(props: ArrowProps) {
     },
     uncentered: false,
   };
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state,
     attributes: {
       ...openAttributes<ArrowState>(),
@@ -1491,6 +1571,10 @@ export function List(props: ListProps) {
       children
     );
   });
+  let own: HTMLElement | undefined;
+  onCleanup(() => {
+    if (own && combobox.els.list === own) combobox.els.list = undefined;
+  });
   return renderElement("div", rest, {
     state,
     attributes: { "data-empty": (s) => s.empty },
@@ -1511,7 +1595,10 @@ export function List(props: ListProps) {
       get "aria-readonly"() {
         return !combobox.props.grid && combobox.readOnly() ? "true" : undefined;
       },
-      ref: combobox.setListElement,
+      ref: (element: HTMLElement) => {
+        own = element;
+        combobox.setListElement(element);
+      },
       onKeyDown: (event: KeyboardEvent) => {
         if (combobox.disabled() || combobox.readOnly()) return;
         if (event.key === "Enter") clickHighlighted(combobox, event);
@@ -1579,14 +1666,35 @@ export function Item(props: ItemProps) {
   const row = useContext(RowContext);
   const rest = omit(props, "value", "index", "disabled", "nativeButton");
   const itemId = useId("base-ui-combobox-item");
-  let element: HTMLElement | undefined;
+  const [element, setElement] = createSignal<HTMLElement>();
   const disabled = () => combobox.disabled() || (props.disabled ?? false);
   const value = () => props.value ?? null;
   const selectable = () => combobox.mode() !== "none";
   const selected = () => selectable() && combobox.isSelected(value());
+  // Base UI's index contract: the `index` prop, or the position among the filtered items when virtualized.
+  const index = (): number | undefined => {
+    if (props.index !== undefined) return props.index;
+    if (!combobox.virtualized()) return undefined;
+    const own = value();
+    const at = combobox
+      .flatFilteredValues()
+      .findIndex((entry) => combobox.equal(entry, own));
+    return at === -1 ? undefined : at;
+  };
+  createEffect(
+    () => ({ at: index(), node: element() }),
+    (target) =>
+      target.at === undefined || !target.node
+        ? undefined
+        : combobox.registerIndex(target.node, target.at),
+  );
   const highlighted = () => {
+    if (combobox.virtualized()) {
+      const at = index();
+      return at !== undefined && combobox.activeIndex() === at;
+    }
     const current = combobox.highlighted();
-    return current !== undefined && current === element;
+    return current !== undefined && current === element();
   };
   const commit = (event: Event) => {
     if (disabled() || combobox.readOnly()) return;
@@ -1605,7 +1713,7 @@ export function Item(props: ItemProps) {
   };
   return (
     <ItemContext value={{ selected }}>
-      {renderPart("div", rest, {
+      {renderElement("div", rest, {
         state,
         attributes: {
           "data-disabled": (s) => s.disabled,
@@ -1613,11 +1721,14 @@ export function Item(props: ItemProps) {
           "data-highlighted": (s) => s.highlighted,
         },
         props: {
-          id: itemId,
+          get id() {
+            const at = index();
+            return at === undefined ? itemId : `${combobox.id()}-${at}`;
+          },
           role: row ? "gridcell" : "option",
           ref: (own: HTMLElement) => {
             combobox.values.set(own, value);
-            element = own;
+            setElement(own);
           },
           get "aria-selected"() {
             return selectable() ? String(selected()) : undefined;
@@ -1626,7 +1737,9 @@ export function Item(props: ItemProps) {
             return disabled() ? "true" : undefined;
           },
           onPointerDown: (event: PointerEvent) => {
-            if (event.isPrimary) combobox.pointerDownItem.set(element ?? null);
+            const target = event.currentTarget;
+            if (event.isPrimary && target instanceof Element)
+              combobox.pointerDownItem.set(target);
             event.preventDefault();
           },
           onMouseDown: (event: MouseEvent) => event.preventDefault(),
@@ -1644,7 +1757,9 @@ export function Item(props: ItemProps) {
               !(combobox.props.highlightItemOnHover ?? true)
             )
               return;
-            combobox.highlight(element, "pointer", event);
+            const target = event.currentTarget;
+            if (target instanceof HTMLElement)
+              combobox.highlight(target, "pointer", event);
           },
         },
       })}
@@ -1671,18 +1786,29 @@ export function ItemIndicator(props: ItemIndicatorProps) {
       "Base UI: <Combobox.ItemIndicator> must be placed within <Combobox.Item>.",
     );
   const rest = omit(props, "keepMounted");
+  const [element, setElement] = createSignal<HTMLElement>();
+  const transition = createTransitionStatus(item.selected, element);
   const state: ItemIndicatorState = {
     get selected() {
       return item.selected();
     },
-    transitionStatus: undefined,
+    get transitionStatus() {
+      return transition.status();
+    },
   };
   return (
     <Show when={props.keepMounted || item.selected()}>
-      {renderPart("span", rest, {
+      {renderElement("span", rest, {
         state,
-        attributes: { "data-selected": (s) => s.selected },
-        props: { "aria-hidden": "true", children: "✔️" },
+        attributes: {
+          "data-selected": (s) => s.selected,
+          ...transitionAttributes<ItemIndicatorState>(),
+        },
+        props: {
+          "aria-hidden": "true",
+          children: "✔️",
+          ref: (node: HTMLElement) => setElement(node),
+        },
       })}
     </Show>
   );
@@ -1716,7 +1842,7 @@ export function Group(props: GroupProps) {
           },
         }}
       >
-        {renderPart("div", rest, {
+        {renderElement("div", rest, {
           state: {},
           props: {
             get role() {
@@ -1742,7 +1868,7 @@ export type GroupLabelProps = Html & BaseProps<Record<string, never>>;
 export function GroupLabel(props: GroupLabelProps) {
   const group = useContext(GroupContext);
   const generated = useId("base-ui-combobox-group-label");
-  return renderPart("div", omit(props, "id"), {
+  return renderElement("div", omit(props, "id"), {
     state: {},
     props: {
       get id() {
@@ -1766,7 +1892,7 @@ export type RowProps = Html & BaseProps<Record<string, never>>;
 export function Row(props: RowProps) {
   return (
     <RowContext value={true}>
-      {renderPart("div", props, { state: {}, props: { role: "row" } })}
+      {renderElement("div", props, { state: {}, props: { role: "row" } })}
     </RowContext>
   );
 }
@@ -1786,7 +1912,7 @@ export function Separator(props: SeparatorProps) {
       return props.orientation ?? "horizontal";
     },
   };
-  return renderPart("div", omit(props, "orientation"), {
+  return renderElement("div", omit(props, "orientation"), {
     state,
     attributes: { "data-orientation": (s) => s.orientation },
     props: { role: "presentation" },
@@ -1828,7 +1954,7 @@ export namespace Empty {
 export type StatusProps = Html & BaseProps<Record<string, never>>;
 
 export function Status(props: StatusProps) {
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state: {},
     props: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
   });
@@ -1866,7 +1992,7 @@ export function Chips(props: ChipsProps) {
   };
   return (
     <ChipsContext value={context}>
-      {renderPart("div", props, {
+      {renderElement("div", props, {
         state: {},
         props: {
           get role() {
@@ -1960,7 +2086,7 @@ export function Chip(props: ChipProps) {
   };
   return (
     <ChipContext value={{ index }}>
-      {renderPart("div", props, {
+      {renderElement("div", props, {
         state,
         attributes: { "data-disabled": (s) => s.disabled },
         props: {
@@ -2008,8 +2134,10 @@ export function ChipRemove(props: ChipRemoveProps) {
     const value = combobox.selectedArray();
     const at = chip.index();
     const removed = value[at];
-    const current = combobox.current();
-    if (current && combobox.equal(combobox.valueOf(current), removed))
+    if (
+      combobox.currentIndex() !== null &&
+      combobox.equal(combobox.highlightedValue(), removed)
+    )
       combobox.highlight(
         undefined,
         event instanceof KeyboardEvent ? "keyboard" : "pointer",
@@ -2027,18 +2155,9 @@ export function ChipRemove(props: ChipRemoveProps) {
       return disabled();
     },
   };
-  return renderPart("button", rest, {
-    state,
-    attributes: { "data-disabled": (s) => s.disabled },
-    props: buttonPart(
+  const removeProps = merge(
+    mergeProps(
       {
-        disabled: () => disabled() || combobox.readOnly(),
-        focusableWhenDisabled: () => true,
-        native: () => props.nativeButton ?? true,
-        props,
-      },
-      {
-        tabindex: -1,
         onMouseDown: (event: MouseEvent) => event.preventDefault(),
         onClick: (event: MouseEvent) => {
           if (disabled() || combobox.readOnly()) return;
@@ -2053,7 +2172,19 @@ export function ChipRemove(props: ChipRemoveProps) {
           }
         },
       },
+      buttonProps({
+        disabled: () => disabled() || combobox.readOnly(),
+        focusableWhenDisabled: () => true,
+        native: () => props.nativeButton ?? true,
+        props,
+      }),
     ),
+    { tabindex: -1 },
+  );
+  return renderElement("button", rest, {
+    state,
+    attributes: { "data-disabled": (s) => s.disabled },
+    props: removeProps,
   });
 }
 
@@ -2067,4 +2198,61 @@ export function useFilteredItems(): () => readonly unknown[] {
   return useCombobox("useFilteredItems").filteredItems;
 }
 
-export type { ComboboxActions as Actions, ItemGroup as Group };
+export type { ComboboxActions as Actions, ItemGroup as Group, ItemCollection };
+
+export type ComboboxPrimitiveValue = string | number | bigint | boolean;
+
+const isGroupOf = <Item,>(
+  entry: Item | { items: readonly Item[] },
+): entry is { items: readonly Item[] } =>
+  typeof entry === "object" &&
+  entry !== null &&
+  Array.isArray(Reflect.get(entry, "items"));
+
+export type CreateItemsOptions<Item, Value extends ComboboxPrimitiveValue> = {
+  /** The primitive selection value of an item, unique per item. */
+  getValue: (item: Item) => Value;
+  /** The label shown in the input and matched against the query. */
+  getLabel: (item: Item) => string;
+};
+
+/**
+ * Builds a collection for the root's `items`: the list renders the source items while selection
+ * works with their primitive values, and a selected value finds its label even while unmounted.
+ */
+export function createItems<Item, Value extends ComboboxPrimitiveValue>(
+  data: readonly Item[] | readonly { items: readonly Item[] }[] | undefined,
+  options: CreateItemsOptions<Item, Value>,
+): ItemCollection<Item, Value> {
+  let byValue: Map<Value, Item> | undefined;
+  const lookup = () => {
+    if (byValue) return byValue;
+    byValue = new Map();
+    const entries: readonly (Item | { items: readonly Item[] })[] = data ?? [];
+    for (const entry of entries)
+      for (const item of isGroupOf(entry) ? entry.items : [entry]) {
+        if (item == null) continue;
+        const value = options.getValue(item);
+        if (!byValue.has(value)) byValue.set(value, item);
+      }
+    return byValue;
+  };
+  const find = (value: Value, equal: (a: unknown, b: unknown) => boolean) => {
+    const map = lookup();
+    const exact = map.get(value);
+    if (exact !== undefined) return exact;
+    for (const [candidate, item] of map)
+      if (equal(candidate, value)) return item;
+    return undefined;
+  };
+  return {
+    data,
+    value: options.getValue,
+    itemLabel: options.getLabel,
+    label(value, equal, fallback) {
+      const item = find(value, equal);
+      if (item !== undefined) return options.getLabel(item);
+      return fallback ? fallback(value) : stringifyAsLabel(value);
+    },
+  };
+}

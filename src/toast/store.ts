@@ -172,7 +172,7 @@ export function createToastStore(options: {
   const [hovering, setHoveringSignal] = createSignal(false);
   const [focused, setFocusedSignal] = createSignal(false);
   const [windowFocused, setWindowFocusedSignal] = createSignal(true);
-  const [viewport, setViewport] = createSignal<HTMLElement>();
+  const [viewport, setViewportSignal] = createSignal<HTMLElement>();
   const [prevFocus, setPrevFocusSignal] = createSignal<HTMLElement | null>(
     null,
   );
@@ -182,7 +182,14 @@ export function createToastStore(options: {
     focused: boolean;
     windowFocused: boolean;
     prevFocus: HTMLElement | null;
-  } = { hovering: false, focused: false, windowFocused: true, prevFocus: null };
+    viewport: HTMLElement | undefined;
+  } = {
+    hovering: false,
+    focused: false,
+    windowFocused: true,
+    prevFocus: null,
+    viewport: undefined,
+  };
   const timers = new Map<string, Timer>();
   let paused = false;
 
@@ -228,6 +235,10 @@ export function createToastStore(options: {
   const setWindowFocused = (value: boolean) => {
     now.windowFocused = value;
     setWindowFocusedSignal(value);
+  };
+  const setViewport = (value: HTMLElement | undefined) => {
+    now.viewport = value;
+    setViewportSignal(value);
   };
   const setPrevFocus = (value: HTMLElement | null) => {
     now.prevFocus = value;
@@ -354,7 +365,7 @@ export function createToastStore(options: {
   };
 
   const focusVisibleInside = () => {
-    const element = viewport();
+    const element = now.viewport;
     const active = document.activeElement;
     return (
       !!element &&

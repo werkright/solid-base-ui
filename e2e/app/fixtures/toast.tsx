@@ -1,15 +1,16 @@
+import type { JSX } from "@solidjs/web";
 import { For } from "solid-js";
 import { Toast } from "../../../src/toast";
 
 const manager = Toast.createToastManager();
 
-const viewport = {
+const viewport: JSX.CSSProperties = {
   position: "fixed",
   right: "16px",
   bottom: "16px",
   width: "300px",
 };
-const toastStyle = {
+const toastStyle: JSX.CSSProperties = {
   position: "absolute",
   right: "0",
   bottom: "0",
@@ -47,7 +48,10 @@ function Anchored() {
       {(item) => (
         <Toast.Positioner toast={item()} class="positioner" sideOffset={4}>
           <Toast.Root toast={item()} class="anchored">
-            <Toast.Arrow class="arrow" />
+            <Toast.Arrow
+              class="arrow"
+              style={{ width: "10px", height: "6px", background: "black" }}
+            />
             <Toast.Title />
           </Toast.Root>
         </Toast.Positioner>
@@ -137,6 +141,24 @@ export default function ToastFixture() {
           }
         >
           Copy
+        </button>
+        <button
+          id="anchor-edge"
+          type="button"
+          style={{ position: "fixed", top: "100px", left: "0" }}
+          onClick={(event) =>
+            anchoredManager.add({
+              title: "Edge toast with a long title",
+              positionerProps: {
+                anchor: event.currentTarget,
+                side: "top",
+                collisionPadding: 90,
+                arrowPadding: 8,
+              },
+            })
+          }
+        >
+          E
         </button>
         <Anchored />
       </Toast.Provider>

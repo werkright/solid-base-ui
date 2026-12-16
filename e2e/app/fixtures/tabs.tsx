@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { CSPProvider } from "../../../src/csp-provider";
 import { Tabs } from "../../../src/tabs";
 
 export default function TabsFixture() {
@@ -81,6 +82,24 @@ export default function TabsFixture() {
           Panel X
         </Tabs.Panel>
       </Tabs.Root>
+      <CSPProvider nonce="tabs-nonce">
+        <Tabs.Root id="prehydrated" defaultValue="q">
+          <Tabs.List class="tab-list">
+            <Tabs.Tab value="p">P</Tabs.Tab>
+            <Tabs.Tab value="q" id="tab-q">
+              Second tab
+            </Tabs.Tab>
+            <Tabs.Indicator
+              id="prehydrated-indicator"
+              class="tab-indicator"
+              renderBeforeHydration
+              style={(state) => ({
+                "--state-width": `${state.activeTabSize?.width ?? 0}px`,
+              })}
+            />
+          </Tabs.List>
+        </Tabs.Root>
+      </CSPProvider>
     </>
   );
 }

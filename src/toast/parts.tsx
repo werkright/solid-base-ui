@@ -1,19 +1,21 @@
-import { Portal as SolidPortal, isServer, type JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import {
   For,
   Show,
+  children,
   createContext,
   createEffect,
   createSignal,
   merge,
   omit,
   onCleanup,
+  onSettled,
   useContext,
 } from "solid-js";
 import { BUTTON_HANDLERS, buttonProps } from "../internals/button";
-import { resolveChildren } from "../internals/children";
 import { visuallyHidden } from "../internals/number";
 import {
+  Portal as PopupPortal,
   positionerStyle,
   type Align,
   type PositionerOptions,
@@ -142,21 +144,10 @@ export type ToastPortalProps = Div &
 
 /** Renders the viewport into `document.body`, on the client only like Base UI's portals. */
 export function Portal(props: ToastPortalProps) {
-  const rest = omit(props, "container", "children");
-  const content = resolveChildren(props);
   return (
-    <Show when={!isServer}>
-      <SolidPortal mount={props.container ?? document.body}>
-        {renderElement("div", rest, {
-          state: {},
-          props: {
-            get children() {
-              return content();
-            },
-          },
-        })}
-      </SolidPortal>
-    </Show>
+    <PopupPortal container={props.container}>
+      {renderElement("div", omit(props, "container"), { state: {} })}
+    </PopupPortal>
   );
 }
 
@@ -185,7 +176,6 @@ function FocusGuard(props: { onFocus: (event: FocusEvent) => void }) {
 export function Viewport(props: ToastViewportProps) {
   const store = useStore("Viewport");
   const rest = omit(props, "children");
-  const content = resolveChildren(props);
   let guarding = false;
   let readyForLeave = false;
   let touchActive = false;
@@ -299,6 +289,17 @@ export function Viewport(props: ToastViewportProps) {
   const guard = () => !empty() && store.prevFocus() !== null;
   const highPriority = () =>
     store.toasts().filter((toast) => toast.priority === "high");
+  const content = (
+    <>
+      <Show when={guard()}>
+        <FocusGuard onFocus={onGuardFocus} />
+      </Show>
+      {props.children}
+      <Show when={guard()}>
+        <FocusGuard onFocus={onGuardFocus} />
+      </Show>
+    </>
+  );
 
   return (
     <>
@@ -361,19 +362,7 @@ export function Viewport(props: ToastViewportProps) {
             touchActive = false;
             flushLeave();
           },
-          get children() {
-            return (
-              <>
-                <Show when={guard()}>
-                  <FocusGuard onFocus={onGuardFocus} />
-                </Show>
-                {content()}
-                <Show when={guard()}>
-                  <FocusGuard onFocus={onGuardFocus} />
-                </Show>
-              </>
-            );
-          },
+          children: content,
         },
       })}
       <Show when={!store.focused() && highPriority().length > 0}>
@@ -477,7 +466,7 @@ async function animationsFinished(element: Element) {
 
 export function Root(props: ToastRootProps) {
   const store = useStore("Root");
-  const rest = omit(props, "toast", "swipeDirection", "children");
+  const rest = omit(props, "toast", "swipeDirection");
   const [titleId, setTitleId] = createSignal<string>();
   const [descriptionId, setDescriptionId] = createSignal<string>();
   const [swipeDirection, setSwipeDirection] = createSignal<Direction>();
@@ -496,7 +485,7 @@ export function Root(props: ToastRootProps) {
   let locked: "horizontal" | "vertical" | null = null;
   let current = { x: 0, y: 0 };
   let startTransform = { x: 0, y: 0, scale: 1 };
-  let stopDrag: (() => void) | undefined;
+  let dragging: AbortController | undefined;
 
   const toast = () => props.toast;
   const directions = (): Direction[] => {
@@ -553,7 +542,7 @@ export function Root(props: ToastRootProps) {
     },
   );
 
-  onCleanup(() => stopDrag?.());
+  onCleanup(() => dragging?.abort());
 
   const setDrag = (next: { x: number; y: number }) => {
     current = next;
@@ -577,8 +566,8 @@ export function Root(props: ToastRootProps) {
   const swipeEnd = (event: PointerEvent) => {
     if (event.pointerId !== pointer) return;
     pointer = null;
-    stopDrag?.();
-    stopDrag = undefined;
+    dragging?.abort();
+    dragging = undefined;
     setSwiping(false);
     realSwipe = false;
     locked = null;
@@ -700,7 +689,6 @@ export function Root(props: ToastRootProps) {
   };
 
   const Part = () => {
-    const content = resolveChildren(props);
     return renderElement("div", rest, {
       state,
       attributes: (s: ToastRootState) => ({
@@ -756,9 +744,6 @@ export function Root(props: ToastRootProps) {
             "--toast-height": t.height ? `${t.height}px` : undefined,
           };
         },
-        get children() {
-          return content();
-        },
         onKeyDown: (event: KeyboardEvent) => {
           if (event.key !== "Escape") return;
           if (!ref.current?.contains(document.activeElement)) return;
@@ -788,13 +773,11 @@ export function Root(props: ToastRootProps) {
           realSwipe = false;
           locked = null;
           firstMove = true;
-          stopDrag?.();
-          document.addEventListener("pointerup", swipeEnd);
-          document.addEventListener("pointercancel", swipeEnd);
-          stopDrag = () => {
-            document.removeEventListener("pointerup", swipeEnd);
-            document.removeEventListener("pointercancel", swipeEnd);
-          };
+          dragging?.abort();
+          dragging = new AbortController();
+          const listen = { signal: dragging.signal };
+          document.addEventListener("pointerup", swipeEnd, listen);
+          document.addEventListener("pointercancel", swipeEnd, listen);
           element.setPointerCapture(event.pointerId);
         },
         onPointerMove: swipeMove,
@@ -825,7 +808,6 @@ export type ToastContentProps = Div & BaseProps<ToastContentState>;
 
 export function Content(props: ToastContentProps) {
   const root = useRoot("Content");
-  const content = resolveChildren(props);
   const [element, setElement] = createSignal<HTMLElement>();
   createEffect(element, (node) => {
     if (!node) return;
@@ -851,7 +833,7 @@ export function Content(props: ToastContentProps) {
       return root.visibleIndex() > 0;
     },
   };
-  return renderElement("div", omit(props, "children"), {
+  return renderElement("div", props, {
     state,
     attributes: {
       "data-expanded": (s) => s.expanded,
@@ -859,9 +841,6 @@ export function Content(props: ToastContentProps) {
     },
     props: {
       ref: setElement,
-      get children() {
-        return content();
-      },
     },
   });
 }
@@ -894,11 +873,11 @@ function labelPart(
   const root = useRoot(part === "title" ? "Title" : "Description");
   const fallback = useId(`toast-${part}`);
   const id = () => props.id || fallback;
-  const own = resolveChildren(props);
-  const children = () =>
+  const own = children(() => props.children);
+  const content = () =>
     own() ?? (part === "title" ? root.toast().title : root.toast().description);
   const visible = () => {
-    const value = children();
+    const value = content();
     return (
       value != null &&
       value !== false &&
@@ -928,7 +907,7 @@ function labelPart(
             return id();
           },
           get children() {
-            return children();
+            return content();
           },
         },
       })}
@@ -962,9 +941,9 @@ export type ToastActionProps = Button &
 
 export function Action(props: ToastActionProps) {
   const root = useRoot("Action");
-  const own = resolveChildren(props);
+  const own = children(() => props.children);
   const actionProps = () => root.toast().actionProps ?? {};
-  const children = () => actionProps().children ?? own();
+  const content = () => actionProps().children ?? own();
   const user = mergeProps(
     omit(props, "children", "disabled", "nativeButton"),
     merge(() => omit(actionProps(), "children")),
@@ -981,7 +960,7 @@ export function Action(props: ToastActionProps) {
     },
   };
   return (
-    <Show when={children() != null && children() !== false}>
+    <Show when={content() != null && content() !== false}>
       {renderElement("button", rest, {
         state,
         props: {
@@ -1001,7 +980,7 @@ export function Action(props: ToastActionProps) {
             return button["aria-disabled"];
           },
           get children() {
-            return children();
+            return content();
           },
         },
       })}
@@ -1021,15 +1000,8 @@ export type ToastCloseProps = Button &
 export function Close(props: ToastCloseProps) {
   const store = useStore("Close");
   const root = useRoot("Close");
-  const content = resolveChildren(props);
   const [focused, setFocused] = createSignal(false);
-  const rest = omit(
-    props,
-    "children",
-    "disabled",
-    "nativeButton",
-    ...BUTTON_HANDLERS,
-  );
+  const rest = omit(props, "disabled", "nativeButton", ...BUTTON_HANDLERS);
   const button = buttonProps({
     disabled: () => props.disabled ?? false,
     native: () => props.nativeButton ?? true,
@@ -1058,9 +1030,6 @@ export function Close(props: ToastCloseProps) {
       get "aria-hidden"() {
         return !root.expanded() && !focused() ? "true" : undefined;
       },
-      get children() {
-        return content();
-      },
       onMouseDown: button.onMouseDown,
       onPointerDown: button.onPointerDown,
       onKeyDown: button.onKeyDown,
@@ -1083,7 +1052,13 @@ export namespace Close {
 
 // Positioner, Arrow
 
-type ToastPositionerContext = { side: () => Side; align: () => Align };
+type ToastPositionerContext = {
+  side: () => Side;
+  align: () => Align;
+  arrowStyle: () => JSX.CSSProperties;
+  uncentered: () => boolean;
+  setArrow: (element: HTMLElement | undefined) => void;
+};
 const PositionerContext = createContext<ToastPositionerContext | null>(null);
 
 export type ToastPositionerState = {
@@ -1096,10 +1071,31 @@ export type ToastPositionerProps = Div &
   PositionerOptions & {
     toast: StoreToast<object>;
     anchor?: Element | null;
+    /** Space kept between the toast and the viewport edge before it flips. @default 5 */
     collisionPadding?: number;
+    /** Space kept between the arrow and the toast's edges. @default 5 */
     arrowPadding?: number;
+    /** Keeps the toast shown while its anchor is scrolled out of view. @default false */
     sticky?: boolean;
   };
+
+const ARROW_EDGE: Record<Side, string> = {
+  top: "top",
+  bottom: "bottom",
+  left: "left",
+  right: "right",
+  "inline-start": "inset-inline-start",
+  "inline-end": "inset-inline-end",
+};
+
+const FAR_MARGIN: Record<Side, string> = {
+  top: "margin-top",
+  bottom: "margin-bottom",
+  left: "margin-left",
+  right: "margin-right",
+  "inline-start": "margin-inline-start",
+  "inline-end": "margin-inline-end",
+};
 
 /** Shows an anchored toast as a manual popover next to `anchor`, placed by CSS anchor positioning. */
 export function Positioner(props: ToastPositionerProps) {
@@ -1117,25 +1113,111 @@ export function Positioner(props: ToastPositionerProps) {
     "collisionPadding",
     "arrowPadding",
     "sticky",
-    "children",
   );
   const options = () => props.toast.positionerProps ?? {};
-  const side = () => props.side ?? options().side ?? "top";
-  const align = () => props.align ?? options().align ?? "center";
+  const requestedSide = () => props.side ?? options().side ?? "top";
+  const requestedAlign = () => props.align ?? options().align ?? "center";
   const anchor = () => props.anchor ?? options().anchor ?? null;
   const [element, setElement] = createSignal<HTMLElement>();
+  const [arrow, setArrow] = createSignal<HTMLElement>();
+  const [measured, setMeasured] = createSignal<{
+    side: Side;
+    align: Align;
+    anchorHidden: boolean;
+    arrow: JSX.CSSProperties;
+    uncentered: boolean;
+  }>();
+
+  // The browser flips and shifts the popover, so the placement it chose is read back from layout.
+  const measure = (node: HTMLElement, source: Element) => {
+    if (!node.matches(":popover-open")) return;
+    const a = source.getBoundingClientRect();
+    const p = node.getBoundingClientRect();
+    const physical: Side =
+      p.top >= a.bottom - 1
+        ? "bottom"
+        : p.bottom <= a.top + 1
+          ? "top"
+          : p.left >= a.right - 1
+            ? "right"
+            : "left";
+    const wanted = requestedSide();
+    const logical = wanted === "inline-start" || wanted === "inline-end";
+    const rtl = getComputedStyle(node).direction === "rtl";
+    const side: Side =
+      logical && (physical === "left" || physical === "right")
+        ? (physical === "right") !== rtl
+          ? "inline-end"
+          : "inline-start"
+        : physical;
+    const vertical = physical === "top" || physical === "bottom";
+    const [start, end] = vertical
+      ? [p.left - a.left, p.right - a.right]
+      : [p.top - a.top, p.bottom - a.bottom];
+    // Shifting keeps the alignment, only an inline flip swaps start and end.
+    const wantedAlign = requestedAlign();
+    const flipped = vertical && rtl;
+    const atStart = Math.abs(flipped ? end : start) < 1;
+    const atEnd = Math.abs(flipped ? start : end) < 1;
+    const align: Align =
+      wantedAlign === "start" && atEnd && !atStart
+        ? "end"
+        : wantedAlign === "end" && atStart && !atEnd
+          ? "start"
+          : wantedAlign;
+    const anchorHidden =
+      a.bottom <= 0 ||
+      a.right <= 0 ||
+      a.top >= innerHeight ||
+      a.left >= innerWidth;
+    const arrowElement = arrow();
+    let arrowStyle: JSX.CSSProperties = {};
+    let uncentered = false;
+    if (arrowElement) {
+      const padding = props.arrowPadding ?? options().arrowPadding ?? 5;
+      const size = vertical
+        ? arrowElement.offsetWidth
+        : arrowElement.offsetHeight;
+      const length = vertical ? p.width : p.height;
+      const center = vertical
+        ? a.left + a.width / 2 - p.left - size / 2
+        : a.top + a.height / 2 - p.top - size / 2;
+      const offset = Math.min(
+        Math.max(center, padding),
+        Math.max(padding, length - size - padding),
+      );
+      uncentered = Math.abs(offset - center) > 0.5;
+      arrowStyle = { [vertical ? "left" : "top"]: `${offset}px` };
+    }
+    setMeasured({ side, align, anchorHidden, arrow: arrowStyle, uncentered });
+  };
+
   createEffect(
     () => ({ node: element(), source: anchor() }),
     ({ node, source }) => {
-      if (
-        !node ||
-        !(source instanceof HTMLElement) ||
-        node.matches(":popover-open")
-      )
-        return;
-      node.showPopover({ source });
+      if (!node || !(source instanceof HTMLElement)) return;
+      if (!node.matches(":popover-open")) node.showPopover({ source });
+      let frame = 0;
+      const schedule = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => measure(node, source));
+      };
+      schedule();
+      const observer = new ResizeObserver(schedule);
+      observer.observe(node);
+      observer.observe(source);
+      addEventListener("scroll", schedule, { capture: true, passive: true });
+      addEventListener("resize", schedule, { passive: true });
+      return () => {
+        cancelAnimationFrame(frame);
+        observer.disconnect();
+        removeEventListener("scroll", schedule, { capture: true });
+        removeEventListener("resize", schedule);
+      };
     },
   );
+  const side = () => measured()?.side ?? requestedSide();
+  const align = () => measured()?.align ?? requestedAlign();
   const meta = () => store.metadata().get(props.toast.id);
   const state: ToastPositionerState = {
     get side() {
@@ -1144,53 +1226,65 @@ export function Positioner(props: ToastPositionerProps) {
     get align() {
       return align();
     },
-    anchorHidden: false,
+    get anchorHidden() {
+      return measured()?.anchorHidden ?? false;
+    },
   };
-  const Part = () => {
-    const content = resolveChildren(props);
-    return renderElement("div", rest, {
+  const positionerProps = merge({
+    ref: setElement,
+    popover: "manual",
+    role: "presentation",
+    get "data-starting-style"() {
+      return props.toast.transitionStatus === "starting" ? "" : undefined;
+    },
+    get "data-ending-style"() {
+      return props.toast.transitionStatus === "ending" ? "" : undefined;
+    },
+    get style(): JSX.CSSProperties {
+      const wanted = requestedSide();
+      return {
+        ...positionerStyle({
+          side: wanted,
+          align: requestedAlign(),
+          sideOffset: props.sideOffset ?? options().sideOffset ?? 0,
+          alignOffset: props.alignOffset ?? options().alignOffset ?? 0,
+          collisionAvoidance:
+            props.collisionAvoidance ?? options().collisionAvoidance,
+          positionMethod:
+            props.positionMethod ?? options().positionMethod ?? "absolute",
+        }),
+        // The far margin shrinks the space a placement fits in, fallbacks flip it with the side.
+        [FAR_MARGIN[wanted]]:
+          `${props.collisionPadding ?? options().collisionPadding ?? 5}px`,
+        "position-visibility":
+          (props.sticky ?? options().sticky) ? "always" : "anchor-visible",
+        "--toast-index": String(
+          props.toast.transitionStatus === "ending"
+            ? (meta()?.domIndex ?? -1)
+            : (meta()?.visibleIndex ?? -1),
+        ),
+      };
+    },
+  });
+  const context: ToastPositionerContext = {
+    side,
+    align,
+    arrowStyle: () => measured()?.arrow ?? {},
+    uncentered: () => measured()?.uncentered ?? false,
+    setArrow,
+  };
+  const Part = () =>
+    renderElement("div", rest, {
       state,
       attributes: {
         "data-side": (s) => s.side,
         "data-align": (s) => s.align,
+        "data-anchor-hidden": (s) => s.anchorHidden,
       },
-      props: {
-        ref: setElement,
-        popover: "manual",
-        role: "presentation",
-        get "data-starting-style"() {
-          return props.toast.transitionStatus === "starting" ? "" : undefined;
-        },
-        get "data-ending-style"() {
-          return props.toast.transitionStatus === "ending" ? "" : undefined;
-        },
-        get style(): JSX.CSSProperties {
-          return {
-            ...positionerStyle({
-              side: side(),
-              align: align(),
-              sideOffset: props.sideOffset ?? options().sideOffset ?? 0,
-              alignOffset: props.alignOffset ?? options().alignOffset ?? 0,
-              collisionAvoidance:
-                props.collisionAvoidance ?? options().collisionAvoidance,
-              positionMethod:
-                props.positionMethod ?? options().positionMethod ?? "absolute",
-            }),
-            "--toast-index": String(
-              props.toast.transitionStatus === "ending"
-                ? (meta()?.domIndex ?? -1)
-                : (meta()?.visibleIndex ?? -1),
-            ),
-          };
-        },
-        get children() {
-          return content();
-        },
-      },
+      props: positionerProps,
     });
-  };
   return (
-    <PositionerContext value={{ side, align }}>
+    <PositionerContext value={context}>
       <Part />
     </PositionerContext>
   );
@@ -1201,15 +1295,6 @@ export namespace Positioner {
   export type State = ToastPositionerState;
 }
 
-const ARROW_EDGE: Record<Side, string> = {
-  top: "top",
-  bottom: "bottom",
-  left: "left",
-  right: "right",
-  "inline-start": "inset-inline-start",
-  "inline-end": "inset-inline-end",
-};
-
 export type ToastArrowState = { side: Side; align: Align; uncentered: boolean };
 export type ToastArrowProps = Div & BaseProps<ToastArrowState>;
 
@@ -1219,7 +1304,7 @@ export function Arrow(props: ToastArrowProps) {
     throw new Error(
       "Base UI: ToastPositionerContext is missing. ToastPositioner parts must be placed within <Toast.Positioner>.",
     );
-  const content = resolveChildren(props);
+  onSettled(() => () => positioner.setArrow(undefined));
   const state: ToastArrowState = {
     get side() {
       return positioner.side();
@@ -1227,9 +1312,11 @@ export function Arrow(props: ToastArrowProps) {
     get align() {
       return positioner.align();
     },
-    uncentered: false,
+    get uncentered() {
+      return positioner.uncentered();
+    },
   };
-  return renderElement("div", omit(props, "children"), {
+  return renderElement("div", props, {
     state,
     attributes: {
       "data-side": (s) => s.side,
@@ -1238,18 +1325,22 @@ export function Arrow(props: ToastArrowProps) {
     },
     props: {
       "aria-hidden": "true",
+      ref: positioner.setArrow,
       get style(): JSX.CSSProperties {
         const side = positioner.side();
         const vertical = side === "top" || side === "bottom";
+        const placed = positioner.arrowStyle();
+        const centered = Object.keys(placed).length === 0;
         return {
           position: "absolute",
           [ARROW_EDGE[side]]: "100%",
-          [vertical ? "left" : "top"]: "50%",
-          translate: vertical ? "-50% 0" : "0 -50%",
+          ...(centered
+            ? {
+                [vertical ? "left" : "top"]: "50%",
+                translate: vertical ? "-50% 0" : "0 -50%",
+              }
+            : placed),
         };
-      },
-      get children() {
-        return content();
       },
     },
   });

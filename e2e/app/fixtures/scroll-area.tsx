@@ -1,12 +1,20 @@
-import { For } from "solid-js";
+import { For, createSignal } from "solid-js";
 import { ScrollArea } from "../../../src/scroll-area";
 
 const rows = Array.from({ length: 40 }, (_, index) => `Row ${index + 1}`);
 
 export default function ScrollAreaFixture() {
+  const [threshold, setThreshold] = createSignal(0);
   return (
     <>
-      <ScrollArea.Root id="both" class="scroll-root">
+      <button id="threshold" type="button" onClick={() => setThreshold(5000)}>
+        Threshold
+      </button>
+      <ScrollArea.Root
+        id="both"
+        class="scroll-root"
+        overflowEdgeThreshold={{ yEnd: threshold() }}
+      >
         <ScrollArea.Viewport id="viewport" class="scroll-viewport">
           <ScrollArea.Content id="content">
             <div style={{ width: "600px" }}>

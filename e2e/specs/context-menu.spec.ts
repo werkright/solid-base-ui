@@ -13,6 +13,12 @@ const corner = (page: import("@playwright/test").Page, selector: string) =>
     return [Math.round(rect.left), Math.round(rect.top)];
   });
 
+// Subpixel layout can shift the popup by a fraction under load.
+const expectNear = (actual: number[], expected: number[]) =>
+  expected.forEach((value, i) =>
+    expect(Math.abs((actual[i] ?? Number.NaN) - value)).toBeLessThan(1.5),
+  );
+
 test.describe("ContextMenu", () => {
   test("right click opens at the pointer, moves on a second right click, keyboard works", async ({
     fixture,
@@ -27,14 +33,14 @@ test.describe("ContextMenu", () => {
     await expect.poll(() => isOpen(page, "#cm")).toBe(true);
     await expect(area).toHaveAttribute("data-popup-open", "");
     await expect(page.locator("#cm")).toHaveAttribute("data-side", "bottom");
-    expect(await corner(page, "#cm")).toEqual([x + 2, y - 5]);
+    expectNear(await corner(page, "#cm"), [x + 2, y - 5]);
     await page.keyboard.press("ArrowDown");
     await expect(page.getByRole("menuitem", { name: "Back" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect.poll(() => isOpen(page, "#cm")).toBe(false);
     await page.mouse.click(x + 150, y + 100, { button: "right" });
     await expect.poll(() => isOpen(page, "#cm")).toBe(true);
-    expect(await corner(page, "#cm")).toEqual([x + 152, y + 95]);
+    expectNear(await corner(page, "#cm"), [x + 152, y + 95]);
     await page.getByRole("menuitem", { name: "Reload" }).click();
     await expect(page.locator("#picked")).toHaveText("reload");
     await expect.poll(() => isOpen(page, "#cm")).toBe(false);

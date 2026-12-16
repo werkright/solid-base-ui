@@ -1,10 +1,11 @@
+import type { JSX } from "@solidjs/web";
 import { For, createSignal } from "solid-js";
 import { DirectionProvider } from "../../../src/direction-provider";
 import { Field } from "../../../src/field";
 import { Slider } from "../../../src/slider";
 
-const root = { width: "200px", margin: "16px 0" };
-const control = {
+const root: JSX.CSSProperties = { width: "200px", margin: "16px 0" };
+const control: JSX.CSSProperties = {
   display: "flex",
   "align-items": "center",
   position: "relative",
@@ -12,16 +13,24 @@ const control = {
   "touch-action": "none",
   "user-select": "none",
 };
-const track = { width: "100%", height: "4px", background: "#ddd" };
-const vertical = {
+const track: JSX.CSSProperties = {
+  width: "100%",
+  height: "4px",
+  background: "#ddd",
+};
+const vertical: JSX.CSSProperties = {
   ...control,
   "flex-direction": "column",
   height: "120px",
   width: "20px",
 };
-const verticalTrack = { width: "4px", height: "100%", background: "#ddd" };
-const indicator = { background: "#333" };
-const thumb = {
+const verticalTrack: JSX.CSSProperties = {
+  width: "4px",
+  height: "100%",
+  background: "#ddd",
+};
+const indicator: JSX.CSSProperties = { background: "#333" };
+const thumb: JSX.CSSProperties = {
   width: "16px",
   height: "16px",
   "border-radius": "50%",
@@ -48,7 +57,7 @@ export default function SliderFixture() {
           setCommitted(`${value} ${details.reason}`)
         }
       >
-        <Slider.Label id="single-label">Volume</Slider.Label>
+        <Slider.Label>Volume</Slider.Label>
         <Slider.Value id="single-value" />
         <Slider.Control id="single-control" style={control}>
           <Slider.Track style={track}>

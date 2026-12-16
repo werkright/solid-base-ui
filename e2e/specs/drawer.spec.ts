@@ -1,21 +1,19 @@
 import type { Page } from "@playwright/test";
 import { expect, test as base } from "./fixture";
 
-/** Title ids reach the popup from a client effect, so their presence means hydrated. */
+/** The fixture waits for the load event, after the module script hydrated the page. */
 const test = base.extend<{ hydrated: (name: string) => Promise<Page> }>({
   hydrated: async ({ fixture }, use) => {
-    await use(async (name) => {
-      const page = await fixture(name);
-      await page.waitForFunction(() =>
-        document.querySelector("[aria-labelledby][data-closed]"),
-      );
-      return page;
-    });
+    await use((name) => fixture(name));
   },
 });
 
 const dialogOpen = (page: Page, popup: string) =>
-  page.locator(popup).evaluate((el) => el.closest("dialog")?.open ?? false);
+  page.evaluate(
+    (selector) =>
+      document.querySelector(selector)?.closest("dialog")?.open ?? false,
+    popup,
+  );
 
 const cssVar = (page: Page, selector: string, name: string) =>
   page
@@ -166,5 +164,106 @@ test.describe("Drawer", () => {
     await expect.poll(() => dialogOpen(page, "#nested-popup")).toBe(false);
     expect(await dialogOpen(page, "#popup")).toBe(true);
     await expect(parent).not.toHaveAttribute("data-nested-drawer-open");
+  });
+
+  test("a swipe from the swipe area opens the drawer and the popup follows the finger", async ({
+    hydrated,
+  }) => {
+    const page = await hydrated("drawer");
+    const box = await page.locator("#swipe-area").boundingBox();
+    if (!box) throw new Error("no swipe area");
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let step = 1; step <= 5; step++) {
+      await page.mouse.move(x, y - step * 20);
+      await page.waitForTimeout(30);
+    }
+    await expect.poll(() => dialogOpen(page, "#sa-popup")).toBe(true);
+    const popup = page.locator("#sa-popup");
+    await expect(popup).toHaveAttribute("data-swiping", "");
+    await expect(page.locator("#swipe-area")).toHaveAttribute(
+      "data-swiping",
+      "",
+    );
+    await expect(page.locator("#reason")).toHaveText("swipe");
+    await expect
+      .poll(() => cssVar(page, "#sa-popup", "--drawer-swipe-movement-y"))
+      .toBe("200px");
+    for (let step = 6; step <= 10; step++) {
+      await page.mouse.move(x, y - step * 20);
+      await page.waitForTimeout(30);
+    }
+    expect(await cssVar(page, "#sa-popup", "--drawer-swipe-movement-y")).toBe(
+      "100px",
+    );
+    await page.mouse.up();
+    await expect(popup).not.toHaveAttribute("data-swiping");
+    expect(await cssVar(page, "#sa-popup", "--drawer-swipe-movement-y")).toBe(
+      "0px",
+    );
+    await page.waitForTimeout(300);
+    expect(await dialogOpen(page, "#sa-popup")).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => dialogOpen(page, "#sa-popup")).toBe(false);
+  });
+
+  test("a short swipe from the swipe area closes the drawer again", async ({
+    hydrated,
+  }) => {
+    const page = await hydrated("drawer");
+    const box = await page.locator("#swipe-area").boundingBox();
+    if (!box) throw new Error("no swipe area");
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let step = 1; step <= 4; step++) {
+      await page.mouse.move(x, y - step * 10);
+      await page.waitForTimeout(30);
+    }
+    await expect.poll(() => dialogOpen(page, "#sa-popup")).toBe(true);
+    await page.waitForTimeout(200);
+    await page.mouse.up();
+    await expect.poll(() => dialogOpen(page, "#sa-popup")).toBe(false);
+    await expect(page.locator("#reason")).toHaveText("swipe");
+  });
+
+  test("a close request without Escape (Android back) closes with reason close-watcher", async ({
+    hydrated,
+  }) => {
+    const page = await hydrated("drawer");
+    await open(page, "#trigger", "#popup");
+    await page.evaluate(() =>
+      document
+        .querySelector<HTMLDialogElement>("#popup")
+        ?.closest("dialog")
+        ?.requestClose(),
+    );
+    await expect.poll(() => dialogOpen(page, "#popup")).toBe(false);
+    await expect(page.locator("#reason")).toHaveText("close-watcher");
+  });
+
+  test("VirtualKeyboardProvider sets the keyboard inset on the viewport only while open", async ({
+    hydrated,
+  }) => {
+    const page = await hydrated("drawer");
+    const area = await page.locator("#swipe-area").boundingBox();
+    if (!area) throw new Error("no swipe area");
+    await page.mouse.move(area.x + 50, area.y + 20);
+    await page.mouse.down();
+    for (let step = 1; step <= 10; step++) {
+      await page.mouse.move(area.x + 50, area.y + 20 - step * 30);
+      await page.waitForTimeout(20);
+    }
+    await page.mouse.up();
+    await expect.poll(() => dialogOpen(page, "#sa-popup")).toBe(true);
+    await page.locator("#sa-input").focus();
+    await expect
+      .poll(() => cssVar(page, "#sa-viewport", "--drawer-keyboard-inset"))
+      .toBe("0px");
+    await page.keyboard.press("Escape");
+    await expect.poll(() => dialogOpen(page, "#sa-popup")).toBe(false);
   });
 });

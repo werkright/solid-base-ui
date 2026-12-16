@@ -1,3 +1,5 @@
 node_modules
 test-results
 playwright-report
+# Scratch probes and demos agents create while testing
+zz-*

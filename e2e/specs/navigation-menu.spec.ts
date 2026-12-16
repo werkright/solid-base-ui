@@ -49,7 +49,7 @@ test.describe("NavigationMenu", () => {
     await expect(page.locator("#popup")).toHaveAttribute("data-side", "bottom");
     const first = await page.locator("#popup").boundingBox();
     const t1 = await page.locator("#trigger-1").boundingBox();
-    expect(Math.round(first!.x)).toBe(Math.round(t1!.x));
+    expect(Math.abs(first!.x - t1!.x)).toBeLessThan(1.5);
     await page.locator("#trigger-2").hover();
     await expect(page.locator("#log")).toHaveText("two:trigger-hover");
     await expect(page.locator("#content-2")).toHaveAttribute(

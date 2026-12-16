@@ -1,24 +1,24 @@
 import type { JSX } from "@solidjs/web";
 import {
-  children,
+  Show,
   createEffect,
   createMemo,
   createSignal,
   merge,
   omit,
+  onCleanup,
 } from "solid-js";
 import {
   createPopupStore,
   popupAttributes,
-  popupState,
   positionerAttributes,
-  positionerState,
   positionerStyle,
   type Align,
   type OpenChangeDetails,
   type OpenChangeReason,
   type PopupRootProps,
   type PopupState,
+  type PopupStore,
   type PositionerOptions,
   type PositionerState,
   type Side,
@@ -30,18 +30,23 @@ import {
   type BaseProps,
   type TransitionStatus,
 } from "./render";
-import { eventDetails } from "./state";
+import { createControllable, eventDetails } from "./state";
 
 export type Div = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "style">;
 
 export type ChangeEventDetails = OpenChangeDetails & {
-  /** Base UI keeps the popup mounted until `actions.unmount()`. Here the popup always stays mounted, so this does nothing. */
+  /** Keeps the closing popup mounted until `actionsRef.current.unmount()` runs. */
   preventUnmountOnClose: () => void;
 };
 
 export type Actions = { close: () => void; unmount: () => void };
 
-export type AnchoredRootProps = {
+// Method syntax keeps the parameter bivariant, so typed children accept the untyped payload.
+export type PayloadChildren<Payload> = {
+  bivarianceHack(arg: { payload: Payload | undefined }): JSX.Element;
+}["bivarianceHack"];
+
+export type AnchoredRootProps<Payload = unknown> = {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean, details: ChangeEventDetails) => void;
@@ -49,8 +54,21 @@ export type AnchoredRootProps = {
   actionsRef?: { current: Actions | null };
   triggerId?: string | null;
   defaultTriggerId?: string | null;
-  children?: JSX.Element;
+  children?: JSX.Element | PayloadChildren<Payload>;
 };
+
+/** Root children may be a function of the active trigger's payload. Call it inside JSX. */
+export function withPayload(
+  children: JSX.Element | PayloadChildren<unknown> | undefined,
+  payload: () => unknown,
+): JSX.Element {
+  if (typeof children !== "function") return children;
+  return children({
+    get payload() {
+      return payload();
+    },
+  });
+}
 
 const nextFrame = () =>
   new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -64,10 +82,7 @@ export async function animationsFinished(element: Element) {
   );
 }
 
-/**
- * Base UI's transition status, derived in a memo. Only frame and animation callbacks write, so
- * readers of `open` and the status update in one flush instead of tearing.
- */
+/** Base UI's transition status for a part that opens apart from its popup store. */
 export function createTransition(
   open: () => boolean,
   element: () => Element | undefined,
@@ -96,7 +111,193 @@ export function createTransition(
 }
 
 /**
- * A popup store for Popover, Tooltip and PreviewCard. Tracks the active trigger, the last change
+ * Base UI's `preventUnmountOnClose()` and `actions.unmount()`. The store hides a closing popup
+ * once its animations finish, so an endless empty animation holds it until `unmount` ends it.
+ */
+export function createUnmountHold(element: () => Element | undefined) {
+  let hold: Animation | undefined;
+  const release = () => {
+    hold?.cancel();
+    hold = undefined;
+  };
+  return {
+    prevent: () => {
+      release();
+      hold = element()?.animate([], { duration: 2 ** 31 });
+    },
+    release,
+    unmount: () => {
+      release();
+      for (const animation of element()?.getAnimations({ subtree: true }) ?? [])
+        try {
+          animation.finish();
+        } catch {
+          animation.cancel();
+        }
+    },
+  };
+}
+
+export type HandleApi = {
+  open: (triggerId: string) => void;
+  close: () => void;
+  isOpen: () => boolean;
+};
+
+/**
+ * Connects detached triggers with a root and controls it imperatively. Plain state without
+ * signals, since handles usually live at module scope.
+ */
+export class PopupHandle<Target, Payload = unknown> {
+  declare readonly "~payload"?: Payload;
+  #target: Target | undefined;
+  #api: HandleApi | undefined;
+  #listeners = new Set<(target: Target | undefined) => void>();
+
+  /** The attached root's context. */
+  get target() {
+    return this.#target;
+  }
+
+  attach(target: Target, api: HandleApi) {
+    this.#target = target;
+    this.#api = api;
+    for (const listener of this.#listeners) listener(target);
+    return () => {
+      if (this.#target !== target) return;
+      this.#target = undefined;
+      this.#api = undefined;
+      for (const listener of this.#listeners) listener(undefined);
+    };
+  }
+
+  subscribe(listener: (target: Target | undefined) => void) {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  }
+
+  /** Opens the popup anchored to the trigger with this id. */
+  open(triggerId: string) {
+    this.#api?.open(triggerId);
+  }
+
+  close() {
+    this.#api?.close();
+  }
+
+  get isOpen() {
+    return this.#api?.isOpen() ?? false;
+  }
+}
+
+/** The root a trigger belongs to: the one attached to its handle, else the surrounding one. */
+export function useHandleTarget<Target, Payload>(
+  handle: () => PopupHandle<Target, Payload> | undefined,
+  context: Target | null,
+) {
+  const [attached, setAttached] = createSignal<Target | undefined>(
+    () => handle()?.target,
+    { ownedWrite: true },
+  );
+  createEffect(handle, (current) =>
+    current?.subscribe((next) => setAttached(() => next)),
+  );
+  return () => (handle() ? attached() : (context ?? undefined));
+}
+
+export type TriggerEntry = { element: HTMLElement; payload: () => unknown };
+
+/**
+ * The open state, triggers and payload of one popup, shared by Menu, Popover, Tooltip and
+ * PreviewCard. Several triggers may open it, the active one anchors it and supplies the payload.
+ */
+export function createTriggers(
+  props: { triggerId?: string | null; defaultTriggerId?: string | null },
+  store: () => PopupStore,
+) {
+  const triggers = new Map<string, TriggerEntry>();
+  const [registry, setRegistry] = createSignal(0, { ownedWrite: true });
+  const [activeId, setActiveId] = createControllable<string | null>({
+    value: () => props.triggerId,
+    defaultValue: () => props.defaultTriggerId ?? null,
+  });
+  const [instant, setInstant] = createSignal<string | undefined>();
+  const beforeSwitch: { current: (() => void) | undefined } = {
+    current: undefined,
+  };
+  const activeEntry = () => {
+    registry();
+    const id = activeId();
+    return (
+      (id === null ? undefined : triggers.get(id)) ??
+      triggers.values().next().value
+    );
+  };
+  const contains = (target: Node) =>
+    [...triggers.values()].some((entry) => entry.element.contains(target));
+  return {
+    triggers,
+    activeId,
+    activeEntry,
+    contains,
+    instant,
+    setInstant,
+    beforeSwitch,
+    payload: () => activeEntry()?.payload(),
+    register: (id: string, entry: TriggerEntry) => {
+      triggers.set(id, entry);
+      setRegistry((n) => n + 1);
+      return () => {
+        if (triggers.get(id) === entry) triggers.delete(id);
+        setRegistry((n) => n + 1);
+      };
+    },
+    /** Makes the trigger the anchor before the open state flushes. */
+    activate: (id: string, element: HTMLElement) => {
+      const popup = store();
+      if (popup.trigger() !== element && popup.open()) {
+        beforeSwitch.current?.();
+        setInstant("trigger-change");
+      }
+      setActiveId(id, eventDetails("none"));
+      popup.setTrigger(element);
+    },
+  };
+}
+
+export type Triggers = ReturnType<typeof createTriggers>;
+
+/** Anchors the store to the active trigger, and moves an open popover when it changes. */
+export function followActiveTrigger(store: PopupStore, triggers: Triggers) {
+  createEffect(
+    () => triggers.activeEntry()?.element,
+    (element) => {
+      if (element) store.setTrigger(element);
+    },
+  );
+  let anchored: HTMLElement | undefined;
+  createEffect(
+    () => ({ trigger: store.trigger(), positioner: store.positioner() }),
+    ({ trigger, positioner }) => {
+      const previous = anchored;
+      anchored = trigger;
+      if (
+        !trigger ||
+        !previous ||
+        previous === trigger ||
+        !positioner?.matches(":popover-open")
+      )
+        return;
+      positioner.hidePopover();
+      positioner.showPopover({ source: trigger });
+    },
+  );
+}
+
+/**
+ * A popup store for Popover, Tooltip and PreviewCard. Tracks the triggers, the last change
  * reason and Base UI's `instant` type, and keeps focus where it is for reasons that must not move it.
  */
 export function createAnchoredPopup(
@@ -110,10 +311,10 @@ export function createAnchoredPopup(
   },
 ) {
   const [reason, setReason] = createSignal<OpenChangeReason>("none");
-  const [instant, setInstant] = createSignal<string | undefined>();
-  const [active, setActive] = createSignal<HTMLElement>();
   let openNow = false;
-  let anchor: HTMLElement | undefined;
+  // The core returns focus to the trigger after any close that left focus on the body, which a
+  // focus opened popup must not take as a new focus.
+  let closing = false;
   const rootProps: PopupRootProps = {
     get open() {
       return props.open;
@@ -124,41 +325,46 @@ export function createAnchoredPopup(
     onOpenChange: (next, details) => {
       props.onOpenChange?.(
         next,
-        Object.assign(details, { preventUnmountOnClose: () => {} }),
+        Object.assign(details, { preventUnmountOnClose: hold.prevent }),
       );
       if (details.isCanceled) return;
+      if (next) hold.release();
+      else if (openNow) closing = true;
       openNow = next;
       setReason(details.reason);
-      setInstant(options.instant(next, details.reason));
+      triggers.setInstant(options.instant(next, details.reason));
       if (!next && !options.returnsFocus(details.reason))
         store.setTrigger(undefined);
       options.onChange?.(next, details.reason);
     },
     onOpenChangeComplete: (open) => {
       // Focus stayed put, now anchor again so a controlled reopen has a source.
-      if (!open) closing = false;
-      if (!open && anchor) store.setTrigger(anchor);
+      if (!open) {
+        closing = false;
+        const anchor = triggers.activeEntry()?.element;
+        if (anchor) store.setTrigger(anchor);
+      }
       options.onComplete?.(open);
       props.onOpenChangeComplete?.(open);
     },
   };
-  const store = createPopupStore(rootProps, {
+  const store: PopupStore = createPopupStore(rootProps, {
     dismissible: options.dismissible,
+    isTrigger: (target) => triggers.contains(target),
   });
-  const transition = createTransition(store.open, store.popup);
-  // The core returns focus to the trigger after any close that left focus on the body, which a
-  // focus opened popup must not take as a new focus.
-  let closing = false;
+  const triggers = createTriggers(props, () => store);
+  const hold = createUnmountHold(() => store.popup() ?? store.positioner());
+  followActiveTrigger(store, triggers);
   createEffect(
     () => store.open(),
     (open) => {
-      if (openNow && !open) closing = true;
       openNow = open;
     },
   );
+  const close = (details: OpenChangeDetails) => store.setOpen(false, details);
   const actions: Actions = {
-    close: () => store.setOpen(false, eventDetails("imperative-action")),
-    unmount: () => {},
+    close: () => close(eventDetails("imperative-action")),
+    unmount: hold.unmount,
   };
   createEffect(
     () => props.actionsRef,
@@ -166,31 +372,36 @@ export function createAnchoredPopup(
       if (ref) ref.current = actions;
     },
   );
+  const active = () => triggers.activeEntry()?.element;
+  const open = (
+    id: string | undefined,
+    element: HTMLElement | undefined,
+    details: OpenChangeDetails,
+  ) => {
+    if (id !== undefined && element) triggers.activate(id, element);
+    return store.setOpen(true, details);
+  };
   return {
     store,
-    transition,
+    triggers,
     reason,
-    instant,
+    instant: triggers.instant,
     active,
+    payload: triggers.payload,
     isOpen: () => openNow,
     isClosing: () => closing,
-    /** Opens from `trigger`, which becomes the anchor and the focus return target. */
-    /** Called from each trigger's ref, the first one anchors a popup opened without a trigger. */
-    register: (trigger: HTMLElement) => {
-      if (anchor) return;
-      anchor = trigger;
-      setActive(trigger);
-      store.setTrigger(trigger);
+    open,
+    close,
+    /** For a handle: opens from the registered trigger with this id. */
+    openTrigger: (id: string, reasonEvent?: Event) => {
+      const entry = triggers.triggers.get(id);
+      if (!entry) throw new Error(`Base UI: no trigger with id "${id}".`);
+      open(
+        id,
+        entry.element,
+        eventDetails("imperative-action", reasonEvent, entry.element),
+      );
     },
-    open: (trigger: HTMLElement | undefined, details: OpenChangeDetails) => {
-      if (trigger) {
-        anchor = trigger;
-        setActive(trigger);
-        store.setTrigger(trigger);
-      }
-      return store.setOpen(true, details);
-    },
-    close: (details: OpenChangeDetails) => store.setOpen(false, details),
     openedBy: (element: Element | undefined) =>
       store.open() && element !== undefined && active() === element,
   };
@@ -198,28 +409,64 @@ export function createAnchoredPopup(
 
 export type AnchoredPopup = ReturnType<typeof createAnchoredPopup>;
 
-/**
- * renderElement with children resolved once. A merged prop read tracks every function source,
- * so without this a state attribute change re-runs the children getter and rebuilds the subtree.
- */
-export function renderPart<State>(
-  tag: string,
-  props: BaseProps<State> & { children?: JSX.Element },
-  options: Parameters<typeof renderElement<State>>[2],
+/** Registers a trigger element under its id with the popup the accessor resolves to. */
+export function useTriggerRegistration(
+  target: () => Triggers | undefined,
+  id: () => string,
+  element: () => HTMLElement | undefined,
+  payload: () => unknown,
 ) {
-  if (!("children" in props)) return renderElement(tag, props, options);
-  const resolved = children(() => props.children);
-  const own = merge(omit(props, "children"), {
-    get children() {
-      return resolved();
+  createEffect(
+    () => ({ triggers: target(), element: element(), id: id() }),
+    (entry) => {
+      if (!entry.triggers || !entry.element) return;
+      return entry.triggers.register(entry.id, {
+        element: entry.element,
+        payload,
+      });
     },
-  });
-  return renderElement(tag, own, options);
+  );
 }
 
-/** Like a spread, but keeps getters of `extra` lazy so reactive props stay reactive. */
-export const withGetters = <T extends object>(base: T, extra: object): T =>
-  Object.defineProperties(base, Object.getOwnPropertyDescriptors(extra));
+const hiddenBy = new WeakMap<Element, number>();
+
+/**
+ * Hides everything outside `inside` from assistive tech while a modal popup is open, like
+ * Base UI's markOthers. Counted, so nested modals restore the page correctly.
+ */
+export function hideOthers(inside: Element[]): () => void {
+  const keep = new Set<Node>();
+  for (const element of inside) {
+    let node: Node | null = element;
+    while (node && !keep.has(node)) {
+      keep.add(node);
+      node = node.parentNode;
+    }
+  }
+  const marked: Element[] = [];
+  const walk = (parent: Element) => {
+    for (const child of parent.children) {
+      if (inside.includes(child) || child.localName === "script") continue;
+      if (keep.has(child)) {
+        walk(child);
+        continue;
+      }
+      const count = hiddenBy.get(child) ?? 0;
+      if (count === 0 && child.getAttribute("aria-hidden") === "true") continue;
+      hiddenBy.set(child, count + 1);
+      if (count === 0) child.setAttribute("aria-hidden", "true");
+      marked.push(child);
+    }
+  };
+  walk(document.body);
+  return () => {
+    for (const element of marked) {
+      const count = (hiddenBy.get(element) ?? 1) - 1;
+      hiddenBy.set(element, count);
+      if (count === 0) element.removeAttribute("aria-hidden");
+    }
+  };
+}
 
 // Positioner
 
@@ -237,7 +484,7 @@ export type AnchoredPositionerProps = Div &
     disableAnchorTracking?: boolean;
   };
 
-const positionerKeys = [
+export const positionerKeys = [
   "side",
   "sideOffset",
   "align",
@@ -274,48 +521,53 @@ export function anchoredStyle(
   return style;
 }
 
+type InstantSource = {
+  store: PopupStore;
+  instant: () => string | undefined;
+};
+
 export function renderPositioner(
-  popup: AnchoredPopup,
+  popup: InstantSource,
   props: AnchoredPositionerProps,
   defaultSide: Side,
   internal: Record<string, unknown> = {},
 ) {
   const store = popup.store;
   const rest = omit(props, ...positionerKeys);
-  const base = positionerState(store);
   const state: AnchoredPositionerState = {
     get open() {
-      return base.open;
+      return store.open();
     },
     get side() {
-      return base.side;
+      return store.side();
     },
     get align() {
-      return base.align;
+      return store.align();
     },
     anchorHidden: false,
     get instant() {
       return popup.instant();
     },
   };
-  return renderPart("div", rest, {
+  const own = merge(
+    {
+      id: store.id,
+      popover: "manual",
+      role: "presentation",
+      ref: store.setPositioner,
+      get style() {
+        return anchoredStyle(props, defaultSide);
+      },
+    },
+    internal,
+  );
+  return renderElement("div", rest, {
     state,
     attributes: {
       ...positionerAttributes,
       "data-instant": (s) => s.instant,
     },
-    props: withGetters(
-      {
-        id: store.id,
-        popover: "manual",
-        role: "presentation",
-        ref: store.setPositioner,
-        get style() {
-          return anchoredStyle(props, defaultSide);
-        },
-      },
-      internal,
-    ),
+    props: own,
   });
 }
 
@@ -323,20 +575,20 @@ export function renderPositioner(
 
 export type AnchoredPopupState = PopupState & { instant: string | undefined };
 
-export function anchoredPopupState(popup: AnchoredPopup): AnchoredPopupState {
-  const base = popupState(popup.store);
+export function anchoredPopupState(popup: InstantSource): AnchoredPopupState {
+  const store = popup.store;
   return {
     get open() {
-      return base.open;
+      return store.open();
     },
     get side() {
-      return base.side;
+      return store.side();
     },
     get align() {
-      return base.align;
+      return store.align();
     },
     get transitionStatus() {
-      return popup.transition.status();
+      return store.transitionStatus();
     },
     get instant() {
       return popup.instant();
@@ -345,12 +597,12 @@ export function anchoredPopupState(popup: AnchoredPopup): AnchoredPopupState {
 }
 
 export function renderBackdrop(
-  popup: AnchoredPopup,
+  popup: InstantSource,
   props: Div & BaseProps<PopupState>,
 ) {
-  const state = anchoredPopupState(popup);
-  return renderPart("div", props, {
-    state,
+  const store = popup.store;
+  return renderElement("div", props, {
+    state: anchoredPopupState(popup),
     attributes: {
       ...openAttributes<PopupState>(),
       ...transitionAttributes<PopupState>(),
@@ -358,7 +610,7 @@ export function renderBackdrop(
     props: {
       role: "presentation",
       get hidden() {
-        return !popup.transition.mounted();
+        return !store.mounted();
       },
       style: { position: "fixed", inset: "0" },
     },
@@ -366,24 +618,25 @@ export function renderBackdrop(
 }
 
 export function renderPopup(
-  popup: AnchoredPopup,
+  popup: InstantSource,
   props: Div & BaseProps<AnchoredPopupState>,
   internal: Record<string, unknown> = {},
 ) {
-  return renderPart("div", props, {
+  const own = merge(
+    {
+      id: `${popup.store.id}-popup`,
+      tabindex: -1,
+      ref: popup.store.setPopup,
+    },
+    internal,
+  );
+  return renderElement("div", props, {
     state: anchoredPopupState(popup),
     attributes: {
       ...popupAttributes,
       "data-instant": (s: AnchoredPopupState) => s.instant,
     },
-    props: withGetters(
-      {
-        id: `${popup.store.id}-popup`,
-        tabindex: -1,
-        ref: popup.store.setPopup,
-      },
-      internal,
-    ),
+    props: own,
   });
 }
 
@@ -397,10 +650,9 @@ export type ArrowState = {
 };
 
 export function renderArrow(
-  popup: AnchoredPopup,
+  store: PopupStore,
   props: Div & BaseProps<ArrowState>,
 ) {
-  const store = popup.store;
   const state: ArrowState = {
     get open() {
       return store.open();
@@ -413,7 +665,7 @@ export function renderArrow(
     },
     uncentered: false,
   };
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state,
     attributes: {
       ...openAttributes<ArrowState>(),
@@ -438,36 +690,150 @@ export type ViewportState = {
   instant: string | undefined;
 };
 
-/** Base UI animates between the contents of several triggers. One anchor per open popup here, so the current content stays put. */
-export function renderViewport(
-  popup: AnchoredPopup,
-  props: Div & BaseProps<ViewportState>,
-) {
-  const rest = omit(props, "children");
-  const state: ViewportState = {
-    activationDirection: undefined,
-    transitioning: false,
-    get instant() {
-      return popup.instant();
-    },
-  };
-  const inner = <div data-current="">{props.children}</div>;
-  return renderElement("div", rest, {
-    state,
-    attributes: { "data-instant": (s) => s.instant },
-    props: { children: inner },
-  });
-}
+type Size = { width: number; height: number };
 
-export type PortalProps = Div & {
-  container?: unknown;
-  keepMounted?: boolean;
-  children?: JSX.Element;
+const towards = (value: number, positive: string, negative: string) =>
+  value > 5 ? positive : value < -5 ? negative : "";
+
+const setSize = (element: HTMLElement, prefix: string, size: Size | "auto") => {
+  element.style.setProperty(
+    `--${prefix}-width`,
+    size === "auto" ? "auto" : `${size.width}px`,
+  );
+  element.style.setProperty(
+    `--${prefix}-height`,
+    size === "auto" ? "auto" : `${size.height}px`,
+  );
 };
 
-/** The positioner is a top layer popover, so the portal only passes its children through. */
-export function Portal(props: PortalProps) {
-  return <>{props.children}</>;
+/**
+ * Animates between the contents of several triggers: keeps a snapshot of the previous content
+ * while the new one animates in, and resizes the popup from the old size to the new one through
+ * `--popup-width` and `--popup-height`.
+ */
+export function renderViewport(
+  source: InstantSource & { triggers: Triggers },
+  props: Div & BaseProps<ViewportState>,
+) {
+  const store = source.store;
+  const rest = omit(props, "children");
+  const [previous, setPrevious] = createSignal<{ nodes: Node[] } & Size>();
+  const [direction, setDirection] = createSignal<string>();
+  const [starting, setStarting] = createSignal(false);
+  let current: HTMLDivElement | undefined;
+  let snapshot: ({ nodes: Node[]; from: Element } & Size) | undefined;
+  source.triggers.beforeSwitch.current = () => {
+    const from = store.trigger();
+    const popup = store.popup();
+    if (!current || !from || !store.open()) return;
+    snapshot = {
+      nodes: [...current.childNodes].map((node) => node.cloneNode(true)),
+      from,
+      width: popup?.offsetWidth ?? 0,
+      height: popup?.offsetHeight ?? 0,
+    };
+  };
+  onCleanup(() => (source.triggers.beforeSwitch.current = undefined));
+  // Each open starts from the content's own size.
+  createEffect(
+    () => (store.open() ? store.popup() : undefined),
+    (popup) => {
+      if (popup) setSize(popup, "popup", "auto");
+    },
+  );
+  let token = 0;
+  createEffect(
+    () => ({
+      trigger: store.trigger(),
+      popup: store.popup(),
+      positioner: store.positioner(),
+    }),
+    ({ trigger, popup, positioner }) => {
+      const taken = snapshot;
+      snapshot = undefined;
+      if (!taken || !trigger || taken.from === trigger) return;
+      const a = taken.from.getBoundingClientRect();
+      const b = trigger.getBoundingClientRect();
+      setDirection(
+        `${towards(b.left + b.width / 2 - (a.left + a.width / 2), "right", "left")} ${towards(b.top + b.height / 2 - (a.top + a.height / 2), "down", "up")}`.trim(),
+      );
+      setPrevious(taken);
+      setStarting(true);
+      const mine = ++token;
+      let next: Size | undefined;
+      if (popup) {
+        setSize(popup, "popup", "auto");
+        next = { width: popup.offsetWidth, height: popup.offsetHeight };
+        setSize(popup, "popup", taken);
+        if (positioner) setSize(positioner, "positioner", next);
+      }
+      requestAnimationFrame(() => {
+        if (mine !== token) return;
+        setStarting(false);
+        if (popup && next) setSize(popup, "popup", next);
+        requestAnimationFrame(() => {
+          void Promise.all(
+            [
+              ...(current?.getAnimations({ subtree: true }) ?? []),
+              ...(popup?.getAnimations() ?? []),
+            ].map((animation) => animation.finished.catch(() => {})),
+          ).then(() => {
+            if (mine !== token) return;
+            setPrevious(undefined);
+            if (popup) setSize(popup, "popup", "auto");
+          });
+        });
+      });
+    },
+  );
+  const state: ViewportState = {
+    get activationDirection() {
+      return direction();
+    },
+    get transitioning() {
+      return previous() !== undefined;
+    },
+    get instant() {
+      return source.instant();
+    },
+  };
+  const children = (
+    <>
+      <Show when={previous()}>
+        {(shot) => (
+          <div
+            data-previous=""
+            inert
+            data-ending-style={starting() ? undefined : ""}
+            ref={(node) => node.replaceChildren(...shot().nodes)}
+            style={{
+              position: "absolute",
+              "--popup-width": `${shot().width}px`,
+              "--popup-height": `${shot().height}px`,
+            }}
+          />
+        )}
+      </Show>
+      <div
+        data-current=""
+        data-starting-style={
+          previous() !== undefined && starting() ? "" : undefined
+        }
+        ref={(node) => (current = node)}
+      >
+        {props.children}
+      </div>
+    </>
+  );
+  return renderElement("div", rest, {
+    state,
+    attributes: {
+      "data-activation-direction": (s) => s.activationDirection,
+      "data-transitioning": (s) => s.transitioning,
+      "data-instant": (s) => s.instant,
+    },
+    props: { children },
+  });
 }
 
 /** Interaction type of the event that opened or closed a popup, like Base UI's `InteractionType`. */

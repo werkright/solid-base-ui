@@ -1,4 +1,4 @@
-import type { JSX } from "@solidjs/web";
+import { isServer, type JSX } from "@solidjs/web";
 import {
   createContext,
   createEffect,
@@ -11,8 +11,7 @@ import {
   useContext,
 } from "solid-js";
 import { useDirection } from "../direction-provider/parts";
-import { resolveChildren } from "../internals/children";
-import { registerLabel } from "../internals/label";
+import { useRegisteredLabelId } from "../internals/label";
 import { fieldAttributes, useField, type FieldState } from "../internals/field";
 import {
   clamp,
@@ -227,7 +226,6 @@ export function Root<Value extends SliderValue = SliderValue>(
     "thumbAlignment",
     "thumbCollisionBehavior",
     "aria-labelledby",
-    "children",
   );
   const fallbackId = useId("slider");
   const id = () => props.id || fallbackId;
@@ -420,16 +418,12 @@ export function Root<Value extends SliderValue = SliderValue>(
 
   // Children resolve below the provider, so parts find the context.
   const Part = () => {
-    const content = resolveChildren(props);
     return renderElement("div", rest, {
       state,
       attributes,
       props: {
         ref: setRoot,
         role: "group",
-        get children() {
-          return content();
-        },
         get id() {
           return id();
         },
@@ -462,17 +456,13 @@ export type SliderLabelProps = Omit<Div, "id"> & BaseProps<SliderRootState>;
 
 export function Label(props: SliderLabelProps) {
   const slider = useSlider("Label");
-  const content = resolveChildren(props);
-  registerLabel(slider.rootLabelId, slider.setLabelId);
-  return renderElement("div", omit(props, "children"), {
+  useRegisteredLabelId(slider.rootLabelId, slider.setLabelId);
+  return renderElement("div", props, {
     state: slider.state,
     attributes,
     props: {
       get id() {
         return slider.rootLabelId();
-      },
-      get children() {
-        return content();
       },
       onPointerDown: (event: PointerEvent) => event.preventDefault(),
       onClick: (event: MouseEvent) => {
@@ -512,7 +502,6 @@ const midpoint = (element: Element, vertical: boolean) => {
 
 export function Control(props: SliderControlProps) {
   const slider = useSlider("Control");
-  const content = resolveChildren(props);
   let element: HTMLElement | undefined;
   let moves = 0;
   let insetOffset = 0;
@@ -639,18 +628,15 @@ export function Control(props: SliderControlProps) {
     stop();
   }
 
-  onCleanup(stop);
+  if (!isServer) onCleanup(stop);
   createEffect(slider.disabled, (disabled) => {
     if (disabled) stop();
   });
 
-  return renderElement("div", omit(props, "children"), {
+  return renderElement("div", props, {
     state: slider.state,
     attributes,
     props: {
-      get children() {
-        return content();
-      },
       ref: (node: HTMLElement) => {
         element = node;
         slider.setControl(node);
@@ -752,15 +738,11 @@ export type SliderTrackProps = Div & BaseProps<SliderRootState>;
 
 export function Track(props: SliderTrackProps) {
   const slider = useSlider("Track");
-  const content = resolveChildren(props);
-  return renderElement("div", omit(props, "children"), {
+  return renderElement("div", props, {
     state: slider.state,
     attributes,
     props: {
       style: { position: "relative" },
-      get children() {
-        return content();
-      },
     },
   });
 }
@@ -782,14 +764,10 @@ const edgePosition = (percent: number, thumbSize: number) =>
 
 export function Indicator(props: SliderIndicatorProps) {
   const slider = useSlider("Indicator");
-  const content = resolveChildren(props);
-  return renderElement("div", omit(props, "children"), {
+  return renderElement("div", props, {
     state: slider.state,
     attributes,
     props: {
-      get children() {
-        return content();
-      },
       get style(): JSX.CSSProperties {
         const vertical = slider.vertical();
         const values = slider.values();

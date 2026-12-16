@@ -52,13 +52,47 @@ export type HoverIntentOptions = {
   floating: () => Element | undefined;
   onOpen: (event: PointerEvent) => void;
   onClose: (event: PointerEvent) => void;
+  /**
+   * While the pointer travels from the reference to the open popup, everything in this scope
+   * but the two ignores the pointer, so it never opens a sibling on the way. Like Base UI's
+   * `safePolygon({ blockPointerEvents })`.
+   */
+  blockScope?: () => HTMLElement | undefined;
 };
+
+const blockers = new WeakMap<HTMLElement, () => void>();
+
+function blockPointer(
+  scope: HTMLElement,
+  reference: Element,
+  floating: Element,
+) {
+  blockers.get(scope)?.();
+  const styled = [scope, reference, floating].filter(
+    (element) => element instanceof HTMLElement,
+  );
+  scope.style.pointerEvents = "none";
+  for (const element of styled.slice(1)) element.style.pointerEvents = "auto";
+  const clear = () => {
+    if (blockers.get(scope) !== clear) return;
+    blockers.delete(scope);
+    for (const element of styled)
+      element.style.removeProperty("pointer-events");
+  };
+  blockers.set(scope, clear);
+  return clear;
+}
 
 /** Mouse hover open and close with delays, like floating-ui's useHover with a safe area. */
 export function createHoverIntent(options: HoverIntentOptions) {
   let openTimer = 0;
   let closeTimer = 0;
   let tracking: ((event: PointerEvent) => void) | undefined;
+  let unblock: (() => void) | undefined;
+  const release = () => {
+    unblock?.();
+    unblock = undefined;
+  };
 
   const stopTracking = () => {
     if (tracking) document.removeEventListener("pointermove", tracking);
@@ -73,6 +107,7 @@ export function createHoverIntent(options: HoverIntentOptions) {
     clearTimeout(openTimer);
     openTimer = 0;
     cancelClose();
+    release();
   };
   const scheduleClose = (event: PointerEvent) => {
     stopTracking();
@@ -88,21 +123,35 @@ export function createHoverIntent(options: HoverIntentOptions) {
   const leave = (event: PointerEvent) => {
     clearTimeout(openTimer);
     openTimer = 0;
-    if (event.pointerType === "touch" || !options.isOpen()) return;
-    if (!(options.closable?.() ?? true)) return;
+    if (event.pointerType === "touch" || !options.isOpen()) return release();
+    const closable = () => options.closable?.() ?? true;
     const reference = options.reference();
     const floating = options.floating();
-    if (!reference || !floating) return scheduleClose(event);
+    if (!reference || !floating) {
+      release();
+      if (closable()) scheduleClose(event);
+      return;
+    }
     stopTracking();
     const check = (move: PointerEvent) => {
-      if (!inSafeArea(reference, floating, move.clientX, move.clientY))
-        scheduleClose(move);
+      if (inSafeArea(reference, floating, move.clientX, move.clientY)) return;
+      release();
+      if (closable()) scheduleClose(move);
+      else stopTracking();
     };
     tracking = check;
     document.addEventListener("pointermove", check);
     check(event);
   };
   onCleanup(cancel);
+  const block = () => {
+    const scope = options.blockScope?.();
+    const reference = options.reference();
+    const floating = options.floating();
+    if (!scope || !reference || !floating) return;
+    release();
+    unblock = blockPointer(scope, reference, floating);
+  };
 
   return {
     cancel,
@@ -110,6 +159,7 @@ export function createHoverIntent(options: HoverIntentOptions) {
       onPointerEnter: (event: PointerEvent) => {
         if (event.pointerType === "touch" || !options.enabled()) return;
         cancelClose();
+        block();
         if (options.isOpen()) return;
         clearTimeout(openTimer);
         const delay = options.delay();
@@ -124,7 +174,9 @@ export function createHoverIntent(options: HoverIntentOptions) {
     },
     floating: {
       onPointerEnter: (event: PointerEvent) => {
-        if (event.pointerType !== "touch") cancelClose();
+        if (event.pointerType === "touch") return;
+        cancelClose();
+        release();
       },
       onPointerLeave: leave,
     },

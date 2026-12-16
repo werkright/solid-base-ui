@@ -1,12 +1,12 @@
-import { isServer, type JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import {
   For,
   Show,
-  children as resolveChildren,
   createContext,
   createEffect,
   createMemo,
   createSignal,
+  flush,
   merge,
   omit,
   onCleanup,
@@ -34,6 +34,7 @@ import {
   type Side,
 } from "../internals/popup";
 import {
+  mergeProps,
   openAttributes,
   renderElement,
   transitionAttributes,
@@ -46,7 +47,18 @@ import {
   useId,
   type ChangeEventDetails as BaseChangeEventDetails,
 } from "../internals/state";
-import { alignWithTrigger, clearAlignment } from "./align";
+import {
+  VISUALLY_HIDDEN,
+  VISUALLY_HIDDEN_INPUT,
+  applyFinalFocus,
+  cutoutClipPath,
+  interactionType,
+  type Closing,
+  type FocusTarget,
+  type InteractionType,
+} from "../internals/listbox";
+import { createTransitionStatus } from "../internals/transition";
+import { alignWithTrigger, clearAlignment, growAligned } from "./align";
 import {
   equalItems,
   hasNullItemLabel,
@@ -76,7 +88,13 @@ export type SelectChangeEventReason =
 export type SelectChangeEventDetails =
   BaseChangeEventDetails<SelectChangeEventReason>;
 
-type OpenMethod = "mouse" | "touch" | "pen" | "keyboard";
+type OpenMethod = InteractionType;
+type FinalFocus = FocusTarget;
+
+export type SelectOpenChangeEventDetails = OpenChangeDetails & {
+  /** Keeps the popup mounted after closing until `actionsRef.current.unmount()` is called. */
+  preventUnmountOnClose: () => void;
+};
 type PopupSide = Side | "none";
 
 type ItemRecord = {
@@ -116,7 +134,14 @@ type SelectContext = {
   openFocus: { current: "auto" | "first" | "last" };
   aligned: () => boolean;
   /** Set by the Positioner, so the root can derive the aligned mode without relaying it. */
-  setAlignPreference: (preference: () => boolean) => void;
+  setAlignPreference: (preference: boolean) => void;
+  modal: () => boolean;
+  /** Base UI mounts the portal on the first trigger focus, so closed typeahead finds the items. */
+  forceMount: () => boolean;
+  mountItems: () => void;
+  finalFocus: { current: FinalFocus };
+  /** Aligned placement of the current open, grown while the list scrolls until it is maxed. */
+  alignment: { placed: boolean; maxed: boolean };
   setFallback: (fallback: boolean) => void;
   side: () => PopupSide;
   registry: Map<Element, ItemRecord>;
@@ -131,6 +156,7 @@ type SelectContext = {
   arrowUp: () => boolean;
   arrowDown: () => boolean;
   updateArrows: (scroller?: HTMLElement) => void;
+  handleScroll: (scroller: HTMLElement) => void;
   arrowCount: () => number;
   setArrowCount: (update: (count: number) => number) => void;
 };
@@ -155,93 +181,12 @@ const NO_FIELD: FieldState = {
   focused: false,
 };
 
-const VISUALLY_HIDDEN: JSX.CSSProperties = {
-  "clip-path": "inset(50%)",
-  overflow: "hidden",
-  "white-space": "nowrap",
-  border: "0",
-  padding: "0",
-  width: "1px",
-  height: "1px",
-  margin: "0",
-  position: "fixed",
-  top: "0",
-  left: "0",
-};
-const VISUALLY_HIDDEN_INPUT: JSX.CSSProperties = {
-  ...VISUALLY_HIDDEN,
-  margin: "-1px",
-  position: "absolute",
-  top: undefined,
-  left: undefined,
-};
 const LIST_STYLES: JSX.CSSProperties = {
   position: "relative",
   "max-height": "100%",
   "overflow-x": "hidden",
   "overflow-y": "auto",
 };
-
-/**
- * Every prop lookup through the core's merged props also reads its memo backed sources, so the
- * element re-reads `children` on any state change. Memoized children keep the same nodes.
- */
-function renderPart<State>(
-  tag: string,
-  own: BaseProps<State> & { children?: JSX.Element },
-  options: Parameters<typeof renderElement<State>>[2],
-): JSX.Element {
-  // `render={<Icon />}` arrives as a zero argument accessor, which the core would call as a render function.
-  const element = resolveChildren(() => {
-    const render = own.render;
-    if (isServer || typeof render !== "function" || render.length !== 0)
-      return undefined;
-    const node: unknown = Reflect.apply(render, undefined, []);
-    return node instanceof Node ? node : undefined;
-  });
-  const fixed = merge(own, {
-    get render() {
-      const node = element();
-      return !isServer && node instanceof Element ? node : own.render;
-    },
-  });
-  if (!("children" in own)) return renderElement(tag, fixed, options);
-  const kids = resolveChildren(() => own.children);
-  return renderElement(
-    tag,
-    merge(fixed, {
-      get children() {
-        return kids();
-      },
-    }),
-    options,
-  );
-}
-
-/**
- * One plain object with the button's props and the part's own, the part's handlers running after
- * the button's (which call the user's while enabled). A plain object, not a merge view, so changing
- * values never make the element re-read its children.
- */
-function withButton(
-  button: object,
-  disabled: () => boolean,
-  own: Record<string, unknown>,
-): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-  Object.defineProperties(result, Object.getOwnPropertyDescriptors(button));
-  Object.defineProperties(result, Object.getOwnPropertyDescriptors(own));
-  for (const key of BUTTON_HANDLERS) {
-    const first: unknown = Reflect.get(button, key);
-    const second: unknown = Reflect.get(own, key);
-    if (typeof first !== "function" || typeof second !== "function") continue;
-    result[key] = (event: Event) => {
-      first(event);
-      if (!disabled()) second(event);
-    };
-  }
-  return result;
-}
 
 // Root
 
@@ -276,7 +221,7 @@ export type RootProps<
   highlightItemOnHover?: boolean;
   open?: boolean;
   defaultOpen?: boolean;
-  onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
+  onOpenChange?: (open: boolean, details: SelectOpenChangeEventDetails) => void;
   onOpenChangeComplete?: (open: boolean) => void;
   value?: InputValue<Value, Multiple> | null;
   defaultValue?: InputValue<Value, Multiple> | null;
@@ -316,23 +261,38 @@ export function Root(props: AnyRootProps): JSX.Element {
   const disabled = () =>
     (field?.disabled() ?? false) || (props.disabled ?? false);
   const name = () => field?.name() ?? props.name;
-  const labelFn = (): Stringify =>
-    typeof props.itemToStringLabel === "function"
-      ? (item) => String(call(props.itemToStringLabel, item) ?? "")
+  const labelFn = (): Stringify => {
+    const format = props.itemToStringLabel;
+    return typeof format === "function"
+      ? (item) => String(call(format, item) ?? "")
       : undefined;
+  };
   const toLabel = (value: unknown) => stringifyAsLabel(value, labelFn());
-  const toValue = (value: unknown) =>
-    typeof props.itemToStringValue === "function"
-      ? stringifyAsValue(value, (item) =>
-          String(call(props.itemToStringValue, item) ?? ""),
-        )
-      : stringifyAsValue(value, undefined);
-  const equal = (itemValue: unknown, value: unknown) =>
-    equalItems(itemValue, value, (a, b) =>
-      typeof props.isItemEqualToValue === "function"
-        ? Boolean(props.isItemEqualToValue(a, b))
+  const toValue = (value: unknown) => {
+    const format = props.itemToStringValue;
+    return stringifyAsValue(
+      value,
+      typeof format === "function"
+        ? (item) => String(call(format, item) ?? "")
+        : undefined,
+    );
+  };
+  const equal = (itemValue: unknown, value: unknown) => {
+    const compare = props.isItemEqualToValue;
+    return equalItems(itemValue, value, (a, b) =>
+      typeof compare === "function"
+        ? Boolean(call(compare, a, b))
         : Object.is(a, b),
     );
+  };
+  const modal = () => props.modal ?? true;
+  // Set from the close request, applied once the popup finished closing.
+  const closing: Closing = {
+    hold: undefined,
+    type: "mouse",
+    hadFocus: false,
+  };
+  const finalFocus: { current: FinalFocus } = { current: undefined };
 
   const store = createPopupStore({
     get open() {
@@ -341,9 +301,21 @@ export function Root(props: AnyRootProps): JSX.Element {
     get defaultOpen() {
       return props.defaultOpen;
     },
-    onOpenChange: (open, details) => {
+    onOpenChange: (open, base) => {
+      let prevented = false;
+      const details: SelectOpenChangeEventDetails = Object.assign(base, {
+        preventUnmountOnClose: () => (prevented = true),
+      });
       props.onOpenChange?.(open, details);
-      if (open || details.isCanceled || !field) return;
+      if (open || details.isCanceled) return;
+      const popup = store.popup();
+      closing.type = interactionType(details.event);
+      closing.hadFocus = Boolean(popup?.contains(document.activeElement));
+      if (prevented && popup)
+        closing.hold = popup.animate([], {
+          duration: Number.POSITIVE_INFINITY,
+        });
+      if (!field) return;
       if (
         details.reason === "focus-out" ||
         details.reason === "outside-press"
@@ -353,7 +325,13 @@ export function Root(props: AnyRootProps): JSX.Element {
         if (field.validationMode() === "onBlur") field.validate();
       }
     },
-    onOpenChangeComplete: (open) => props.onOpenChangeComplete?.(open),
+    onOpenChangeComplete: (open) => {
+      if (!open) {
+        closing.hold = undefined;
+        applyFinalFocus(finalFocus.current, closing, store.trigger());
+      }
+      props.onOpenChangeComplete?.(open);
+    },
   });
 
   const [value, setValueRaw] = createControllable<
@@ -387,12 +365,11 @@ export function Root(props: AnyRootProps): JSX.Element {
   const [list, setList] = createSignal<HTMLElement>();
   const [openMethod, setOpenMethod] = createSignal<OpenMethod>();
   const [fallback, setFallback] = createSignal(false);
-  const [alignPreference, setAlignPreference] = createSignal<() => boolean>(
-    () => () => true,
-  );
+  const [alignPreference, setAlignPreference] = createSignal(true);
+  const [forceMount, setForceMount] = createSignal(false);
   // Not derived from `open`, so the aligned placement survives the exit animation.
   const aligned = createMemo(
-    () => alignPreference()() && openMethod() !== "touch" && !fallback(),
+    () => alignPreference() && openMethod() !== "touch" && !fallback(),
   );
   const [arrowUp, setArrowUp] = createSignal(false);
   const [arrowDown, setArrowDown] = createSignal(false);
@@ -459,7 +436,12 @@ export function Root(props: AnyRootProps): JSX.Element {
     },
     openFocus: { current: "auto" },
     aligned,
-    setAlignPreference: (preference) => setAlignPreference(() => preference),
+    setAlignPreference: (preference) => setAlignPreference(preference),
+    modal,
+    forceMount,
+    mountItems: () => setForceMount(true),
+    finalFocus,
+    alignment: { placed: false, maxed: false },
     setFallback: (next) => setFallback(next),
     side: () => (aligned() ? "none" : store.side()),
     registry,
@@ -505,6 +487,20 @@ export function Root(props: AnyRootProps): JSX.Element {
       setArrowUp(scroller.scrollTop > 1);
       setArrowDown(scroller.scrollTop < max - 1);
     },
+    handleScroll: (scroller) => {
+      const positioner = store.positioner();
+      const popup = store.popup();
+      const alignment = ctx.alignment;
+      if (
+        aligned() &&
+        alignment.placed &&
+        !alignment.maxed &&
+        positioner &&
+        popup
+      )
+        alignment.maxed = growAligned(positioner, popup, scroller);
+      ctx.updateArrows(scroller);
+    },
     arrowCount,
     setArrowCount: (update) => setArrowCount(update),
   };
@@ -529,9 +525,26 @@ export function Root(props: AnyRootProps): JSX.Element {
     },
   );
 
+  // A touch opened popup keeps the page scrollable unless it spans the viewport, like iOS.
   createEffect(
-    () => store.open() && ((props.modal ?? true) || aligned()),
-    (locked) => (locked ? lockScroll() : undefined),
+    () =>
+      store.open() && (modal() || aligned())
+        ? { touch: openMethod() === "touch", positioner: store.positioner() }
+        : null,
+    (lock) => {
+      if (!lock) return;
+      if (!lock.touch) return lockScroll();
+      let release: (() => void) | undefined;
+      const frame = requestAnimationFrame(() => {
+        const width = lock.positioner?.offsetWidth ?? 0;
+        if (width && width >= document.documentElement.clientWidth - 20)
+          release = lockScroll();
+      });
+      return () => {
+        cancelAnimationFrame(frame);
+        release?.();
+      };
+    },
   );
 
   if (field) {
@@ -557,7 +570,16 @@ export function Root(props: AnyRootProps): JSX.Element {
     (ref) => {
       if (!ref) return;
       ref.current = {
-        unmount: () => {},
+        unmount: () => {
+          const hold = closing.hold;
+          closing.hold = undefined;
+          hold?.cancel();
+          if (store.transitionStatus() !== "ending") return;
+          for (const animation of store
+            .popup()
+            ?.getAnimations({ subtree: true }) ?? [])
+            animation.finish();
+        },
         close: () => {
           store.setOpen(false, eventDetails("imperative-action"));
         },
@@ -581,6 +603,8 @@ export function Root(props: AnyRootProps): JSX.Element {
     )
       return;
     const typed = target.value.toLowerCase();
+    setForceMount(true);
+    flush();
     const records = options().flatMap((option) => registry.get(option) ?? []);
     const match =
       records.find(
@@ -644,7 +668,7 @@ export namespace Root {
   export type Actions = SelectActions;
   export type ChangeEventReason = SelectChangeEventReason;
   export type ChangeEventDetails = SelectChangeEventDetails;
-  export type OpenChangeEventDetails = OpenChangeDetails;
+  export type OpenChangeEventDetails = SelectOpenChangeEventDetails;
 }
 
 // Label
@@ -658,7 +682,7 @@ export function Label(props: LabelProps) {
     ctx.setLabelId(next);
     return () => ctx.setLabelId(undefined);
   });
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state: ctx.field?.state ?? NO_FIELD,
     attributes: ctx.field ? fieldAttributes : {},
     props: {
@@ -726,6 +750,8 @@ export function Trigger(props: TriggerProps) {
     typedAt = now;
     if (typed === " ") return;
     event.preventDefault();
+    ctx.mountItems();
+    flush();
     const options = ctx
       .options()
       .flatMap((option) => ctx.registry.get(option) ?? [])
@@ -780,29 +806,12 @@ export function Trigger(props: TriggerProps) {
     },
   };
 
-  return renderPart("button", rest, {
-    state,
-    attributes: {
-      ...(field ? fieldAttributes : {}),
-      "data-popup-open": (s: TriggerState) => s.open,
-      "data-pressed": (s: TriggerState) => s.open,
-      "data-disabled": (s: TriggerState) => s.disabled,
-      "data-readonly": (s: TriggerState) => s.readOnly,
-      "data-popup-side": (s: TriggerState) => s.popupSide ?? undefined,
-      "data-placeholder": (s: TriggerState) => s.placeholder,
-    },
-    props: withButton(
-      buttonProps({
-        disabled,
-        native: () => props.nativeButton ?? true,
-        props,
-      }),
-      disabled,
+  const triggerProps = merge(
+    mergeProps(
       {
         get id() {
           return ctx.id();
         },
-        role: "combobox",
         "aria-haspopup": "listbox",
         get "aria-expanded"() {
           return store.open() ? "true" : "false";
@@ -827,9 +836,6 @@ export function Trigger(props: TriggerProps) {
         },
         get "aria-required"() {
           return ctx.required() ? "true" : undefined;
-        },
-        get tabindex() {
-          return disabled() ? -1 : 0;
         },
         ref: store.setTrigger,
         onPointerDown: (event: PointerEvent) => {
@@ -865,7 +871,7 @@ export function Trigger(props: TriggerProps) {
                   up.clientY <= box.bottom
                 )
                   return;
-                store.setOpen(false, eventDetails("none", up));
+                store.setOpen(false, eventDetails("cancel-open", up));
               },
               { once: true },
             ),
@@ -914,7 +920,10 @@ export function Trigger(props: TriggerProps) {
           )
             typeahead(event);
         },
-        onFocus: () => field?.setFocused(true),
+        onFocus: () => {
+          field?.setFocused(true);
+          setTimeout(ctx.mountItems);
+        },
         onBlur: (event: FocusEvent) => {
           const next = event.relatedTarget;
           if (next instanceof Node && store.positioner()?.contains(next))
@@ -925,7 +934,32 @@ export function Trigger(props: TriggerProps) {
           if (field.validationMode() === "onBlur") field.validate();
         },
       },
+      buttonProps({
+        disabled,
+        native: () => props.nativeButton ?? true,
+        props,
+      }),
     ),
+    // Toolbar.Button render={<Select.Trigger />} must not overwrite the combobox role.
+    {
+      role: "combobox",
+      get tabindex() {
+        return disabled() ? -1 : 0;
+      },
+    },
+  );
+  return renderElement("button", rest, {
+    state,
+    attributes: {
+      ...(field ? fieldAttributes : {}),
+      "data-popup-open": (s: TriggerState) => s.open,
+      "data-pressed": (s: TriggerState) => s.open,
+      "data-disabled": (s: TriggerState) => s.disabled,
+      "data-readonly": (s: TriggerState) => s.readOnly,
+      "data-popup-side": (s: TriggerState) => s.popupSide ?? undefined,
+      "data-placeholder": (s: TriggerState) => s.placeholder,
+    },
+    props: triggerProps,
   });
 }
 
@@ -969,7 +1003,7 @@ export function Value(props: ValueProps) {
       return resolveLabels(value, ctx.items(), ctx.labelFn());
     return resolveLabel(value, ctx.items(), ctx.labelFn());
   };
-  return renderPart("span", rest, {
+  return renderElement("span", rest, {
     state,
     attributes: { "data-placeholder": (s) => s.placeholder },
     props: {
@@ -998,7 +1032,7 @@ export function Icon(props: IconProps) {
       return ctx.store.open();
     },
   };
-  return renderPart("span", props, {
+  return renderElement("span", props, {
     state,
     attributes: { "data-popup-open": (s) => s.open },
     props: { "aria-hidden": "true", children: "▼" },
@@ -1019,7 +1053,12 @@ export type PortalProps = {
 };
 
 export function Portal(props: PortalProps) {
-  return <PopupPortal {...props} />;
+  const ctx = useSelect("Portal");
+  return (
+    <Show when={ctx.store.mounted() || ctx.forceMount() || props.keepMounted}>
+      <PopupPortal container={props.container}>{props.children}</PopupPortal>
+    </Show>
+  );
 }
 
 export namespace Portal {
@@ -1091,13 +1130,18 @@ export function Positioner(props: PositionerProps) {
     "arrowPadding",
     "disableAnchorTracking",
   );
-  onSettled(() =>
-    ctx.setAlignPreference(() => props.alignItemWithTrigger ?? true),
+  createEffect(
+    () => props.alignItemWithTrigger ?? true,
+    (preference) => {
+      ctx.setAlignPreference(preference);
+    },
   );
 
   createEffect(
     () => store.open(),
     (opened) => {
+      ctx.alignment.placed = false;
+      ctx.alignment.maxed = false;
       if (!opened) return;
       const frame = requestAnimationFrame(() => {
         const positioner = store.positioner();
@@ -1114,6 +1158,7 @@ export function Positioner(props: PositionerProps) {
             value: ctx.valueElement(),
             text: text ? ctx.registry.get(text)?.text() : undefined,
           });
+          ctx.alignment.placed = placed;
           if (!placed) {
             clearAlignment(positioner, popup);
             ctx.setFallback(true);
@@ -1131,12 +1176,12 @@ export function Positioner(props: PositionerProps) {
     },
   );
 
+  const onResize = (event: UIEvent) =>
+    store.setOpen(false, eventDetails("window-resize", event));
   createEffect(
     () => store.open() && ctx.aligned(),
     (on) => {
       if (!on) return;
-      const onResize = (event: UIEvent) =>
-        store.setOpen(false, eventDetails("none", event));
       addEventListener("resize", onResize);
       return () => removeEventListener("resize", onResize);
     },
@@ -1154,7 +1199,7 @@ export function Positioner(props: PositionerProps) {
     },
     anchorHidden: false,
   };
-  return renderPart("div", rest, {
+  const positioner = renderElement("div", rest, {
     state,
     attributes: {
       ...openAttributes<PositionerState>(),
@@ -1183,6 +1228,28 @@ export function Positioner(props: PositionerProps) {
       },
     },
   });
+  return (
+    <>
+      {positioner}
+      {/* After the positioner, so showing it never moves the open popover. */}
+      <Show when={ctx.modal() && store.mounted()}>
+        <div
+          role="presentation"
+          data-base-ui-inert=""
+          inert={!store.open()}
+          style={{
+            position: "fixed",
+            inset: "0",
+            "user-select": "none",
+            "-webkit-user-select": "none",
+            "clip-path": store.open()
+              ? cutoutClipPath(store.trigger())
+              : undefined,
+          }}
+        />
+      </Show>
+    </>
+  );
 }
 
 export namespace Positioner {
@@ -1199,7 +1266,7 @@ export type SelectPopupState = {
   transitionStatus: TransitionStatus;
 };
 export type PopupProps = Div &
-  BaseProps<SelectPopupState> & { finalFocus?: unknown };
+  BaseProps<SelectPopupState> & { finalFocus?: FocusTarget };
 
 export function Popup(props: PopupProps) {
   const ctx = useSelect("Popup");
@@ -1212,19 +1279,10 @@ export function Popup(props: PopupProps) {
   });
   let typingUntil = 0;
   let hovered = false;
-  // Written apart from the `open` attributes: the store relays `open` into this status, and one
-  // reader of both would render a torn first frame.
   createEffect(
-    () => ({ status: store.transitionStatus(), popup: store.popup() }),
-    (next) => {
-      next.popup?.toggleAttribute(
-        "data-starting-style",
-        next.status === "starting",
-      );
-      next.popup?.toggleAttribute(
-        "data-ending-style",
-        next.status === "ending",
-      );
+    () => props.finalFocus,
+    (target) => {
+      ctx.finalFocus.current = target;
     },
   );
   const state: SelectPopupState = {
@@ -1241,10 +1299,11 @@ export function Popup(props: PopupProps) {
       return store.transitionStatus();
     },
   };
-  return renderPart("div", rest, {
+  return renderElement("div", rest, {
     state,
     attributes: {
       ...openAttributes<SelectPopupState>(),
+      ...transitionAttributes<SelectPopupState>(),
       "data-side": (s) => s.side,
       "data-align": (s) => s.align,
     },
@@ -1308,7 +1367,7 @@ export function Popup(props: PopupProps) {
       },
       onScroll: (event: Event) => {
         if (!ctx.list() && event.currentTarget instanceof HTMLElement)
-          ctx.updateArrows(event.currentTarget);
+          ctx.handleScroll(event.currentTarget);
       },
     },
   });
@@ -1325,7 +1384,7 @@ export type ListProps = Div & BaseProps<Empty>;
 
 export function List(props: ListProps) {
   const ctx = useSelect("List");
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state: {},
     props: {
       get id() {
@@ -1350,7 +1409,7 @@ export function List(props: ListProps) {
       },
       onScroll: (event: Event) => {
         if (event.currentTarget instanceof HTMLElement)
-          ctx.updateArrows(event.currentTarget);
+          ctx.handleScroll(event.currentTarget);
       },
     },
   });
@@ -1445,7 +1504,7 @@ export function Item(props: ItemProps) {
   };
   return (
     <ItemContext value={{ selected, setText: (node) => setText(node) }}>
-      {renderPart("div", rest, {
+      {renderElement("div", rest, {
         state,
         attributes: {
           "data-disabled": (s) => s.disabled,
@@ -1529,7 +1588,7 @@ export type ItemTextProps = Div & BaseProps<Empty>;
 
 export function ItemText(props: ItemTextProps) {
   const item = useItem("ItemText");
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state: {},
     props: { ref: item.setText },
   });
@@ -1550,21 +1609,29 @@ export type ItemIndicatorProps = Span &
 export function ItemIndicator(props: ItemIndicatorProps) {
   const item = useItem("ItemIndicator");
   const rest = omit(props, "keepMounted");
+  const [element, setElement] = createSignal<HTMLElement>();
+  const transition = createTransitionStatus(item.selected, element);
   const state: ItemIndicatorState = {
     get selected() {
       return item.selected();
     },
-    transitionStatus: undefined,
+    get transitionStatus() {
+      return transition.status();
+    },
   };
   return (
     <Show when={props.keepMounted || item.selected()}>
-      {renderPart("span", rest, {
+      {renderElement("span", rest, {
         state,
         attributes: {
           "data-selected": (s) => s.selected,
           ...transitionAttributes<ItemIndicatorState>(),
         },
-        props: { "aria-hidden": "true", children: "✔️" },
+        props: {
+          "aria-hidden": "true",
+          children: "✔️",
+          ref: (node: HTMLElement) => setElement(node),
+        },
       })}
     </Show>
   );
@@ -1587,7 +1654,7 @@ export function Group(props: GroupProps) {
   const [labelId, setLabelId] = createSignal<string>();
   return (
     <GroupContext value={{ setLabelId: (id) => setLabelId(id) }}>
-      {renderPart("div", props, {
+      {renderElement("div", props, {
         state: {},
         props: {
           role: "group",
@@ -1615,7 +1682,7 @@ export function GroupLabel(props: GroupLabelProps) {
     group?.setLabelId(next);
     return () => group?.setLabelId(undefined);
   });
-  return renderPart("div", props, {
+  return renderElement("div", props, {
     state: {},
     props: {
       get id() {
@@ -1642,7 +1709,7 @@ export function Separator(props: SeparatorProps) {
       return props.orientation ?? "horizontal";
     },
   };
-  return renderPart("div", rest, {
+  return renderElement("div", rest, {
     state,
     attributes: { "data-orientation": (s) => s.orientation },
     props: { role: "presentation" },
@@ -1710,7 +1777,8 @@ function ScrollArrow(props: ScrollArrowProps, direction: "up" | "down") {
   const visible = () =>
     (up ? ctx.arrowUp() : ctx.arrowDown()) && ctx.openMethod() !== "touch";
   let timer = 0;
-  let arrow: HTMLElement | undefined;
+  const [arrow, setArrow] = createSignal<HTMLElement>();
+  const transition = createTransitionStatus(visible, arrow);
   onSettled(() => {
     ctx.setArrowCount((count) => count + 1);
     return () => {
@@ -1731,7 +1799,7 @@ function ScrollArrow(props: ScrollArrowProps, direction: "up" | "down") {
       ctx.options(),
       up,
       scroller,
-      arrow?.offsetHeight ?? 0,
+      arrow()?.offsetHeight ?? 0,
       max,
     );
     ctx.updateArrows(scroller);
@@ -1745,11 +1813,13 @@ function ScrollArrow(props: ScrollArrowProps, direction: "up" | "down") {
     get side() {
       return ctx.side();
     },
-    transitionStatus: undefined,
+    get transitionStatus() {
+      return transition.status();
+    },
   };
   return (
-    <Show when={props.keepMounted || visible()}>
-      {renderPart("div", rest, {
+    <Show when={props.keepMounted || transition.mounted()}>
+      {renderElement("div", rest, {
         state,
         attributes: {
           "data-direction": (s) => s.direction,
@@ -1761,9 +1831,7 @@ function ScrollArrow(props: ScrollArrowProps, direction: "up" | "down") {
           "aria-hidden": "true",
           children: up ? "▲" : "▼",
           style: { position: "absolute" },
-          ref: (node: HTMLElement) => {
-            arrow = node;
-          },
+          ref: (node: HTMLElement) => setArrow(node),
           onMouseMove: (event: MouseEvent) => {
             if ((event.movementX === 0 && event.movementY === 0) || timer)
               return;
@@ -1825,7 +1893,7 @@ export function Arrow(props: ArrowProps) {
   };
   return (
     <Show when={!ctx.aligned()}>
-      {renderPart("div", props, {
+      {renderElement("div", props, {
         state,
         attributes: {
           ...openAttributes<ArrowState>(),

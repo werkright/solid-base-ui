@@ -175,10 +175,10 @@ export function renderElement<State>(
     ),
     {
       get children(): unknown {
-        const own = Reflect.get(user, "children");
-        return own === undefined
+        const given = Reflect.get(user, "children");
+        return given === undefined
           ? Reflect.get(options.props ?? {}, "children")
-          : own;
+          : given;
       },
     },
   );
@@ -195,7 +195,8 @@ function renderWith<State>(
 ): JSX.Element {
   // Solid hands `render={<Icon />}` over as a zero argument accessor of the created node.
   if (typeof render === "function" && render.length === 0) {
-    const node: unknown = createComponent(() => render(props, state), {});
+    // Read directly: the caller's expression is already tracked and memoized on `render`.
+    const node: unknown = render(props, state);
     if (!isServer && node instanceof Element)
       return renderIntoElement(node, props);
     return <Dynamic component={tag} {...props} />;

@@ -10,6 +10,18 @@ import {
   onSettled,
   useContext,
 } from "solid-js";
+import {
+  PopupHandle,
+  useTriggerRegistration,
+  renderArrow,
+  renderViewport,
+  useHandleTarget,
+  withPayload,
+  type ArrowState,
+  type ChangeEventDetails as AnchoredChangeEventDetails,
+  type Div,
+  type ViewportState,
+} from "../internals/anchored-popup";
 import { BUTTON_HANDLERS, buttonProps } from "../internals/button";
 import {
   createListNavigation,
@@ -17,13 +29,13 @@ import {
 } from "../internals/composite";
 import {
   Portal as PopupPortal,
+  type PortalProps,
   popupAttributes,
   popupState,
   positionerAttributes,
   positionerState,
   positionerStyle,
   type Align,
-  type OpenChangeDetails,
   type OpenChangeReason,
   type PopupState,
   type PositionerOptions,
@@ -47,10 +59,11 @@ import { Separator as SeparatorPart } from "../separator";
 import {
   MenuContext,
   MenubarContext,
+  useHandle,
   createMenu,
   menuItems,
-  rootChildren,
   useMenu,
+  type HighlightEventDetails as MenuHighlightDetails,
   type MenuRootProps,
   type OpenFocus,
 } from "./context";
@@ -64,8 +77,6 @@ import {
   type FilterState,
 } from "./filter";
 
-type Div = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "style">;
-
 // A click this soon after a hover or focus open keeps the menu open instead of toggling it.
 const STICK_MS = 500;
 
@@ -76,10 +87,12 @@ export function Root<Payload = unknown>(props: MenuRootProps<Payload>) {
     menubar: useContext(MenubarContext),
     filter: useContext(FilterProviderContext),
   });
-  const children = rootChildren(menu, () => props.children);
+  useHandle(menu, () => props.handle);
   return (
     <FilterProviderContext value={null}>
-      <MenuContext value={menu}>{children()}</MenuContext>
+      <MenuContext value={menu}>
+        {withPayload(props.children, menu.triggers.payload)}
+      </MenuContext>
     </FilterProviderContext>
   );
 }
@@ -87,7 +100,8 @@ export function Root<Payload = unknown>(props: MenuRootProps<Payload>) {
 export namespace Root {
   export type Props<Payload = unknown> = MenuRootProps<Payload>;
   export type ChangeEventReason = OpenChangeReason | "cancel-open";
-  export type ChangeEventDetails = OpenChangeDetails;
+  export type ChangeEventDetails = AnchoredChangeEventDetails;
+  export type HighlightEventDetails = MenuHighlightDetails;
   export type Orientation = ListOrientation;
   export type Actions = { close: () => void; unmount: () => void };
 }
@@ -103,10 +117,11 @@ export function SubmenuRoot(props: SubmenuRootProps) {
     parent,
     filter: useContext(FilterProviderContext),
   });
-  const children = rootChildren(menu, () => props.children);
   return (
     <FilterProviderContext value={null}>
-      <MenuContext value={menu}>{children()}</MenuContext>
+      <MenuContext value={menu}>
+        {withPayload(props.children, menu.triggers.payload)}
+      </MenuContext>
     </FilterProviderContext>
   );
 }
@@ -118,51 +133,10 @@ export namespace SubmenuRoot {
 // Handle
 
 /** Connects detached `Menu.Trigger` parts with a `Menu.Root` and controls it imperatively. */
-export class Handle<Payload = unknown> {
-  declare readonly "~payload"?: Payload;
-  #menu = createSignal<MenuContext | undefined>(undefined, {
-    ownedWrite: true,
-  });
-  #current: MenuContext | undefined;
-
-  /** The attached root, read by detached triggers. */
-  get menu() {
-    return this.#menu[0]();
-  }
-
-  attach(menu: MenuContext) {
-    this.#current = menu;
-    this.#menu[1](() => menu);
-    return () => {
-      if (this.#current !== menu) return;
-      this.#current = undefined;
-      this.#menu[1](undefined);
-    };
-  }
-
-  /** Opens the menu anchored to the trigger with this id. */
-  open(triggerId: string) {
-    const menu = this.#current;
-    if (!menu) return;
-    const entry = menu.triggers.get(triggerId);
-    if (!entry)
-      throw new Error(`Base UI: no Menu.Trigger with id "${triggerId}".`);
-    menu.activate(triggerId, entry.element);
-    menu.openFocus.current = "popup";
-    menu.setOpen(
-      true,
-      eventDetails("imperative-action", undefined, entry.element),
-    );
-  }
-
-  close() {
-    this.#current?.setOpen(false, eventDetails("imperative-action"));
-  }
-
-  get isOpen() {
-    return this.#current?.store.open() ?? false;
-  }
-}
+export class Handle<Payload = unknown> extends PopupHandle<
+  MenuContext,
+  Payload
+> {}
 
 export function createHandle<Payload = unknown>(): Handle<Payload> {
   return new Handle<Payload>();
@@ -187,11 +161,11 @@ export type TriggerProps<Payload = unknown> = Omit<
 
 export function Trigger<Payload = unknown>(props: TriggerProps<Payload>) {
   const context = useContext(MenuContext);
-  if (!context && !props.handle)
+  if (!context && !("handle" in props))
     throw new Error(
       "Base UI: <Menu.Trigger> must be placed within <Menu.Root> or get a handle.",
     );
-  const menuOf = () => props.handle?.menu ?? context ?? undefined;
+  const menuOf = useHandleTarget(() => props.handle, context);
   const rest = omit(
     props,
     "disabled",
@@ -209,15 +183,11 @@ export function Trigger<Payload = unknown>(props: TriggerProps<Payload>) {
   const [element, setElement] = createSignal<HTMLElement>();
   // Props read the plain node, so writing the signal from the ref never feeds back into them.
   let node: HTMLElement | undefined;
-  createEffect(
-    () => ({ menu: menuOf(), element: element(), id: id() }),
-    (entry) => {
-      if (!entry.menu || !entry.element) return;
-      return entry.menu.registerTrigger(entry.id, {
-        element: entry.element,
-        payload: () => props.payload,
-      });
-    },
+  useTriggerRegistration(
+    () => menuOf()?.triggers,
+    id,
+    element,
+    () => props.payload,
   );
   const active = () => {
     const anchor = menuOf()?.store.trigger();
@@ -240,7 +210,7 @@ export function Trigger<Payload = unknown>(props: TriggerProps<Payload>) {
     const menu = menuOf();
     const current = node;
     if (!menu || !current) return;
-    menu.activate(id(), current);
+    menu.triggers.activate(id(), current);
     menu.openFocus.current = focus;
     menu.hover.closeDelay = props.closeDelay ?? 0;
     menu.setOpen(true, eventDetails(reason, event, current));
@@ -250,6 +220,98 @@ export function Trigger<Payload = unknown>(props: TriggerProps<Payload>) {
     native: () => props.nativeButton ?? true,
     props,
   });
+  const own = merge(button, {
+    get tabindex() {
+      const bar = menuOf()?.menubar;
+      const stop = bar?.tabStop();
+      if (!bar || !stop) return button.tabindex;
+      return stop === node ? 0 : -1;
+    },
+    get id() {
+      return id();
+    },
+    ref: (el: HTMLElement) => {
+      node = el;
+      setElement(el);
+    },
+    get role() {
+      return menuOf()?.menubar ? "menuitem" : button.role;
+    },
+    "aria-haspopup": "menu",
+    get "aria-expanded"() {
+      return isOpen() ? "true" : "false";
+    },
+    get "aria-controls"() {
+      const menu = menuOf();
+      if (!menu || !isOpen()) return undefined;
+      return menu.list()?.id ?? menu.store.popup()?.id;
+    },
+    onClick: (event: MouseEvent) => {
+      button.onClick(event);
+      event.preventDefault();
+      const menu = menuOf();
+      const current = node;
+      if (!menu || !current || disabled()) return;
+      if (!isOpen()) {
+        open(event.detail === 0 ? "first" : "popup", event, "trigger-press");
+        return;
+      }
+      const soft =
+        menu.openedBy() === "trigger-hover" ||
+        menu.openedBy() === "trigger-focus";
+      if (soft && performance.now() - menu.openedAt.current < STICK_MS)
+        menu.setOpen(true, eventDetails("trigger-press", event, current));
+      else menu.setOpen(false, eventDetails("trigger-press", event, current));
+    },
+    onKeyDown: (event: KeyboardEvent) => {
+      button.onKeyDown(event);
+      const menu = menuOf();
+      if (!menu || disabled() || event.defaultPrevented) return;
+      const bar = menu.menubar;
+      const vertical = bar
+        ? bar.orientation() === "horizontal"
+        : menu.orientation() === "vertical";
+      const first = vertical ? "ArrowDown" : "ArrowRight";
+      const last = vertical ? "ArrowUp" : bar ? "" : "ArrowLeft";
+      if (event.key !== first && event.key !== last) return;
+      event.preventDefault();
+      if (isOpen()) {
+        const list = menuItems(menu.store);
+        (event.key === first ? list[0] : list.at(-1))?.focus();
+      } else
+        open(event.key === first ? "first" : "last", event, "trigger-press");
+    },
+    onFocus: (event: FocusEvent) => {
+      const menu = menuOf();
+      const bar = menu?.menubar;
+      const current = node;
+      if (!bar || !current) return;
+      bar.setTabStop(current);
+      if (bar.hasSubmenuOpen() && !isOpen() && !disabled())
+        open("none", event, "trigger-focus");
+    },
+    onPointerEnter: (event: PointerEvent) => {
+      const menu = menuOf();
+      if (!menu || disabled() || event.pointerType === "touch") return;
+      if (active()) menu.hover.cancel();
+      const bar = menu.menubar;
+      if (bar && props.openOnHover === undefined) {
+        if (bar.hasSubmenuOpen() && !isOpen())
+          node?.focus({ preventScroll: true });
+        return;
+      }
+      if (!props.openOnHover || isOpen()) return;
+      clearTimeout(hoverTimer);
+      hoverTimer = window.setTimeout(
+        () => open("none", event, "trigger-hover"),
+        props.delay ?? 100,
+      );
+    },
+    onPointerLeave: (event: PointerEvent) => {
+      clearTimeout(hoverTimer);
+      if (isOpen()) menuOf()?.hover.leave(event);
+    },
+  });
   return renderElement("button", rest, {
     state,
     attributes: {
@@ -257,103 +319,7 @@ export function Trigger<Payload = unknown>(props: TriggerProps<Payload>) {
       "data-pressed": (s) => s.open,
       "data-disabled": (s) => s.disabled,
     },
-    props: merge(button, {
-      get tabindex() {
-        const bar = menuOf()?.menubar;
-        const stop = bar?.tabStop();
-        if (!bar || !stop) return button.tabindex;
-        return stop === node ? 0 : -1;
-      },
-      get id() {
-        return id();
-      },
-      ref: (el: HTMLElement) => {
-        node = el;
-        setElement(el);
-      },
-      get role() {
-        return menuOf()?.menubar ? "menuitem" : button.role;
-      },
-      // Works before hydration: the browser toggles the popover itself.
-      get commandfor() {
-        return menuOf()?.store.id;
-      },
-      command: "toggle-popover",
-      "aria-haspopup": "menu",
-      get "aria-expanded"() {
-        return isOpen() ? "true" : "false";
-      },
-      get "aria-controls"() {
-        const menu = menuOf();
-        if (!menu || !isOpen()) return undefined;
-        return menu.list()?.id ?? `${menu.store.id}-popup`;
-      },
-      onClick: (event: MouseEvent) => {
-        button.onClick(event);
-        event.preventDefault();
-        const menu = menuOf();
-        const current = node;
-        if (!menu || !current || disabled()) return;
-        if (!isOpen()) {
-          open(event.detail === 0 ? "first" : "popup", event, "trigger-press");
-          return;
-        }
-        const soft =
-          menu.openedBy() === "trigger-hover" ||
-          menu.openedBy() === "trigger-focus";
-        if (soft && performance.now() - menu.openedAt.current < STICK_MS)
-          menu.setOpen(true, eventDetails("trigger-press", event, current));
-        else menu.setOpen(false, eventDetails("trigger-press", event, current));
-      },
-      onKeyDown: (event: KeyboardEvent) => {
-        button.onKeyDown(event);
-        const menu = menuOf();
-        if (!menu || disabled() || event.defaultPrevented) return;
-        const bar = menu.menubar;
-        const vertical = bar
-          ? bar.orientation() === "horizontal"
-          : menu.orientation() === "vertical";
-        const first = vertical ? "ArrowDown" : "ArrowRight";
-        const last = vertical ? "ArrowUp" : bar ? "" : "ArrowLeft";
-        if (event.key !== first && event.key !== last) return;
-        event.preventDefault();
-        if (isOpen()) {
-          const list = menuItems(menu.store);
-          (event.key === first ? list[0] : list.at(-1))?.focus();
-        } else
-          open(event.key === first ? "first" : "last", event, "trigger-press");
-      },
-      onFocus: (event: FocusEvent) => {
-        const menu = menuOf();
-        const bar = menu?.menubar;
-        const current = node;
-        if (!bar || !current) return;
-        bar.setTabStop(current);
-        if (bar.hasSubmenuOpen() && !isOpen() && !disabled())
-          open("none", event, "trigger-focus");
-      },
-      onPointerEnter: (event: PointerEvent) => {
-        const menu = menuOf();
-        if (!menu || disabled() || event.pointerType === "touch") return;
-        if (active()) menu.hover.cancel();
-        const bar = menu.menubar;
-        if (bar && props.openOnHover === undefined) {
-          if (bar.hasSubmenuOpen() && !isOpen())
-            node?.focus({ preventScroll: true });
-          return;
-        }
-        if (!props.openOnHover || isOpen()) return;
-        clearTimeout(hoverTimer);
-        hoverTimer = window.setTimeout(
-          () => open("none", event, "trigger-hover"),
-          props.delay ?? 100,
-        );
-      },
-      onPointerLeave: (event: PointerEvent) => {
-        clearTimeout(hoverTimer);
-        if (isOpen()) menuOf()?.hover.leave(event);
-      },
-    }),
+    props: own,
   });
 }
 
@@ -369,11 +335,7 @@ export function Portal(props: Portal.Props) {
 }
 
 export namespace Portal {
-  export type Props = {
-    children?: JSX.Element;
-    container?: unknown;
-    keepMounted?: boolean;
-  };
+  export type Props = PortalProps;
 }
 
 export type BackdropState = {
@@ -421,7 +383,10 @@ export namespace Backdrop {
   export type State = BackdropState;
 }
 
-export type MenuPositionerState = PositionerState & { nested: boolean };
+export type MenuPositionerState = PositionerState & {
+  nested: boolean;
+  instant: string | undefined;
+};
 export type PositionerProps = Div &
   BaseProps<MenuPositionerState> &
   PositionerOptions & {
@@ -449,6 +414,9 @@ export function Positioner(props: PositionerProps) {
   );
   const state: MenuPositionerState = merge(positionerState(store), {
     nested: menu.nested,
+    get instant() {
+      return menu.instant();
+    },
   });
   const side = (): Side => {
     if (props.side) return props.side;
@@ -461,33 +429,45 @@ export function Positioner(props: PositionerProps) {
   // A context menu at the pointer overlaps it slightly, like native menus. The offsets move the
   // point itself, so the popup still sits fully below its anchor when the side is measured.
   const pointer = () => menu.contextMenu && !props.side && align() !== "center";
-  menu.pointerShift.current = () =>
-    pointer()
-      ? [
-          (props.alignOffset ?? 2) * (align() === "end" ? -1 : 1),
-          props.sideOffset ?? -5,
-        ]
-      : [0, 0];
-  return renderElement("div", rest, {
-    state,
-    attributes: positionerAttributes,
-    props: {
-      id: store.id,
-      popover: "manual",
-      role: "presentation",
-      ref: store.setPositioner,
-      get style() {
-        return positionerStyle({
-          side: side(),
-          align: align(),
-          sideOffset: pointer() ? 0 : (props.sideOffset ?? 0),
-          alignOffset: pointer() ? 0 : (props.alignOffset ?? 0),
-          collisionAvoidance: props.collisionAvoidance,
-          positionMethod: menu.contextMenu ? "fixed" : props.positionMethod,
-        });
-      },
+  createEffect(
+    (): [number, number] =>
+      pointer()
+        ? [
+            (props.alignOffset ?? 2) * (align() === "end" ? -1 : 1),
+            props.sideOffset ?? -5,
+          ]
+        : [0, 0],
+    (shift) => {
+      menu.pointerShift.current = shift;
     },
-  });
+  );
+  return (
+    <>
+      {renderElement("div", rest, {
+        state,
+        attributes: {
+          ...positionerAttributes,
+          "data-instant": (s) => s.instant,
+        },
+        props: {
+          id: store.id,
+          popover: "manual",
+          role: "presentation",
+          ref: store.setPositioner,
+          get style() {
+            return positionerStyle({
+              side: side(),
+              align: align(),
+              sideOffset: pointer() ? 0 : (props.sideOffset ?? 0),
+              alignOffset: pointer() ? 0 : (props.alignOffset ?? 0),
+              collisionAvoidance: props.collisionAvoidance,
+              positionMethod: menu.contextMenu ? "fixed" : props.positionMethod,
+            });
+          },
+        },
+      })}
+    </>
+  );
 }
 
 export namespace Positioner {
@@ -495,7 +475,10 @@ export namespace Positioner {
   export type State = MenuPositionerState;
 }
 
-export type MenuPopupState = PopupState & { nested: boolean };
+export type MenuPopupState = PopupState & {
+  nested: boolean;
+  instant: string | undefined;
+};
 export type PopupProps = Div &
   BaseProps<MenuPopupState> & { finalFocus?: unknown };
 
@@ -532,6 +515,8 @@ export function Popup(props: PopupProps) {
     (opened) => {
       if (!opened) return;
       requestAnimationFrame(() => {
+        // A close before this frame must win, or focus would land in a closed popup.
+        if (!store.open()) return;
         const focus = menu.openFocus.current;
         const filter = menu.filter;
         const input = filter?.input();
@@ -550,10 +535,16 @@ export function Popup(props: PopupProps) {
   );
   const state: MenuPopupState = merge(popupState(store), {
     nested: menu.nested,
+    get instant() {
+      return menu.instant();
+    },
   });
   return renderElement("div", rest, {
     state,
-    attributes: popupAttributes,
+    attributes: {
+      ...popupAttributes,
+      "data-instant": (s: MenuPopupState) => s.instant,
+    },
     props: {
       id: `${store.id}-popup`,
       tabindex: -1,
@@ -596,6 +587,7 @@ export function Popup(props: PopupProps) {
           return;
         }
         if (event.target instanceof HTMLInputElement) return;
+        menu.highlightCause.current = event;
         navigation.onKeyDown(event);
       },
       onPointerEnter: () => menu.hover.cancel(),
@@ -608,8 +600,10 @@ export function Popup(props: PopupProps) {
           popup.contains(document.activeElement) &&
           event.pointerType !== "touch"
         )
-          if (![...menu.submenus].some((submenu) => submenu.open()))
+          if (![...menu.submenus].some((submenu) => submenu.open())) {
+            menu.highlightCause.current = event;
             (menu.list() ?? popup).focus({ preventScroll: true });
+          }
       },
     },
   });
@@ -620,121 +614,11 @@ export namespace Popup {
   export type State = MenuPopupState;
 }
 
-export type ViewportState = {
-  activationDirection: string | undefined;
-  transitioning: boolean;
-  instant: "dismiss" | "click" | "group" | "trigger-change" | undefined;
-};
 export type ViewportProps = Div & BaseProps<ViewportState>;
-
-const towards = (value: number, positive: string, negative: string) =>
-  value > 5 ? positive : value < -5 ? negative : "";
 
 /** Keeps a snapshot of the previous trigger's content while the new content animates in. */
 export function Viewport(props: ViewportProps) {
-  const menu = useMenu("Viewport");
-  const store = menu.store;
-  const rest = omit(props, "children");
-  const [previous, setPrevious] = createSignal<{
-    nodes: Node[];
-    width: number;
-    height: number;
-  }>();
-  const [direction, setDirection] = createSignal<string>();
-  const [starting, setStarting] = createSignal(false);
-  let current: HTMLDivElement | undefined;
-  let snapshot:
-    | { nodes: Node[]; from: Element; width: number; height: number }
-    | undefined;
-  menu.beforeSwitch.current = () => {
-    const from = store.trigger();
-    const popup = store.popup();
-    if (!current || !from || !store.open()) return;
-    snapshot = {
-      nodes: [...current.childNodes].map((node) => node.cloneNode(true)),
-      from,
-      width: popup?.offsetWidth ?? 0,
-      height: popup?.offsetHeight ?? 0,
-    };
-  };
-  onCleanup(() => (menu.beforeSwitch.current = undefined));
-  let token = 0;
-  createEffect(
-    () => store.trigger(),
-    (trigger) => {
-      const taken = snapshot;
-      snapshot = undefined;
-      if (!taken || !trigger || taken.from === trigger) return;
-      const a = taken.from.getBoundingClientRect();
-      const b = trigger.getBoundingClientRect();
-      setDirection(
-        `${towards(b.left + b.width / 2 - (a.left + a.width / 2), "right", "left")} ${towards(b.top + b.height / 2 - (a.top + a.height / 2), "down", "up")}`,
-      );
-      setPrevious(taken);
-      setStarting(true);
-      const mine = ++token;
-      requestAnimationFrame(() => {
-        setStarting(false);
-        requestAnimationFrame(() => {
-          void Promise.all(
-            (current?.getAnimations({ subtree: true }) ?? []).map((animation) =>
-              animation.finished.catch(() => {}),
-            ),
-          ).then(() => {
-            if (mine === token) setPrevious(undefined);
-          });
-        });
-      });
-    },
-  );
-  const state: ViewportState = {
-    get activationDirection() {
-      return direction();
-    },
-    get transitioning() {
-      return previous() !== undefined;
-    },
-    instant: undefined,
-  };
-  return renderElement("div", rest, {
-    state,
-    attributes: {
-      "data-activation-direction": (s) => s.activationDirection,
-      "data-transitioning": (s) => s.transitioning,
-    },
-    props: {
-      get children() {
-        return (
-          <>
-            <Show when={previous()}>
-              {(shot) => (
-                <div
-                  data-previous=""
-                  inert
-                  data-ending-style={starting() ? undefined : ""}
-                  ref={(node) => node.replaceChildren(...shot().nodes)}
-                  style={{
-                    position: "absolute",
-                    "--popup-width": `${shot().width}px`,
-                    "--popup-height": `${shot().height}px`,
-                  }}
-                />
-              )}
-            </Show>
-            <div
-              data-current=""
-              data-starting-style={
-                previous() !== undefined && starting() ? "" : undefined
-              }
-              ref={(node) => (current = node)}
-            >
-              {props.children}
-            </div>
-          </>
-        );
-      },
-    },
-  });
+  return renderViewport(useMenu("Viewport"), props);
 }
 
 export namespace Viewport {
@@ -742,42 +626,8 @@ export namespace Viewport {
   export type State = ViewportState;
 }
 
-export type ArrowState = {
-  open: boolean;
-  side: Side;
-  align: Align;
-  uncentered: boolean;
-};
-
 export function Arrow(props: Div & BaseProps<ArrowState>) {
-  const store = useMenu("Arrow").store;
-  const state: ArrowState = {
-    get open() {
-      return store.open();
-    },
-    get side() {
-      return store.side();
-    },
-    get align() {
-      return store.align();
-    },
-    uncentered: false,
-  };
-  return renderElement("div", props, {
-    state,
-    attributes: {
-      ...openAttributes<ArrowState>(),
-      "data-side": (s) => s.side,
-      "data-align": (s) => s.align,
-    },
-    props: {
-      "aria-hidden": "true",
-      ref: store.setArrow,
-      get style() {
-        return store.arrowStyle();
-      },
-    },
-  });
+  return renderArrow(useMenu("Arrow").store, props);
 }
 
 export namespace Arrow {
@@ -806,14 +656,17 @@ function createFilterable(
   const [text, setText] = createSignal("");
   let node: HTMLElement | undefined;
   const visible = () => !filter || filter.matches(label() ?? text());
-  if (filter) {
-    onSettled(() => {
-      setText(node?.textContent ?? "");
-    });
-    onCleanup(filter.visibility.register(visible, () => node));
-    const group = useContext(VisibilityContext);
-    if (group) onCleanup(group.register(visible));
-  }
+  const group = useContext(VisibilityContext);
+  onSettled(() => {
+    if (!filter) return;
+    setText(node?.textContent ?? "");
+    const unregister = filter.visibility.register(visible, () => node);
+    const leave = group?.register(visible);
+    return () => {
+      unregister();
+      leave?.();
+    };
+  });
   return {
     // Reads the signal first, so the comparison stays tracked before the ref ran.
     isHighlighted: (owner: FilterState) => {
@@ -827,12 +680,31 @@ function createFilterable(
   };
 }
 
+const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
+
+/** Reports a focus highlight to `onItemHighlighted`, and the loss of it once focus leaves the items. */
+function focusHighlight(menu: ReturnType<typeof useMenu>) {
+  return {
+    onFocus: (event: FocusEvent) => {
+      if (event.currentTarget instanceof HTMLElement)
+        menu.reportHighlight(event.currentTarget);
+    },
+    onBlur: (event: FocusEvent) => {
+      const next = event.relatedTarget;
+      if (!(next instanceof Element) || !next.matches("[role^=menuitem]"))
+        menu.reportHighlight(undefined);
+    },
+  };
+}
+
 function createItem(options: {
   menu: ReturnType<typeof useMenu>;
   disabled: () => boolean;
   closeOnClick: () => boolean;
   label: () => string | undefined;
   onActivate?: (event: MouseEvent) => void;
+  /** Activates on the release of the right button that opened a context menu, like Base UI. */
+  releaseActivates?: boolean;
 }) {
   const [focused, setFocused] = createSignal(false);
   const menu = options.menu;
@@ -841,6 +713,7 @@ function createItem(options: {
   const id = useId("menu-item");
   const highlighted = () =>
     filter ? filterable.isHighlighted(filter) : focused();
+  const report = focusHighlight(menu);
   const props = {
     id,
     tabindex: -1,
@@ -853,6 +726,7 @@ function createItem(options: {
     },
     onFocus: (event: FocusEvent) => {
       setFocused(true);
+      if (!filter) report.onFocus(event);
       closeSubmenus(
         menu,
         event.currentTarget instanceof Element
@@ -860,14 +734,32 @@ function createItem(options: {
           : undefined,
       );
     },
-    onBlur: () => setFocused(false),
+    onBlur: (event: FocusEvent) => {
+      setFocused(false);
+      if (!filter) report.onBlur(event);
+    },
     onMouseDown: (event: MouseEvent) => {
       if (filter) event.preventDefault();
+    },
+    onMouseUp: (event: MouseEvent) => {
+      const start = menu.mouseUpActivates.current;
+      if (!options.releaseActivates || !start || event.button !== 2) return;
+      menu.mouseUpActivates.current = null;
+      // Off macOS this release ends the right click that opened the menu.
+      if (
+        !isMac() ||
+        (Math.abs(event.clientX - start.x) <= 1 &&
+          Math.abs(event.clientY - start.y) <= 1)
+      )
+        return;
+      if (event.currentTarget instanceof HTMLElement)
+        event.currentTarget.click();
     },
     onPointerMove: (event: PointerEvent) => {
       if (event.pointerType === "touch" || !menu.highlightItemOnHover()) return;
       const target = event.currentTarget;
       if (!(target instanceof HTMLElement)) return;
+      menu.highlightCause.current = event;
       if (filter) {
         if (filter.highlighted() === target) return;
         filter.setKeyboard(false);
@@ -914,6 +806,7 @@ export function Item(props: ItemProps) {
     disabled,
     closeOnClick: () => props.closeOnClick ?? true,
     label: () => props.label,
+    releaseActivates: true,
   });
   const state: ItemState = {
     get disabled() {
@@ -923,21 +816,22 @@ export function Item(props: ItemProps) {
       return item.highlighted();
     },
   };
+  const own = merge(
+    {
+      role: "menuitem",
+      get "data-label"() {
+        return props.label;
+      },
+    },
+    item.props,
+  );
   return renderElement("div", rest, {
     state,
     attributes: {
       "data-disabled": (s) => s.disabled,
       "data-highlighted": (s) => s.highlighted,
     },
-    props: merge(
-      {
-        role: "menuitem",
-        get "data-label"() {
-          return props.label;
-        },
-      },
-      item.props,
-    ),
+    props: own,
   });
 }
 
@@ -967,18 +861,19 @@ export function LinkItem(props: LinkItemProps) {
       return item.highlighted();
     },
   };
+  const own = merge({ role: "menuitem" }, item.props, {
+    // A link activates natively on Enter, only Space needs help.
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key === " " && event.currentTarget instanceof HTMLElement) {
+        event.preventDefault();
+        event.currentTarget.click();
+      }
+    },
+  });
   return renderElement("a", rest, {
     state,
     attributes: { "data-highlighted": (s) => s.highlighted },
-    props: merge({ role: "menuitem" }, item.props, {
-      // A link activates natively on Enter, only Space needs help.
-      onKeyDown: (event: KeyboardEvent) => {
-        if (event.key === " " && event.currentTarget instanceof HTMLElement) {
-          event.preventDefault();
-          event.currentTarget.click();
-        }
-      },
-    }),
+    props: own,
   });
 }
 
@@ -1051,23 +946,24 @@ export function CheckboxItem(props: CheckboxItemProps) {
       return checked();
     },
   };
+  const own = merge(
+    {
+      role: "menuitemcheckbox",
+      get "aria-checked"() {
+        return checked() ? "true" : "false";
+      },
+      get "data-label"() {
+        return props.label;
+      },
+    },
+    item.props,
+  );
   return (
     <CheckedContext value={state}>
       {renderElement("div", rest, {
         state,
         attributes: checkedAttributes,
-        props: merge(
-          {
-            role: "menuitemcheckbox",
-            get "aria-checked"() {
-              return checked() ? "true" : "false";
-            },
-            get "data-label"() {
-              return props.label;
-            },
-          },
-          item.props,
-        ),
+        props: own,
       })}
     </CheckedContext>
   );
@@ -1251,23 +1147,24 @@ export function RadioItem(props: RadioItemProps) {
       return checked();
     },
   };
+  const own = merge(
+    {
+      role: "menuitemradio",
+      get "aria-checked"() {
+        return checked() ? "true" : "false";
+      },
+      get "data-label"() {
+        return props.label;
+      },
+    },
+    item.props,
+  );
   return (
     <CheckedContext value={state}>
       {renderElement("div", rest, {
         state,
         attributes: checkedAttributes,
-        props: merge(
-          {
-            role: "menuitemradio",
-            get "aria-checked"() {
-              return checked() ? "true" : "false";
-            },
-            get "data-label"() {
-              return props.label;
-            },
-          },
-          item.props,
-        ),
+        props: own,
       })}
     </CheckedContext>
   );
@@ -1371,6 +1268,7 @@ export function SubmenuTrigger(props: SubmenuTriggerProps) {
   const highlighted = () =>
     filter ? filterable.isHighlighted(filter) : focused();
   const id = useId("menu-submenu-trigger");
+  const report = focusHighlight(parent);
   let hoverTimer = 0;
   const open = (focus: OpenFocus, event: Event, reason: OpenChangeReason) => {
     if (disabled()) return;
@@ -1419,7 +1317,7 @@ export function SubmenuTrigger(props: SubmenuTriggerProps) {
         return store.open() ? "true" : "false";
       },
       get "aria-controls"() {
-        return store.open() ? `${store.id}-popup` : undefined;
+        return store.open() ? store.popup()?.id : undefined;
       },
       get "aria-disabled"() {
         return disabled() ? "true" : undefined;
@@ -1429,7 +1327,8 @@ export function SubmenuTrigger(props: SubmenuTriggerProps) {
       },
       onFocus: (event: FocusEvent) => {
         setFocused(true);
-        filter?.setHighlighted(store.trigger());
+        if (filter) filter.setHighlighted(store.trigger());
+        else report.onFocus(event);
         closeSubmenus(
           parent,
           event.currentTarget instanceof Element
@@ -1437,7 +1336,10 @@ export function SubmenuTrigger(props: SubmenuTriggerProps) {
             : undefined,
         );
       },
-      onBlur: () => setFocused(false),
+      onBlur: (event: FocusEvent) => {
+        setFocused(false);
+        if (!filter) report.onBlur(event);
+      },
       onMouseDown: (event: MouseEvent) => {
         if (filter) event.preventDefault();
       },
@@ -1445,6 +1347,7 @@ export function SubmenuTrigger(props: SubmenuTriggerProps) {
         if (event.pointerType === "touch") return;
         const target = event.currentTarget;
         if (!(target instanceof HTMLElement)) return;
+        parent.highlightCause.current = event;
         if (filter) {
           if (filter.highlighted() !== target) {
             filter.setHighlighted(target);
@@ -1651,27 +1554,26 @@ export function Clear(props: ClearProps) {
       return disabled();
     },
   };
+  const button = buttonProps({
+    disabled,
+    native: () => props.nativeButton ?? true,
+  });
+  const own = merge(button, {
+    tabindex: -1,
+    "aria-hidden": "true",
+    onMouseDown: (event: MouseEvent) => event.preventDefault(),
+    onClick: (event: MouseEvent) => {
+      if (disabled()) return;
+      filter.setQuery("", eventDetails("clear-press", event));
+      filter.input()?.focus({ preventScroll: true });
+    },
+  });
   return (
     <Show when={filter.query() !== ""}>
       {renderElement("button", rest, {
         state,
         attributes: { "data-disabled": (s) => s.disabled },
-        props: merge(
-          buttonProps({
-            disabled,
-            native: () => props.nativeButton ?? true,
-          }),
-          {
-            tabindex: -1,
-            "aria-hidden": "true",
-            onMouseDown: (event: MouseEvent) => event.preventDefault(),
-            onClick: (event: MouseEvent) => {
-              if (disabled()) return;
-              filter.setQuery("", eventDetails("clear-press", event));
-              filter.input()?.focus({ preventScroll: true });
-            },
-          },
-        ),
+        props: own,
       })}
     </Show>
   );

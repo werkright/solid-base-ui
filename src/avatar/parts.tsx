@@ -143,26 +143,27 @@ export function Image(props: ImageProps) {
       return props.keepMounted && current === "ending" ? undefined : current;
     },
   };
+  const imageProps = merge(
+    {
+      ref: (node: HTMLImageElement) => (element = node),
+    },
+    () =>
+      props.keepMounted
+        ? {
+            "data-loading": status() === "loading" ? "" : undefined,
+            "data-error": status() === "error" ? "" : undefined,
+            "aria-hidden": status() !== "loaded" ? "true" : undefined,
+            onLoad: () => setStatus("loaded"),
+            onError: () => setStatus("error"),
+          }
+        : {},
+  );
   return (
     <Show when={props.keepMounted || transition.mounted()}>
       {renderElement("img", rest, {
         state,
         attributes: transitionAttributes<ImageState>(),
-        props: merge(
-          {
-            ref: (node: HTMLImageElement) => (element = node),
-          },
-          () =>
-            props.keepMounted
-              ? {
-                  "data-loading": status() === "loading" ? "" : undefined,
-                  "data-error": status() === "error" ? "" : undefined,
-                  "aria-hidden": status() !== "loaded" ? "true" : undefined,
-                  onLoad: () => setStatus("loaded"),
-                  onError: () => setStatus("error"),
-                }
-              : {},
-        ),
+        props: imageProps,
       })}
     </Show>
   );

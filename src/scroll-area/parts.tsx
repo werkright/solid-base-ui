@@ -2,6 +2,8 @@ import type { JSX } from "@solidjs/web";
 import {
   Show,
   createContext,
+  createEffect,
+  createMemo,
   createSignal,
   merge,
   omit,
@@ -9,12 +11,14 @@ import {
   onSettled,
   useContext,
 } from "solid-js";
+import { useDirection } from "../direction-provider/parts";
 import { renderElement, type BaseProps } from "../internals/render";
 
 type Div = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "style">;
 type Axis = "vertical" | "horizontal";
 type Size = { width: number; height: number };
 type Edges = { xStart: boolean; xEnd: boolean; yStart: boolean; yEnd: boolean };
+type Offsets = { xStart: number; xEnd: number; yStart: number; yEnd: number };
 type Hidden = { x: boolean; y: boolean; corner: boolean };
 
 const SCROLL_TIMEOUT = 500;
@@ -137,11 +141,11 @@ function createScrollArea(threshold: () => RootProps["overflowEdgeThreshold"]) {
     height: 0,
   });
   const [thumbSize, setThumbSize] = createShape<Size>({ width: 0, height: 0 });
-  const [edges, setEdges] = createShape<Edges>({
-    xStart: false,
-    xEnd: false,
-    yStart: false,
-    yEnd: false,
+  const [offsets, setOffsets] = createShape<Offsets>({
+    xStart: 0,
+    xEnd: 0,
+    yStart: 0,
+    yEnd: 0,
   });
   const [hidden, setHidden] = createShape<Hidden>({
     x: true,
@@ -264,14 +268,26 @@ function createScrollArea(threshold: () => RootProps["overflowEdgeThreshold"]) {
       setCornerSize({ width: cornerWidth, height: cornerHeight });
     }
     setHidden({ x: hiddenX, y: hiddenY, corner: hiddenX || hiddenY });
-    const limits = thresholds();
-    setEdges({
-      xStart: !hiddenX && leftFromStart > limits.xStart,
-      xEnd: !hiddenX && leftFromEnd > limits.xEnd,
-      yStart: !hiddenY && topFromStart > limits.yStart,
-      yEnd: !hiddenY && topFromEnd > limits.yEnd,
+    setOffsets({
+      xStart: leftFromStart,
+      xEnd: leftFromEnd,
+      yStart: topFromStart,
+      yEnd: topFromEnd,
     });
   };
+
+  // Derived, so a changed threshold moves the edges without another measurement.
+  const edges = createMemo((): Edges => {
+    const offset = offsets();
+    const limits = thresholds();
+    const off = hidden();
+    return {
+      xStart: !off.x && offset.xStart > limits.xStart,
+      xEnd: !off.x && offset.xEnd > limits.xEnd,
+      yStart: !off.y && offset.yStart > limits.yStart,
+      yEnd: !off.y && offset.yEnd > limits.yEnd,
+    };
+  });
 
   // Thumb dragging
   let pointer: number | null = null;
@@ -499,9 +515,12 @@ export type ViewportProps = Div & BaseProps<ViewportState>;
 
 export function Viewport(props: ViewportProps) {
   const area = useScrollArea("Viewport");
+  const direction = useDirection();
   let programmatic = true;
   let scrollEnd = 0;
   const interacted = () => (programmatic = false);
+  // The thumb math reads the direction from layout, so a flip measures again.
+  createEffect(direction, () => area.update(), { defer: true });
   onSettled(() => {
     const viewport = area.elements.viewport;
     if (!viewport) return;

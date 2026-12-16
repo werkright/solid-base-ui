@@ -38,6 +38,9 @@ export function Menubar(props: MenubarProps) {
             !trigger.closest("[popover]") && !trigger.matches(":disabled"),
         )
       : [];
+  const hasSubmenuOpen = createMemo(() =>
+    menus().some((menu) => menu.store.open()),
+  );
   const bar: MenubarContext = {
     orientation: () => props.orientation ?? "horizontal",
     modal: () => props.modal ?? true,
@@ -48,7 +51,7 @@ export function Menubar(props: MenubarProps) {
       setMenus((list) => [...list, menu]);
       return () => setMenus((list) => list.filter((entry) => entry !== menu));
     },
-    hasSubmenuOpen: createMemo(() => menus().some((menu) => menu.store.open())),
+    hasSubmenuOpen,
     tabStop,
     setTabStop: (element) => setTabStop(() => element),
   };

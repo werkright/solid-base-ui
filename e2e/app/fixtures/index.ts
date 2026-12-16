@@ -37,6 +37,8 @@ import Popover from "./popover";
 import Tooltip from "./tooltip";
 import PreviewCard from "./preview-card";
 import NavigationMenu from "./navigation-menu";
+import PopupExtras from "./popup-extras";
+import NavigationMenuNested from "./navigation-menu-nested";
 
 export const fixtures: Record<string, Component> = {
   toast: Toast,
@@ -77,4 +79,6 @@ export const fixtures: Record<string, Component> = {
   tooltip: Tooltip,
   "preview-card": PreviewCard,
   "navigation-menu": NavigationMenu,
+  "popup-extras": PopupExtras,
+  "navigation-menu-nested": NavigationMenuNested,
 };

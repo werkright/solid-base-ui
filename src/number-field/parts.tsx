@@ -11,7 +11,6 @@ import {
   useContext,
 } from "solid-js";
 import { BUTTON_HANDLERS, buttonProps } from "../internals/button";
-import { resolveChildren } from "../internals/children";
 import { fieldAttributes, useField, type FieldState } from "../internals/field";
 import {
   formatNumber,
@@ -205,7 +204,6 @@ export function Root(props: NumberFieldRootProps) {
     "onValueChange",
     "onValueCommitted",
     "inputRef",
-    "children",
   );
   const fallbackId = useId("number-field");
   const disabled = () =>
@@ -276,6 +274,17 @@ export function Root(props: NumberFieldRootProps) {
         ? (props.largeStep ?? 10)
         : step();
 
+  // The iOS numeric keyboard lacks minus and decimal keys. Detected after hydration, the server
+  // cannot know the platform.
+  const [ios, setIos] = createSignal(false);
+  onSettled(() => {
+    const platform = navigator.platform.toLowerCase();
+    setIos(
+      /^i(os$|p)/.test(platform) ||
+        (platform === "macintel" && navigator.maxTouchPoints > 1),
+    );
+  });
+
   const context: NumberFieldContext = {
     state,
     id: () => field?.controlId() ?? props.id ?? fallbackId,
@@ -285,7 +294,8 @@ export function Root(props: NumberFieldRootProps) {
     maxOrDefault,
     locale: () => props.locale,
     format: () => props.format,
-    inputMode: () => "numeric",
+    inputMode: () =>
+      ios() ? (minOrDefault() >= 0 ? "decimal" : "text") : "numeric",
     sync,
     setInputValue,
     setValue: (raw, details) => {
@@ -433,15 +443,10 @@ export function Root(props: NumberFieldRootProps) {
   );
 
   const Part = () => {
-    const content = resolveChildren(props);
     return renderElement("div", rest, {
       state,
       attributes,
-      props: {
-        get children() {
-          return content();
-        },
-      },
+      props: {},
     });
   };
 
@@ -495,15 +500,11 @@ export type NumberFieldGroupProps = Div & BaseProps<NumberFieldRootState>;
 
 export function Group(props: NumberFieldGroupProps) {
   const numberField = useNumberField("Group");
-  const content = resolveChildren(props);
-  return renderElement("div", omit(props, "children"), {
+  return renderElement("div", props, {
     state: numberField.state,
     attributes,
     props: {
       role: "group",
-      get children() {
-        return content();
-      },
     },
   });
 }
@@ -796,14 +797,7 @@ const isTouchLike = (type: string) => type === "touch" || type === "pen";
 function stepper(props: NumberFieldButtonProps, increment: boolean) {
   const numberField = useNumberField(increment ? "Increment" : "Decrement");
   const { state, sync } = numberField;
-  const content = resolveChildren(props);
-  const rest = omit(
-    props,
-    "disabled",
-    "nativeButton",
-    "children",
-    ...BUTTON_HANDLERS,
-  );
+  const rest = omit(props, "disabled", "nativeButton", ...BUTTON_HANDLERS);
   const reason = increment ? "increment-press" : "decrement-press";
   const direction: Direction = increment ? 1 : -1;
   const disabled = () => {
@@ -859,10 +853,11 @@ function stepper(props: NumberFieldButtonProps, increment: boolean) {
       }, 60);
     }, 400);
   };
-  onCleanup(() => {
-    stopAuto();
-    releaseListener?.();
-  });
+  if (!isServer)
+    onCleanup(() => {
+      stopAuto();
+      releaseListener?.();
+    });
   createEffect(blocked, (isBlocked) => {
     if (isBlocked) {
       pressed = false;
@@ -919,9 +914,6 @@ function stepper(props: NumberFieldButtonProps, increment: boolean) {
         return numberField.id();
       },
       style: { "user-select": "none", "-webkit-user-select": "none" },
-      get children() {
-        return content();
-      },
       onClick: (event: MouseEvent) => {
         button.onClick(event);
         if (event.defaultPrevented || blocked()) return;
@@ -1019,13 +1011,7 @@ export type NumberFieldScrubAreaProps = Span &
 export function ScrubArea(props: NumberFieldScrubAreaProps) {
   const numberField = useNumberField("ScrubArea");
   const { state, sync } = numberField;
-  const rest = omit(
-    props,
-    "direction",
-    "pixelSensitivity",
-    "teleportDistance",
-    "children",
-  );
+  const rest = omit(props, "direction", "pixelSensitivity", "teleportDistance");
   const [scrubbing, setScrubbing] = createSignal(false);
   const [locked, setLocked] = createSignal(false);
   let area: HTMLElement | undefined;
@@ -1129,13 +1115,14 @@ export function ScrubArea(props: NumberFieldScrubAreaProps) {
     window.removeEventListener("pointermove", onMove, true);
     window.removeEventListener("pointerup", onUp, true);
   };
-  onCleanup(() => {
-    stop();
-    if (active) {
-      numberField.setScrubbing(false);
-      if (document.pointerLockElement) document.exitPointerLock();
-    }
-  });
+  if (!isServer)
+    onCleanup(() => {
+      stop();
+      if (active) {
+        numberField.setScrubbing(false);
+        if (document.pointerLockElement) document.exitPointerLock();
+      }
+    });
 
   const scrub: ScrubContext = {
     scrubbing,
@@ -1147,7 +1134,6 @@ export function ScrubArea(props: NumberFieldScrubAreaProps) {
   };
 
   const Part = () => {
-    const content = resolveChildren(props);
     return renderElement("span", rest, {
       state,
       attributes,
@@ -1158,9 +1144,6 @@ export function ScrubArea(props: NumberFieldScrubAreaProps) {
           "touch-action": "none",
           "user-select": "none",
           "-webkit-user-select": "none",
-        },
-        get children() {
-          return content();
         },
         onClickCapture: () => (nativeClick = true),
         onPointerDown: (event: PointerEvent) => {
@@ -1219,12 +1202,11 @@ export function ScrubAreaCursor(props: NumberFieldScrubAreaCursorProps) {
     throw new Error(
       "Base UI: NumberFieldScrubAreaContext is missing. NumberFieldScrubArea parts must be placed within <NumberField.ScrubArea>.",
     );
-  const content = resolveChildren(props);
   // Only while the pointer is locked: the browser hides the real cursor then.
   return (
     <Show when={!isServer && scrub.scrubbing() && scrub.locked()}>
       <Portal mount={document.body}>
-        {renderElement("span", omit(props, "children"), {
+        {renderElement("span", props, {
           state: numberField.state,
           attributes,
           props: {
@@ -1235,9 +1217,6 @@ export function ScrubAreaCursor(props: NumberFieldScrubAreaCursorProps) {
               top: "0",
               left: "0",
               "pointer-events": "none",
-            },
-            get children() {
-              return content();
             },
           },
         })}

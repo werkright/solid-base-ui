@@ -105,6 +105,18 @@ export function Trigger(props: TriggerProps) {
     native: () => props.nativeButton ?? true,
     props,
   });
+  const triggerProps = merge(button, {
+    get "aria-expanded"() {
+      return collapsible.open() ? "true" : "false";
+    },
+    get "aria-controls"() {
+      return collapsible.open() ? collapsible.panelId() : undefined;
+    },
+    onClick: (event: MouseEvent) => {
+      button.onClick(event);
+      if (!disabled()) collapsible.toggle(event);
+    },
+  });
   return renderElement("button", rest, {
     state: context.state,
     attributes: {
@@ -112,18 +124,7 @@ export function Trigger(props: TriggerProps) {
       "data-disabled": (s) => s.disabled,
       ...transitionAttributes<TriggerState>(),
     },
-    props: merge(button, {
-      get "aria-expanded"() {
-        return collapsible.open() ? "true" : "false";
-      },
-      get "aria-controls"() {
-        return collapsible.open() ? collapsible.panelId() : undefined;
-      },
-      onClick: (event: MouseEvent) => {
-        button.onClick(event);
-        if (!disabled()) collapsible.toggle(event);
-      },
-    }),
+    props: triggerProps,
   });
 }
 

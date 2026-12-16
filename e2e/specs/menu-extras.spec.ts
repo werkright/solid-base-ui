@@ -17,16 +17,26 @@ test.describe("Menu extras", () => {
     const page = await fixture("menu-extras");
     await page.locator("#t-a").click();
     await expect.poll(() => isOpen(page, "#detached")).toBe(true);
-    await expect(page.locator("#viewport [data-current] #payload")).toHaveText("Alpha");
+    await expect(page.locator("#viewport [data-current] #payload")).toHaveText(
+      "Alpha",
+    );
     await expect(page.locator("#t-a")).toHaveAttribute("aria-expanded", "true");
-    await expect(page.locator("#t-b")).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#t-b")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
     expect(
       Math.abs((await left(page, "#detached")) - (await left(page, "#t-a"))),
     ).toBeLessThan(2);
     await page.locator("#t-b").click();
-    await expect(page.locator("#viewport [data-current] #payload")).toHaveText("Beta");
+    await expect(page.locator("#viewport [data-current] #payload")).toHaveText(
+      "Beta",
+    );
     await expect(page.locator("#t-b")).toHaveAttribute("aria-expanded", "true");
-    await expect(page.locator("#t-a")).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#t-a")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
     expect(await isOpen(page, "#detached")).toBe(true);
     await expect
       .poll(async () =>
@@ -42,7 +52,9 @@ test.describe("Menu extras", () => {
     await expect(page.locator("#t-b")).toBeFocused();
     await page.locator("#imperative-open").click();
     await expect.poll(() => isOpen(page, "#detached")).toBe(true);
-    await expect(page.locator("#viewport [data-current] #payload")).toHaveText("Beta");
+    await expect(page.locator("#viewport [data-current] #payload")).toHaveText(
+      "Beta",
+    );
   });
 
   test("openOnHover opens after the delay and closes when the pointer leaves", async ({
@@ -101,7 +113,9 @@ test.describe("Menu extras", () => {
     await page.locator("#filter-clear").click();
     await expect(input).toHaveValue("");
     await expect(input).toBeFocused();
-    await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+    await expect(
+      page.getByRole("menuitem", { name: "Settings" }),
+    ).toBeVisible();
     await input.pressSequentially("set");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");

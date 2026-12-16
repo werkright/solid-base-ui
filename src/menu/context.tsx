@@ -4,6 +4,7 @@ import {
   createEffect,
   createSignal,
   onCleanup,
+  onSettled,
   useContext,
   type Accessor,
 } from "solid-js";
@@ -14,7 +15,17 @@ import {
   type OpenChangeReason,
   type PopupStore,
 } from "../internals/popup";
-import { createControllable, eventDetails } from "../internals/state";
+import { eventDetails } from "../internals/state";
+import {
+  PopupHandle,
+  createTriggers,
+  createUnmountHold,
+  followActiveTrigger,
+  type Actions,
+  type ChangeEventDetails,
+  type PayloadChildren,
+  type Triggers,
+} from "../internals/anchored-popup";
 import {
   createFilterState,
   type FilterOptions,
@@ -37,30 +48,34 @@ export type MenubarContext = {
 
 export const MenubarContext = createContext<MenubarContext | null>(null);
 
-type TriggerEntry = { element: HTMLElement; payload: () => unknown };
+export type HighlightReason = "keyboard" | "pointer" | "none";
+export type HighlightEventDetails = {
+  reason: HighlightReason;
+  event: Event;
+  label: string | undefined;
+};
 
 export type MenuRootProps<Payload = unknown> = {
   open?: boolean;
   defaultOpen?: boolean;
-  onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
+  onOpenChange?: (open: boolean, details: ChangeEventDetails) => void;
   onOpenChangeComplete?: (open: boolean) => void;
+  onItemHighlighted?: (
+    item: HTMLElement | undefined,
+    details: HighlightEventDetails,
+  ) => void;
   modal?: boolean;
   loopFocus?: boolean;
   highlightItemOnHover?: boolean;
   orientation?: Orientation;
   disabled?: boolean;
   closeParentOnEsc?: boolean;
-  actionsRef?: { current: { close: () => void; unmount: () => void } | null };
+  actionsRef?: { current: Actions | null };
   triggerId?: string | null;
   defaultTriggerId?: string | null;
-  handle?: { attach: (menu: MenuContext) => () => void; "~payload"?: Payload };
+  handle?: PopupHandle<MenuContext, Payload>;
   children?: JSX.Element | PayloadChildren<Payload>;
 };
-
-// Method syntax keeps the parameter bivariant, so typed children accept the untyped payload store.
-export type PayloadChildren<Payload> = {
-  bivarianceHack(arg: { payload: Payload | undefined }): JSX.Element;
-}["bivarianceHack"];
 
 export type MenuContext = {
   store: PopupStore;
@@ -82,17 +97,17 @@ export type MenuContext = {
   openedAt: { current: number };
   closeAll: (details: OpenChangeDetails) => void;
   submenus: Set<PopupStore>;
-  triggers: Map<string, TriggerEntry>;
-  registerTrigger: (id: string, entry: TriggerEntry) => () => void;
-  activeTriggerId: Accessor<string | null>;
-  /** Makes the trigger the anchor before the open state flushes. */
-  activate: (id: string, element: HTMLElement) => void;
-  payload: Accessor<unknown>;
+  triggers: Triggers;
+  instant: () => string | undefined;
   list: Accessor<HTMLElement | undefined>;
   setList: (element: HTMLElement | undefined) => void;
-  beforeSwitch: { current: (() => void) | undefined };
   /** How far a context menu moves its point anchor, set by its positioner. */
-  pointerShift: { current: () => [number, number] };
+  pointerShift: { current: [number, number] };
+  /** The event behind the next highlight change, for `onItemHighlighted`. */
+  highlightCause: { current: Event | undefined };
+  reportHighlight: (item: HTMLElement | undefined, event?: Event) => void;
+  /** A right button press opened this context menu, so releasing it over an item activates it. */
+  mouseUpActivates: { current: { x: number; y: number } | null };
   hover: {
     closeDelay: number;
     cancel: () => void;
@@ -127,10 +142,29 @@ export const menuItems = (store: PopupStore) => {
 // Covers the gap between a hover opened trigger and its popup.
 const HOVER_GRACE = 100;
 
+const highlightReason = (event: Event | undefined): HighlightReason =>
+  !event
+    ? "none"
+    : event.type.startsWith("key")
+      ? "keyboard"
+      : event.type.startsWith("mouse") || event.type.startsWith("pointer")
+        ? "pointer"
+        : "none";
+
+const isKeyboardClick = (event: Event) =>
+  event instanceof KeyboardEvent ||
+  (event instanceof MouseEvent && event.detail === 0 && event.type === "click");
+
+const GROUP_REASONS = new Set<OpenChangeReason>([
+  "trigger-focus",
+  "focus-out",
+  "trigger-hover",
+  "list-navigation",
+  "sibling-open",
+]);
+
 export function createMenu(
-  props: Omit<MenuRootProps, "children" | "handle"> & {
-    handle?: { attach: (menu: MenuContext) => () => void };
-  },
+  props: Omit<MenuRootProps, "children" | "handle">,
   options: {
     parent?: MenuContext | null;
     menubar?: MenubarContext | null;
@@ -140,62 +174,57 @@ export function createMenu(
 ): MenuContext {
   const parent = options.parent ?? null;
   const menubar = parent ? null : (options.menubar ?? null);
-  const triggers = new Map<string, TriggerEntry>();
-  const onTrigger = (target: EventTarget | null) =>
-    target instanceof Node &&
-    [...triggers.values()].some((entry) => entry.element.contains(target));
-  const store = createPopupStore({
-    get open() {
-      return props.open;
+  const store: PopupStore = createPopupStore(
+    {
+      get open() {
+        return props.open;
+      },
+      get defaultOpen() {
+        return props.defaultOpen;
+      },
+      onOpenChangeComplete: (open) => props.onOpenChangeComplete?.(open),
+      onOpenChange: (open, details) => {
+        props.onOpenChange?.(
+          open,
+          Object.assign(details, { preventUnmountOnClose: hold.prevent }),
+        );
+        if (details.isCanceled) return;
+        if (open) hold.release();
+        const reason = details.reason;
+        triggers.setInstant(
+          menubar && GROUP_REASONS.has(reason)
+            ? "group"
+            : reason === "trigger-press" && isKeyboardClick(details.event)
+              ? "click"
+              : !open && (reason === "escape-key" || reason === "none")
+                ? "dismiss"
+                : undefined,
+        );
+        if (!open && menu.filter) {
+          menu.filter.setHighlighted(undefined);
+          if (menu.filter.query() !== "")
+            menu.filter.setQuery(
+              "",
+              eventDetails("popup-close", details.event),
+            );
+        }
+        if (
+          !open &&
+          reason === "escape-key" &&
+          parent &&
+          (props.closeParentOnEsc ?? false)
+        )
+          menu.closeAll(details);
+      },
     },
-    get defaultOpen() {
-      return props.defaultOpen;
-    },
-    onOpenChangeComplete: (open) => props.onOpenChangeComplete?.(open),
-    onOpenChange: (open, details) => {
-      // Pressing another trigger of this menu switches the anchor instead of closing.
-      if (
-        !open &&
-        details.reason === "outside-press" &&
-        onTrigger(details.event.target)
-      ) {
-        details.cancel();
-        return;
-      }
-      props.onOpenChange?.(open, details);
-      if (!open && !details.isCanceled && menu.filter) {
-        menu.filter.setHighlighted(undefined);
-        if (menu.filter.query() !== "")
-          menu.filter.setQuery("", eventDetails("popup-close", details.event));
-      }
-      if (
-        !open &&
-        !details.isCanceled &&
-        details.reason === "escape-key" &&
-        parent &&
-        (props.closeParentOnEsc ?? false)
-      )
-        menu.closeAll(details);
-    },
-  });
+    { isTrigger: (target) => triggers.contains(target) },
+  );
+  const triggers = createTriggers(props, () => store);
+  const hold = createUnmountHold(() => store.popup() ?? store.positioner());
   const [openedBy, setOpenedBy] = createSignal<OpenChangeReason>("none");
-  const [registry, setRegistry] = createSignal(0, { ownedWrite: true });
-  const [activeTriggerId, setActiveTriggerId] = createControllable<
-    string | null
-  >({
-    value: () => props.triggerId,
-    defaultValue: () => props.defaultTriggerId ?? null,
-  });
   const [list, setList] = createSignal<HTMLElement>();
   let hoverTimer = 0;
-  const activeEntry = () => {
-    registry();
-    const id = activeTriggerId();
-    return (
-      (id === null ? undefined : triggers.get(id)) ??
-      triggers.values().next().value
-    );
-  };
+  let reported: HTMLElement | undefined;
   const menu: MenuContext = {
     store,
     parent,
@@ -231,25 +260,25 @@ export function createMenu(
     },
     submenus: new Set(),
     triggers,
-    registerTrigger: (id, entry) => {
-      triggers.set(id, entry);
-      setRegistry((n) => n + 1);
-      return () => {
-        if (triggers.get(id) === entry) triggers.delete(id);
-        setRegistry((n) => n + 1);
-      };
-    },
-    activeTriggerId,
-    activate: (id, element) => {
-      if (store.trigger() !== element) menu.beforeSwitch.current?.();
-      setActiveTriggerId(id, eventDetails("none"));
-      store.setTrigger(element);
-    },
-    payload: () => activeEntry()?.payload(),
+    instant: triggers.instant,
     list,
     setList,
-    beforeSwitch: { current: undefined },
-    pointerShift: { current: () => [0, 0] },
+    pointerShift: { current: [0, 0] },
+    highlightCause: { current: undefined },
+    reportHighlight: (item, event) => {
+      if (item === reported) return;
+      reported = item;
+      const cause = event ?? menu.highlightCause.current;
+      menu.highlightCause.current = undefined;
+      props.onItemHighlighted?.(item, {
+        reason: highlightReason(cause),
+        event: cause ?? new Event("base-ui"),
+        label: item
+          ? (item.dataset.label ?? item.textContent?.trim() ?? undefined)
+          : undefined,
+      });
+    },
+    mouseUpActivates: parent?.mouseUpActivates ?? { current: null },
     hover: {
       closeDelay: 0,
       cancel: () => clearTimeout(hoverTimer),
@@ -265,32 +294,10 @@ export function createMenu(
     },
   };
   onCleanup(() => clearTimeout(hoverTimer));
-
-  createEffect(
-    () => activeEntry()?.element,
-    (element) => {
-      if (element) store.setTrigger(element);
-    },
-  );
-
-  // A trigger switch while open re-anchors the popover to the new trigger.
-  let anchored: HTMLElement | undefined;
-  createEffect(
-    () => ({ trigger: store.trigger(), positioner: store.positioner() }),
-    ({ trigger, positioner }) => {
-      const previous = anchored;
-      anchored = trigger;
-      if (
-        !trigger ||
-        !previous ||
-        previous === trigger ||
-        !positioner?.matches(":popover-open")
-      )
-        return;
-      positioner.hidePopover();
-      positioner.showPopover({ source: trigger });
-    },
-  );
+  followActiveTrigger(store, triggers);
+  const filter = menu.filter;
+  if (filter)
+    createEffect(filter.highlighted, (item) => menu.reportHighlight(item));
 
   if (parent) {
     parent.submenus.add(store);
@@ -303,7 +310,7 @@ export function createMenu(
     );
   }
   if (menubar) {
-    onCleanup(menubar.register(menu));
+    onSettled(() => menubar.register(menu));
     createEffect(
       () => (store.open() ? menubar.menus() : []),
       (menus) => {
@@ -317,29 +324,39 @@ export function createMenu(
     () => store.open() && menu.modal(),
     (locked) => (locked ? lockScroll() : undefined),
   );
-  if (props.actionsRef)
-    props.actionsRef.current = {
-      close: () => menu.setOpen(false, eventDetails("imperative-action")),
-      unmount: () => {},
-    };
-  if (props.handle) onCleanup(props.handle.attach(menu));
+  const actions: Actions = {
+    close: () => menu.setOpen(false, eventDetails("imperative-action")),
+    unmount: hold.unmount,
+  };
+  createEffect(
+    () => props.actionsRef,
+    (ref) => {
+      if (ref) ref.current = actions;
+    },
+  );
   return menu;
 }
 
-/** Root children may be a function of the active trigger's payload. */
-export function rootChildren(
+/** Attaches a root to its handle, which opens it from a registered trigger. */
+export function useHandle<Payload>(
   menu: MenuContext,
-  children: () => JSX.Element | PayloadChildren<unknown>,
+  handle: () => PopupHandle<MenuContext, Payload> | undefined,
 ) {
-  // A plain function, so the JSX expression evaluating it sits below the context provider.
-  return () => {
-    const resolved = children();
-    return typeof resolved === "function"
-      ? resolved({
-          get payload() {
-            return menu.payload();
-          },
-        })
-      : resolved;
-  };
+  createEffect(handle, (current) =>
+    current?.attach(menu, {
+      open: (triggerId) => {
+        const entry = menu.triggers.triggers.get(triggerId);
+        if (!entry)
+          throw new Error(`Base UI: no Menu.Trigger with id "${triggerId}".`);
+        menu.triggers.activate(triggerId, entry.element);
+        menu.openFocus.current = "popup";
+        menu.setOpen(
+          true,
+          eventDetails("imperative-action", undefined, entry.element),
+        );
+      },
+      close: () => menu.setOpen(false, eventDetails("imperative-action")),
+      isOpen: () => menu.store.open(),
+    }),
+  );
 }

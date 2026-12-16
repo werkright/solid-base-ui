@@ -1,13 +1,24 @@
 import type { JSX } from "@solidjs/web";
-import { createContext, omit, onCleanup, useContext } from "solid-js";
 import {
-  Portal as AnchoredPortal,
+  createContext,
+  createEffect,
+  createSignal,
+  merge,
+  omit,
+  onCleanup,
+  useContext,
+} from "solid-js";
+import {
+  PopupHandle,
   createAnchoredPopup,
+  useTriggerRegistration,
   renderArrow,
   renderBackdrop,
   renderPopup,
   renderPositioner,
   renderViewport,
+  useHandleTarget,
+  withPayload,
   type Actions as PopupActions,
   type AnchoredPopup,
   type AnchoredPopupState,
@@ -17,18 +28,21 @@ import {
   type ArrowState,
   type ChangeEventDetails as AnchoredChangeEventDetails,
   type Div,
-  type PortalProps,
   type ViewportState,
-  renderPart,
 } from "../internals/anchored-popup";
 import {
   createDismiss,
   createHoverIntent,
   focusVisible,
 } from "../internals/hover-intent";
-import { type OpenChangeReason, type PopupState } from "../internals/popup";
-import { type BaseProps } from "../internals/render";
-import { eventDetails } from "../internals/state";
+import {
+  Portal as PopupPortal,
+  type OpenChangeReason,
+  type PopupState,
+  type PortalProps,
+} from "../internals/popup";
+import { renderElement, type BaseProps } from "../internals/render";
+import { eventDetails, useId } from "../internals/state";
 
 const OPEN_DELAY = 600;
 const CLOSE_DELAY = 300;
@@ -49,11 +63,25 @@ function usePreviewCard(part: string): PreviewCardContext {
   return card;
 }
 
+// Handle
+
+/** Connects detached `PreviewCard.Trigger` parts with a `PreviewCard.Root` and controls it imperatively. */
+export class Handle<Payload = unknown> extends PopupHandle<
+  PreviewCardContext,
+  Payload
+> {}
+
+export function createHandle<Payload = unknown>(): Handle<Payload> {
+  return new Handle<Payload>();
+}
+
 // Root
 
-export type RootProps = AnchoredRootProps & { handle?: unknown };
+export type RootProps<Payload = unknown> = AnchoredRootProps<Payload> & {
+  handle?: Handle<Payload>;
+};
 
-export function Root(props: RootProps) {
+export function Root<Payload = unknown>(props: RootProps<Payload>) {
   const popup = createAnchoredPopup(props, {
     // Hover opened, so no CloseWatcher that would share an open menu's Escape.
     dismissible: () => false,
@@ -70,16 +98,29 @@ export function Root(props: RootProps) {
     inside: (target) =>
       Boolean(
         popup.store.positioner()?.contains(target) ||
-        popup.active()?.contains(target),
+        popup.triggers.contains(target),
       ),
     onDismiss: (reason, event) => popup.close(eventDetails(reason, event)),
   });
   const card: PreviewCardContext = { popup, hover: { current: null } };
-  return <PreviewCardContext value={card}>{props.children}</PreviewCardContext>;
+  createEffect(
+    () => props.handle,
+    (handle) =>
+      handle?.attach(card, {
+        open: (id) => popup.openTrigger(id),
+        close: () => popup.close(eventDetails("imperative-action")),
+        isOpen: () => popup.store.open(),
+      }),
+  );
+  return (
+    <PreviewCardContext value={card}>
+      {withPayload(props.children, popup.payload)}
+    </PreviewCardContext>
+  );
 }
 
 export namespace Root {
-  export type Props = RootProps;
+  export type Props<Payload = unknown> = RootProps<Payload>;
   export type State = Record<string, never>;
   export type ChangeEventDetails = AnchoredChangeEventDetails;
   export type ChangeEventReason = OpenChangeReason;
@@ -89,81 +130,110 @@ export namespace Root {
 // Trigger
 
 export type TriggerState = { open: boolean };
-export type TriggerProps = Omit<
+export type TriggerProps<Payload = unknown> = Omit<
   JSX.AnchorHTMLAttributes<HTMLAnchorElement>,
   "class" | "style"
 > &
   BaseProps<TriggerState> & {
     delay?: number;
     closeDelay?: number;
-    handle?: unknown;
-    payload?: unknown;
+    handle?: Handle<Payload>;
+    payload?: Payload;
   };
 
-export function Trigger(props: TriggerProps) {
-  const card = usePreviewCard("Trigger");
-  const popup = card.popup;
-  const rest = omit(props, "delay", "closeDelay", "handle", "payload");
-  let element: HTMLElement | undefined;
+export function Trigger<Payload = unknown>(props: TriggerProps<Payload>) {
+  const context = useContext(PreviewCardContext);
+  if (!context && !("handle" in props))
+    throw new Error(
+      "Base UI: <PreviewCard.Trigger> must be placed within <PreviewCard.Root> or get a handle.",
+    );
+  const target = useHandleTarget(() => props.handle, context);
+  const rest = omit(props, "delay", "closeDelay", "handle", "payload", "id");
+  const fallbackId = useId("preview-card-trigger");
+  const id = () => props.id || fallbackId;
+  const [element, setElement] = createSignal<HTMLElement>();
+  let node: HTMLElement | undefined;
+  useTriggerRegistration(
+    () => target()?.popup.triggers,
+    id,
+    element,
+    () => props.payload,
+  );
   let focusTimer = 0;
   onCleanup(() => clearTimeout(focusTimer));
   const delay = () => props.delay ?? OPEN_DELAY;
+  const openedHere = () => target()?.popup.openedBy(node) ?? false;
+  const open = (reason: OpenChangeReason, event: Event) => {
+    const card = target();
+    if (!card || !node) return;
+    card.hover.current = hover;
+    card.popup.open(id(), node, eventDetails(reason, event, node));
+  };
   const hover = createHoverIntent({
     enabled: () => true,
     delay,
     closeDelay: () => props.closeDelay ?? CLOSE_DELAY,
-    isOpen: popup.isOpen,
-    reference: () => element,
-    floating: () => popup.store.positioner(),
-    onOpen: (event) => {
-      card.hover.current = hover;
-      popup.open(element, eventDetails("trigger-hover", event, element));
+    isOpen: openedHere,
+    reference: () => node,
+    floating: () => target()?.popup.store.positioner(),
+    onOpen: (event) => open("trigger-hover", event),
+    onClose: (event) => {
+      if (openedHere())
+        target()?.popup.close(eventDetails("trigger-hover", event));
     },
-    onClose: (event) => popup.close(eventDetails("trigger-hover", event)),
   });
   const state: TriggerState = {
     get open() {
-      return popup.openedBy(element);
+      return openedHere();
     },
   };
-  return renderPart("a", rest, {
+  const own = merge(hover.reference, {
+    get id() {
+      return id();
+    },
+    ref: (el: HTMLElement) => {
+      node = el;
+      setElement(el);
+    },
+    onFocus: (event: FocusEvent) => {
+      clearTimeout(focusTimer);
+      const card = target();
+      if (!node || !card || card.popup.isClosing() || !focusVisible(node))
+        return;
+      focusTimer = window.setTimeout(
+        () => open("trigger-focus", event),
+        delay(),
+      );
+    },
+    onBlur: (event: FocusEvent) => {
+      clearTimeout(focusTimer);
+      const card = target();
+      const next = event.relatedTarget;
+      if (
+        !card ||
+        (next instanceof Node && card.popup.store.positioner()?.contains(next))
+      )
+        return;
+      if (openedHere() && card.popup.reason() === "trigger-focus")
+        card.popup.close(eventDetails("trigger-focus", event));
+    },
+  });
+  return renderElement("a", rest, {
     state,
     attributes: { "data-popup-open": (s) => s.open },
-    props: {
-      ref: (el: HTMLElement) => {
-        element = el;
-        popup.register(el);
-      },
-      ...hover.reference,
-      onFocus: (event: FocusEvent) => {
-        clearTimeout(focusTimer);
-        if (!element || popup.isClosing() || !focusVisible(element)) return;
-        focusTimer = window.setTimeout(() => {
-          card.hover.current = hover;
-          popup.open(element, eventDetails("trigger-focus", event, element));
-        }, delay());
-      },
-      onBlur: (event: FocusEvent) => {
-        clearTimeout(focusTimer);
-        const next = event.relatedTarget;
-        if (next instanceof Node && popup.store.positioner()?.contains(next))
-          return;
-        if (popup.openedBy(element) && popup.reason() === "trigger-focus")
-          popup.close(eventDetails("trigger-focus", event));
-      },
-    },
+    props: own,
   });
 }
 
 export namespace Trigger {
-  export type Props = TriggerProps;
+  export type Props<Payload = unknown> = TriggerProps<Payload>;
   export type State = TriggerState;
 }
 
 // Portal, Backdrop, Positioner, Popup, Arrow, Viewport
 
-export function Portal(props: PortalProps) {
-  return <AnchoredPortal {...props} />;
+export function Portal(props: Portal.Props) {
+  return <PopupPortal {...props} />;
 }
 
 export namespace Portal {
@@ -211,7 +281,7 @@ export namespace Popup {
 }
 
 export function Arrow(props: Div & BaseProps<ArrowState>) {
-  return renderArrow(usePreviewCard("Arrow").popup, props);
+  return renderArrow(usePreviewCard("Arrow").popup.store, props);
 }
 
 export namespace Arrow {

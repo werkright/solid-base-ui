@@ -3,19 +3,24 @@ import {
   createContext,
   createEffect,
   createSignal,
+  merge,
   omit,
   onSettled,
   useContext,
 } from "solid-js";
 import {
-  Portal as AnchoredPortal,
+  PopupHandle,
   createAnchoredPopup,
+  hideOthers,
   interactionType,
+  useTriggerRegistration,
   renderArrow,
   renderBackdrop,
   renderPopup,
   renderPositioner,
   renderViewport,
+  useHandleTarget,
+  withPayload,
   type Actions as PopupActions,
   type AnchoredPopup,
   type AnchoredPopupState,
@@ -26,15 +31,18 @@ import {
   type ChangeEventDetails as AnchoredChangeEventDetails,
   type Div,
   type InteractionType,
-  type PortalProps,
   type ViewportState,
-  renderPart,
 } from "../internals/anchored-popup";
 import { BUTTON_HANDLERS, buttonProps } from "../internals/button";
 import { lockScroll } from "../internals/composite";
 import { createHoverIntent, tabbables } from "../internals/hover-intent";
-import { type OpenChangeReason, type PopupState } from "../internals/popup";
-import { type BaseProps } from "../internals/render";
+import {
+  Portal as PopupPortal,
+  type OpenChangeReason,
+  type PopupState,
+  type PortalProps,
+} from "../internals/popup";
+import { renderElement, type BaseProps } from "../internals/render";
 import { eventDetails, useId } from "../internals/state";
 
 const OPEN_DELAY = 300;
@@ -74,6 +82,19 @@ function usePopover(part: string): PopoverContext {
   return popover;
 }
 
+/** Whether `target` sits in a popup opened from a trigger inside `positioner`, like a nested Select. */
+function nestedIn(positioner: Element, target: Element) {
+  const owner = target.closest("[popover]");
+  if (!owner || owner === positioner) return false;
+  return [...positioner.querySelectorAll("[commandfor], [aria-controls]")].some(
+    (trigger) =>
+      trigger.getAttribute("commandfor") === owner.id ||
+      (trigger.getAttribute("aria-controls") ?? "")
+        .split(" ")
+        .some((id) => id !== "" && owner.contains(document.getElementById(id))),
+  );
+}
+
 const resolveFocus = (
   target: FocusTarget | undefined,
   type: InteractionType,
@@ -83,14 +104,26 @@ const resolveFocus = (
   return value;
 };
 
+// Handle
+
+/** Connects detached `Popover.Trigger` parts with a `Popover.Root` and controls it imperatively. */
+export class Handle<Payload = unknown> extends PopupHandle<
+  PopoverContext,
+  Payload
+> {}
+
+export function createHandle<Payload = unknown>(): Handle<Payload> {
+  return new Handle<Payload>();
+}
+
 // Root
 
-export type RootProps = AnchoredRootProps & {
+export type RootProps<Payload = unknown> = AnchoredRootProps<Payload> & {
   modal?: boolean | "trap-focus";
-  handle?: unknown;
+  handle?: Handle<Payload>;
 };
 
-export function Root(props: RootProps) {
+export function Root<Payload = unknown>(props: RootProps<Payload>) {
   const [openOnHover, setOpenOnHover] = createSignal(false);
   const [closeParts, setCloseParts] = createSignal(0);
   const [titleId, setTitleId] = createSignal<string>();
@@ -138,17 +171,31 @@ export function Root(props: RootProps) {
     descriptionId,
     setDescriptionId,
   };
+  createEffect(
+    () => props.handle,
+    (handle) =>
+      handle?.attach(popover, {
+        open: (id) => {
+          openType.current = "";
+          popup.openTrigger(id);
+        },
+        close: () => popup.close(eventDetails("imperative-action")),
+        isOpen: () => popup.store.open(),
+      }),
+  );
+  const hoverOpened = () => popup.reason() === "trigger-hover";
   const trueModal = () =>
-    popup.store.open() &&
-    popover.modal() === true &&
-    popup.reason() !== "trigger-hover";
+    popup.store.open() && popover.modal() === true && !hoverOpened();
   // A modal popover blocks outside clicks, the core's pointerdown listener already closes it.
   const swallow = (event: MouseEvent) => {
     const target = event.target;
+    const positioner = popup.store.positioner();
     if (
-      target instanceof Node &&
-      !popup.store.positioner()?.contains(target) &&
-      !popup.active()?.contains(target)
+      target instanceof Element &&
+      positioner &&
+      !positioner.contains(target) &&
+      !popup.triggers.contains(target) &&
+      !nestedIn(positioner, target)
     ) {
       event.preventDefault();
       event.stopPropagation();
@@ -164,12 +211,27 @@ export function Root(props: RootProps) {
       setTimeout(() => document.removeEventListener("click", swallow, true));
     };
   });
+  // Base UI hides the page from assistive tech while focus is trapped.
+  createEffect(
+    () =>
+      popup.store.open() &&
+      popover.modal() !== false &&
+      closeParts() > 0 &&
+      !hoverOpened()
+        ? popup.store.positioner()
+        : undefined,
+    (positioner) => (positioner ? hideOthers([positioner]) : undefined),
+  );
 
-  return <PopoverContext value={popover}>{props.children}</PopoverContext>;
+  return (
+    <PopoverContext value={popover}>
+      {withPayload(props.children, popup.payload)}
+    </PopoverContext>
+  );
 }
 
 export namespace Root {
-  export type Props = RootProps;
+  export type Props<Payload = unknown> = RootProps<Payload>;
   export type State = Record<string, never>;
   export type ChangeEventDetails = AnchoredChangeEventDetails;
   export type ChangeEventReason = OpenChangeReason;
@@ -179,7 +241,7 @@ export namespace Root {
 // Trigger
 
 export type TriggerState = { disabled: boolean; open: boolean };
-export type TriggerProps = Omit<
+export type TriggerProps<Payload = unknown> = Omit<
   JSX.ButtonHTMLAttributes<HTMLButtonElement>,
   "class" | "style" | "disabled"
 > &
@@ -189,14 +251,17 @@ export type TriggerProps = Omit<
     openOnHover?: boolean;
     delay?: number;
     closeDelay?: number;
-    handle?: unknown;
-    payload?: unknown;
+    handle?: Handle<Payload>;
+    payload?: Payload;
   };
 
-export function Trigger(props: TriggerProps) {
-  const popover = usePopover("Trigger");
-  const popup = popover.popup;
-  const store = popup.store;
+export function Trigger<Payload = unknown>(props: TriggerProps<Payload>) {
+  const context = useContext(PopoverContext);
+  if (!context && !("handle" in props))
+    throw new Error(
+      "Base UI: <Popover.Trigger> must be placed within <Popover.Root> or get a handle.",
+    );
+  const target = useHandleTarget(() => props.handle, context);
   const rest = omit(
     props,
     "disabled",
@@ -206,30 +271,46 @@ export function Trigger(props: TriggerProps) {
     "closeDelay",
     "handle",
     "payload",
+    "id",
     ...BUTTON_HANDLERS,
   );
-  let element: HTMLElement | undefined;
+  const fallbackId = useId("popover-trigger");
+  const id = () => props.id || fallbackId;
+  const [element, setElement] = createSignal<HTMLElement>();
+  // Props read the plain node, so writing the signal from the ref never feeds back into them.
+  let node: HTMLElement | undefined;
+  useTriggerRegistration(
+    () => target()?.popup.triggers,
+    id,
+    element,
+    () => props.payload,
+  );
   const disabled = () => props.disabled ?? false;
+  const openedHere = () => target()?.popup.openedBy(node) ?? false;
+  const open = (reason: OpenChangeReason, event: Event) => {
+    const popover = target();
+    if (!popover || !node) return;
+    popover.setOpenOnHover(Boolean(props.openOnHover));
+    popover.hover.current = hover;
+    popover.openType.current = interactionType(event);
+    if (reason === "trigger-hover")
+      popover.hoverOpenedAt.current = performance.now();
+    popover.popup.open(id(), node, eventDetails(reason, event, node));
+  };
   const hover = createHoverIntent({
     enabled: () => Boolean(props.openOnHover) && !disabled(),
     delay: () => props.delay ?? OPEN_DELAY,
     closeDelay: () => props.closeDelay ?? 0,
-    isOpen: popup.isOpen,
-    closable: () => popup.reason() === "trigger-hover",
-    reference: () => element,
-    floating: () => store.positioner(),
-    onOpen: (event) => {
-      activate();
-      popover.openType.current = interactionType(event);
-      popover.hoverOpenedAt.current = performance.now();
-      popup.open(element, eventDetails("trigger-hover", event, element));
+    isOpen: openedHere,
+    closable: () => target()?.popup.reason() === "trigger-hover",
+    reference: () => node,
+    floating: () => target()?.popup.store.positioner(),
+    onOpen: (event) => open("trigger-hover", event),
+    onClose: (event) => {
+      if (openedHere())
+        target()?.popup.close(eventDetails("trigger-hover", event));
     },
-    onClose: (event) => popup.close(eventDetails("trigger-hover", event)),
   });
-  const activate = () => {
-    popover.setOpenOnHover(Boolean(props.openOnHover));
-    popover.hover.current = hover;
-  };
   const button = buttonProps({
     disabled,
     native: () => props.nativeButton ?? true,
@@ -240,62 +321,61 @@ export function Trigger(props: TriggerProps) {
       return disabled();
     },
     get open() {
-      return popup.openedBy(element);
+      return openedHere();
     },
   };
-  return renderPart("button", rest, {
+  const own = merge(button, hover.reference, {
+    get id() {
+      return id();
+    },
+    ref: (el: HTMLElement) => {
+      node = el;
+      setElement(el);
+    },
+    "aria-haspopup": "dialog",
+    get "aria-expanded"() {
+      return openedHere() ? "true" : "false";
+    },
+    get "aria-controls"() {
+      return openedHere() ? target()?.popup.store.popup()?.id : undefined;
+    },
+    onClick: (event: MouseEvent) => {
+      event.preventDefault();
+      button.onClick(event);
+      const popover = target();
+      if (disabled() || !popover) return;
+      hover.cancel();
+      if (openedHere()) {
+        const patient =
+          performance.now() - popover.hoverOpenedAt.current > PATIENT_CLICK;
+        if (popover.popup.reason() !== "trigger-hover" || patient)
+          popover.popup.close(eventDetails("trigger-press", event, node));
+        return;
+      }
+      open("trigger-press", event);
+    },
+  });
+  return renderElement("button", rest, {
     state,
     attributes: {
       "data-popup-open": (s) => s.open,
-      "data-pressed": (s) => s.open && popup.reason() === "trigger-press",
+      "data-pressed": (s) =>
+        s.open && target()?.popup.reason() === "trigger-press",
       "data-disabled": (s) => s.disabled,
     },
-    props: {
-      ...button,
-      ref: (el: HTMLElement) => {
-        element = el;
-        popup.register(el);
-      },
-      // Works before hydration: the browser toggles the popover itself.
-      commandfor: store.id,
-      command: "toggle-popover",
-      "aria-haspopup": "dialog",
-      get "aria-expanded"() {
-        return popup.openedBy(element) ? "true" : "false";
-      },
-      get "aria-controls"() {
-        return popup.openedBy(element) ? store.popup()?.id : undefined;
-      },
-      ...hover.reference,
-      onClick: (event: MouseEvent) => {
-        event.preventDefault();
-        button.onClick(event);
-        if (disabled()) return;
-        hover.cancel();
-        if (popup.openedBy(element)) {
-          const patient =
-            performance.now() - popover.hoverOpenedAt.current > PATIENT_CLICK;
-          if (popup.reason() !== "trigger-hover" || patient)
-            popup.close(eventDetails("trigger-press", event, element));
-          return;
-        }
-        activate();
-        popover.openType.current = interactionType(event);
-        popup.open(element, eventDetails("trigger-press", event, element));
-      },
-    },
+    props: own,
   });
 }
 
 export namespace Trigger {
-  export type Props = TriggerProps;
+  export type Props<Payload = unknown> = TriggerProps<Payload>;
   export type State = TriggerState;
 }
 
 // Portal, Backdrop, Positioner
 
-export function Portal(props: PortalProps) {
-  return <AnchoredPortal {...props} />;
+export function Portal(props: Portal.Props) {
+  return <PopupPortal {...props} />;
 }
 
 export namespace Portal {
@@ -355,19 +435,24 @@ export function Popup(props: PopupProps) {
     },
   );
   createEffect(
-    () =>
-      popup.transition.status() === "starting" &&
-      popup.reason() !== "trigger-hover",
-    (opened) => {
+    () => ({
+      opened:
+        store.transitionStatus() === "starting" &&
+        popup.reason() !== "trigger-hover",
+      initial: props.initialFocus,
+    }),
+    ({ opened, initial }) => {
       if (!opened) return;
       requestAnimationFrame(() => {
+        // A close before this frame must win, or focus would land in a closed popup.
+        if (!store.open()) return;
         const element = store.popup();
         if (!element) return;
         const type = popover.openType.current;
         const target =
-          props.initialFocus === undefined && type === "touch"
+          initial === undefined && type === "touch"
             ? element
-            : resolveFocus(props.initialFocus, type);
+            : resolveFocus(initial, type);
         if (target === false) return;
         const focusable =
           target === true ? (tabbables(element)[0] ?? element) : target;
@@ -399,7 +484,10 @@ export function Popup(props: PopupProps) {
     onFocusOut: (event: FocusEvent) => {
       const next = event.relatedTarget;
       if (!(next instanceof Node) || trapsFocus()) return;
-      if (store.positioner()?.contains(next) || popup.active()?.contains(next))
+      if (store.positioner()?.contains(next) || popup.triggers.contains(next))
+        return;
+      const positioner = store.positioner();
+      if (positioner && next instanceof Element && nestedIn(positioner, next))
         return;
       popup.close(eventDetails("focus-out", event));
     },
@@ -412,7 +500,7 @@ export namespace Popup {
 }
 
 export function Arrow(props: Div & BaseProps<ArrowState>) {
-  return renderArrow(usePopover("Arrow").popup, props);
+  return renderArrow(usePopover("Arrow").popup.store, props);
 }
 
 export namespace Arrow {
@@ -456,7 +544,7 @@ export type TitleProps = Labelled<"h2">;
 export function Title(props: TitleProps) {
   const popover = usePopover("Title");
   const id = createLabel(props, popover.setTitleId, "popover-title");
-  return renderPart("h2", props, {
+  return renderElement("h2", props, {
     state: {},
     props: {
       get id() {
@@ -480,7 +568,7 @@ export function Description(props: DescriptionProps) {
     popover.setDescriptionId,
     "popover-description",
   );
-  return renderPart("p", props, {
+  return renderElement("p", props, {
     state: {},
     props: {
       get id() {
@@ -517,17 +605,13 @@ export function Close(props: CloseProps) {
     native: () => props.nativeButton ?? true,
     props,
   });
-  return renderPart("button", rest, {
-    state: {},
-    props: {
-      ...button,
-      onClick: (event: MouseEvent) => {
-        button.onClick(event);
-        if (!disabled())
-          popover.popup.close(eventDetails("close-press", event));
-      },
+  const own = merge(button, {
+    onClick: (event: MouseEvent) => {
+      button.onClick(event);
+      if (!disabled()) popover.popup.close(eventDetails("close-press", event));
     },
   });
+  return renderElement("button", rest, { state: {}, props: own });
 }
 
 export namespace Close {

@@ -6,8 +6,7 @@ import {
   omit,
   useContext,
 } from "solid-js";
-import { resolveChildren } from "../internals/children";
-import { registerLabel } from "../internals/label";
+import { useRegisteredLabelId } from "../internals/label";
 import {
   clamp,
   formatNumber,
@@ -133,14 +132,9 @@ export namespace Root {
 export type MeterTrackProps = Div & BaseProps<MeterRootState>;
 
 export function Track(props: MeterTrackProps) {
-  const content = resolveChildren(props);
-  return renderElement("div", omit(props, "children"), {
+  return renderElement("div", props, {
     state,
-    props: {
-      get children() {
-        return content();
-      },
-    },
+    props: {},
   });
 }
 
@@ -152,14 +146,10 @@ export namespace Track {
 export type MeterIndicatorProps = Div & BaseProps<MeterRootState>;
 
 export function Indicator(props: MeterIndicatorProps) {
-  const content = resolveChildren(props);
   const context = useMeter("Indicator");
-  return renderElement("div", omit(props, "children"), {
+  return renderElement("div", props, {
     state,
     props: {
-      get children() {
-        return content();
-      },
       get style(): JSX.CSSProperties {
         return {
           "inset-inline-start": "0",
@@ -206,17 +196,13 @@ export namespace Value {
 export type MeterLabelProps = Span & BaseProps<MeterRootState>;
 
 export function Label(props: MeterLabelProps) {
-  const content = resolveChildren(props);
   const context = useMeter("Label");
   const fallback = useId("meter-label");
   const id = () => props.id || fallback;
-  registerLabel(id, context.setLabelId);
-  return renderElement("span", omit(props, "children"), {
+  useRegisteredLabelId(id, context.setLabelId);
+  return renderElement("span", props, {
     state,
     props: {
-      get children() {
-        return content();
-      },
       role: "presentation",
       get id() {
         return id();

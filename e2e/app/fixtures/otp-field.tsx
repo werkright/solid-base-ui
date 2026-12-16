@@ -1,7 +1,8 @@
+import type { JSX } from "@solidjs/web";
 import { For, createSignal } from "solid-js";
 import { OTPField } from "../../../src/otp-field";
 
-const slot = { width: "28px", "text-align": "center" };
+const slot: JSX.CSSProperties = { width: "28px", "text-align": "center" };
 
 export default function OTPFieldFixture() {
   const [log, setLog] = createSignal("");

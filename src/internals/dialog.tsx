@@ -1,15 +1,18 @@
 import { isServer, type JSX } from "@solidjs/web";
 import {
+  Show,
   createContext,
   createEffect,
   createMemo,
   createSignal,
   merge,
+  omit,
   onCleanup,
   useContext,
 } from "solid-js";
 import { buttonProps } from "./button";
 import { lockScroll } from "./composite";
+import { Portal as PopupPortal, PortalMountContext } from "./popup";
 import {
   openAttributes,
   renderElement,
@@ -92,7 +95,7 @@ export interface DialogStore<Payload = unknown> {
   mounted: () => boolean;
   transitionStatus: () => TransitionStatus;
   dialog: () => HTMLDialogElement | undefined;
-  setDialog: (element: HTMLDialogElement) => void;
+  setDialog: (element: HTMLDialogElement | undefined) => void;
   popup: () => HTMLElement | undefined;
   setPopup: (element: HTMLElement) => void;
   backdrop: () => HTMLElement | undefined;
@@ -131,42 +134,54 @@ export function useDialogStore(part: string): DialogStore {
 
 /** Imperative control and detached triggers, like Base UI's `Dialog.createHandle()`. */
 export class DialogHandle<Payload = unknown> {
-  #store = createSignal<DialogStore<Payload> | null>(null);
+  #store: DialogStore<Payload> | null = null;
+  #listeners = new Set<() => void>();
 
   /** The attached root's store, read by detached triggers. */
   store(): DialogStore<Payload> | null {
-    return this.#store[0]();
+    return this.#store;
+  }
+
+  /** Detached triggers re-read `store()` when a root attaches or detaches. */
+  subscribe(listener: () => void) {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
   }
 
   attach(store: DialogStore<Payload>) {
-    this.#store[1](() => store);
+    this.#store = store;
+    for (const listener of this.#listeners) listener();
   }
 
   detach(store: DialogStore<Payload>) {
-    if (this.store() === store) this.#store[1](null);
+    if (this.#store !== store) return;
+    this.#store = null;
+    for (const listener of this.#listeners) listener();
   }
 
   /** Opens the popup, optionally on behalf of the trigger with this id. */
   open(triggerId: string | null) {
-    this.store()?.openBy(
+    this.#store?.openBy(
       triggerId,
       eventDetails<DialogChangeReason>("imperative-action"),
     );
   }
 
   openWithPayload(payload: Payload) {
-    const store = this.store();
+    const store = this.#store;
     if (!store) return;
     if (store.setOpen(true, eventDetails("imperative-action")))
       store.setPayload(payload);
   }
 
   close() {
-    this.store()?.setOpen(false, eventDetails("imperative-action"));
+    this.#store?.setOpen(false, eventDetails("imperative-action"));
   }
 
   get isOpen() {
-    return this.store()?.open() ?? false;
+    return this.#store?.open() ?? false;
   }
 }
 
@@ -193,6 +208,11 @@ function resolveFocus(
   if (value instanceof HTMLElement) return value;
   return value.current ?? "default";
 }
+
+// CloseWatcher ships in Chrome 126, Firefox 149 and Safari 27.3, TypeScript's DOM lib lacks it.
+type CloseWatcherLike = EventTarget & { destroy(): void };
+const closeWatcher = (): CloseWatcherLike =>
+  new (Reflect.get(globalThis, "CloseWatcher"))();
 
 const nextFrame = () =>
   new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -233,10 +253,19 @@ const COMPOSITE_KEYS = new Set([
   "End",
 ]);
 
+const show = (element: HTMLDialogElement, kind: Modal) => {
+  if (element.open || !element.isConnected) return;
+  if (kind === true) element.showModal();
+  else element.show();
+};
+
+/** Open and close counts, so exit and enter phases can be told apart without effect writes. */
+type Phase = { open: boolean; opens: number; closes: number; resumed: boolean };
+
 /**
- * State of one dialog: the Portal is a `<dialog>` shown with `showModal()` (or `show()` when not
- * modal). Closing waits for exit animations before `close()`, Esc arrives as the cancelable
- * `cancel` event and invoker commands from Trigger and Close as `command` events.
+ * State of one dialog: the Portal is a `<dialog>` in the body shown with `showModal()` (or
+ * `show()` when not modal). Closing waits for exit animations before `close()`, Esc and the
+ * Android back gesture arrive as the dialog's `cancel` event.
  */
 export function createDialogStore<Payload>(
   mode: DialogMode,
@@ -253,19 +282,47 @@ export function createDialogStore<Payload>(
     value: () => props.open,
     defaultValue: () => props.defaultOpen ?? false,
   });
-  // Written only from frame and animation callbacks, so status follows `open` in the same flush.
-  const [present, setPresent] = createSignal(false);
-  const mounted = createMemo(() => open() || present());
-  const transitionStatus = createMemo<TransitionStatus>(() =>
-    open()
-      ? present()
+  // Written only from frame and animation callbacks: the open count whose starting style ended,
+  // and the close count whose exit finished.
+  const [started, setStarted] = createSignal(0);
+  const [exited, setExited] = createSignal(0);
+  const phase = createMemo<Phase>((prev) => {
+    const isOpen = open();
+    const done = exited();
+    if (!prev) return { open: isOpen, opens: 0, closes: 0, resumed: false };
+    if (prev.open === isOpen) return prev;
+    return isOpen
+      ? {
+          open: true,
+          opens: prev.opens + 1,
+          closes: prev.closes,
+          resumed: done < prev.closes,
+        }
+      : {
+          open: false,
+          opens: prev.opens,
+          closes: prev.closes + 1,
+          resumed: false,
+        };
+  });
+  const mounted = createMemo(() => {
+    const current = phase();
+    return current.open || exited() < current.closes;
+  });
+  // Reopening mid exit skips the starting style, so the transition simply reverses.
+  const transitionStatus = createMemo<TransitionStatus>(() => {
+    const current = phase();
+    if (current.open)
+      return current.resumed || started() >= current.opens
         ? undefined
-        : "starting"
-      : present()
-        ? "ending"
-        : undefined,
+        : "starting";
+    return exited() < current.closes ? "ending" : undefined;
+  });
+  // Cleared while the Portal unmounts, which runs inside its owner.
+  const [dialog, setDialog] = createSignal<HTMLDialogElement | undefined>(
+    undefined,
+    { ownedWrite: true },
   );
-  const [dialog, setDialog] = createSignal<HTMLDialogElement>();
   const [popup, setPopup] = createSignal<HTMLElement>();
   const [backdrop, setBackdrop] = createSignal<HTMLElement>();
   const [viewport, setViewport] = createSignal<HTMLElement>();
@@ -361,12 +418,6 @@ export function createDialogStore<Payload>(
     };
   };
 
-  const show = (element: HTMLDialogElement, kind: Modal) => {
-    if (element.open || !element.isConnected) return;
-    if (kind === true) element.showModal();
-    else element.show();
-  };
-
   const focusInitial = () => {
     const content = popup();
     if (!content) return;
@@ -381,92 +432,110 @@ export function createDialogStore<Payload>(
 
   let shown = false;
   let token = 0;
+  let handledOpen = -1;
+  let handledClose = 0;
   createEffect(
-    () => ({ isOpen: open(), element: dialog(), kind: modal() }),
-    ({ isOpen, element, kind }) => {
-      isOpenNow = isOpen;
-      if (!element) return;
-      if (isOpen) {
-        if (shown && element.open) return;
-        const current = ++token;
+    () => ({
+      current: phase(),
+      element: dialog(),
+      kind: modal(),
+      trigger: activeTrigger(),
+    }),
+    ({ current, element, kind, trigger }) => {
+      isOpenNow = current.open;
+      if (current.open) {
+        if (!element || (handledOpen === current.opens && element.open)) return;
+        handledOpen = current.opens;
+        const run = ++token;
         shown = true;
         finishClose = undefined;
         show(element, kind);
         requestAnimationFrame(() => {
-          if (current !== token) return;
+          if (run !== token) return;
           focusInitial();
           requestAnimationFrame(() => {
-            if (current === token) setPresent(true);
+            if (run === token) setStarted(current.opens);
           });
         });
         void settled(element).then(() => {
-          if (current === token) props.onOpenChangeComplete?.(true);
+          if (run === token) props.onOpenChangeComplete?.(true);
         });
         return;
       }
-      if (!shown) return;
-      const current = ++token;
+      if (handledClose === current.closes) return;
+      handledClose = current.closes;
+      const run = ++token;
       finishClose = () => {
-        if (current !== token) return;
+        if (run !== token) return;
         finishClose = undefined;
         shown = false;
         const active = document.activeElement;
         const owned =
-          !active || active === document.body || element.contains(active);
+          !active ||
+          active === document.body ||
+          Boolean(element?.contains(active));
         const target = owned
           ? resolveFocus(focus.final, interaction.close)
           : null;
         if (owned && target === null && active instanceof HTMLElement)
           active.blur();
-        if (element.open) element.close();
-        setPresent(false);
-        if (target === "default") activeTrigger()?.focus();
+        if (element?.open) element.close();
+        setExited(current.closes);
+        if (target === "default") trigger?.focus();
         else target?.focus();
         props.onOpenChangeComplete?.(false);
       };
-      if (!keepOnClose) void settled(element).then(() => finishClose?.());
+      if (!shown || !element) finishClose();
+      else if (!keepOnClose) void settled(element).then(() => finishClose?.());
     },
   );
 
-  // Native events of the Portal dialog: Esc, invoker commands, a close we did not start.
+  let escape = false;
+  const onEscapeKey = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    escape = true;
+    setTimeout(() => (escape = false));
+  };
+  /** A close request without an Escape press is the Android back gesture. */
+  const closeReason = (): DialogChangeReason =>
+    escape || mode !== "drawer" ? "escape-key" : "close-watcher";
+
+  // Native events of the Portal dialog: Esc, the Android back gesture, a close we did not start.
   createEffect(dialog, (element) => {
     if (!element) return;
-    if (element.open && !isOpenNow && !setOpen(true, eventDetails("none")))
-      element.close();
+    const reason = closeReason;
     const onCancel = (event: Event) => {
-      if (event.target !== element) return;
-      if (event.cancelable) event.preventDefault();
+      if (event.target !== element || !event.cancelable) return;
+      event.preventDefault();
       interaction.close = "keyboard";
-      setOpen(false, eventDetails("escape-key", event));
+      setOpen(false, eventDetails(reason(), event));
     };
+    // A close request without user activation is not cancelable and closes the dialog natively.
     const onClose = (event: Event) => {
       if (event.target !== element || !isOpenNow) return;
-      if (!setOpen(false, eventDetails("escape-key", event)))
-        show(element, modal());
+      const details = eventDetails(reason(), event);
+      details.cancel = () => {};
+      setOpen(false, details);
     };
-    const onCommand = (event: Event) => {
-      if (event.target !== element || !(event instanceof CommandEvent)) return;
-      event.preventDefault();
-      const source =
-        event.source instanceof HTMLElement ? event.source : undefined;
-      if (event.command === "show-modal" && !isOpenNow)
-        openBy(
-          source?.id || null,
-          eventDetails("trigger-press", event, source),
-        );
-      else if (event.command === "show-modal")
-        setOpen(false, eventDetails("trigger-press", event, source));
-      else setOpen(false, eventDetails("close-press", event, source));
-    };
+    document.addEventListener("keydown", onEscapeKey, true);
     element.addEventListener("cancel", onCancel);
     element.addEventListener("close", onClose);
-    element.addEventListener("command", onCommand);
     return () => {
+      document.removeEventListener("keydown", onEscapeKey, true);
       element.removeEventListener("cancel", onCancel);
       element.removeEventListener("close", onClose);
-      element.removeEventListener("command", onCommand);
     };
   });
+
+  /** Popups mount into the dialog, so a press inside one of them is not outside. */
+  const outside = (target: EventTarget | null) => {
+    const content = popup();
+    if (!(target instanceof Element) || !content) return false;
+    if (content.contains(target) || activeTrigger()?.contains(target))
+      return false;
+    const layer = target.closest("[popover]");
+    return !(layer && dialog()?.contains(layer));
+  };
 
   // Our own light dismiss: a native one closes at once and skips exit animations.
   createEffect(
@@ -474,15 +543,6 @@ export function createDialogStore<Payload>(
     (active) => {
       if (!active) return;
       let pressedOutside = false;
-      const outside = (target: EventTarget | null) => {
-        const content = popup();
-        return (
-          target instanceof Node &&
-          !!content &&
-          !content.contains(target) &&
-          !activeTrigger()?.contains(target)
-        );
-      };
       const onPointerDown = (event: PointerEvent) => {
         pressedOutside =
           event.button === 0 &&
@@ -511,15 +571,36 @@ export function createDialogStore<Payload>(
     (locked) => (locked ? lockScroll() : undefined),
   );
 
+  // Only `showModal()` gives the dialog a close watcher, so a non modal one listens itself.
+  createEffect(
+    () => open() && modal() !== true,
+    (active) => {
+      if (!active) return;
+      let watcher: CloseWatcherLike | undefined;
+      const watch = () => {
+        watcher = closeWatcher();
+        watcher.addEventListener("close", (event) => {
+          interaction.close = "keyboard";
+          if (!setOpen(false, eventDetails(closeReason(), event))) watch();
+        });
+      };
+      watch();
+      return () => watcher?.destroy();
+    },
+  );
+
   const addChild = (child: DialogStore) => {
     setChildren((list) => [...list, child]);
     return () => setChildren((list) => list.filter((other) => other !== child));
   };
 
   if (parent)
-    createEffect(parent.open, (parentOpen) => {
-      if (!parentOpen) setOpen(false, eventDetails("none"));
-    });
+    createEffect(
+      () => parent.open(),
+      (parentOpen) => {
+        if (!parentOpen) setOpen(false, eventDetails("none"));
+      },
+    );
 
   const actions: DialogActions = {
     unmount: () => finishClose?.(),
@@ -565,7 +646,7 @@ export function createDialogStore<Payload>(
     interaction,
   };
 
-  if (parent) onCleanup(parent.addChild(store));
+  if (parent && !isServer) onCleanup(parent.addChild(store));
 
   createEffect(
     () => props.actionsRef,
@@ -621,22 +702,30 @@ export type TriggerProps<Payload = unknown> = Omit<
 const pointerType = (type: string): InteractionType =>
   type === "touch" || type === "pen" ? type : "mouse";
 
-/** Handled by the dialog's `command` listener when the browser runs the invoker command itself. */
-const invokes = (event: Event) =>
-  event.currentTarget instanceof HTMLButtonElement &&
-  event.currentTarget.commandForElement !== null;
-
 export function renderTrigger<Payload>(
   props: TriggerProps<Payload>,
-  rest: { children?: JSX.Element },
+  rest: object,
   part: string,
 ) {
   const context = useContext(DialogContext);
-  const store = () => props.handle?.store() ?? context;
   if (!context && !props.handle)
     throw new Error(
       `Base UI: <${part}> must be used within its Root or provided with a handle.`,
     );
+  // A handle is plain data, so a root attaching to it later is announced through `subscribe`.
+  const [attached, setAttached] = createSignal(0);
+  createEffect(
+    () => props.handle,
+    (handle) => {
+      if (!handle) return;
+      setAttached((count) => count + 1);
+      return handle.subscribe(() => setAttached((count) => count + 1));
+    },
+  );
+  const store = () => {
+    attached();
+    return props.handle?.store() ?? context;
+  };
   const fallbackId = useId("dialog-trigger");
   const triggerId = () => props.id ?? fallbackId;
   const [element, setElement] = createSignal<HTMLElement>();
@@ -662,59 +751,50 @@ export function renderTrigger<Payload>(
     },
   };
   const button = buttonProps({ disabled, native, props });
-  return renderElement("button", keepChildren(rest), {
+  const own = merge(button, {
+    ref: setElement,
+    get id() {
+      return triggerId();
+    },
+    "aria-haspopup": "dialog",
+    get "aria-expanded"() {
+      return active() ? "true" : "false";
+    },
+    get "aria-controls"() {
+      return active() ? store()?.popupId : undefined;
+    },
+    onPointerDown: (event: PointerEvent) => {
+      button.onPointerDown(event);
+      const target = store();
+      if (target) target.interaction.open = pointerType(event.pointerType);
+    },
+    onKeyDown: (event: KeyboardEvent) => {
+      button.onKeyDown(event);
+      const target = store();
+      if (target && (event.key === "Enter" || event.key === " "))
+        target.interaction.open = "keyboard";
+    },
+    onClick: (event: MouseEvent) => {
+      button.onClick(event);
+      const target = store();
+      if (disabled() || event.defaultPrevented || !target) return;
+      if (event.detail === 0) target.interaction.open = "keyboard";
+      if (target.open())
+        target.setOpen(false, eventDetails("trigger-press", event, element()));
+      else
+        target.openBy(
+          triggerId(),
+          eventDetails("trigger-press", event, element()),
+        );
+    },
+  });
+  return renderElement("button", rest, {
     state,
     attributes: {
       "data-disabled": (s) => s.disabled,
       "data-popup-open": (s) => s.open,
     },
-    props: merge(button, {
-      ref: setElement,
-      get id() {
-        return triggerId();
-      },
-      get commandfor() {
-        return native() ? store()?.id : undefined;
-      },
-      get command() {
-        return native() ? "show-modal" : undefined;
-      },
-      "aria-haspopup": "dialog",
-      get "aria-expanded"() {
-        return active() ? "true" : "false";
-      },
-      get "aria-controls"() {
-        return active() ? store()?.popupId : undefined;
-      },
-      onPointerDown: (event: PointerEvent) => {
-        button.onPointerDown(event);
-        const target = store();
-        if (target) target.interaction.open = pointerType(event.pointerType);
-      },
-      onKeyDown: (event: KeyboardEvent) => {
-        button.onKeyDown(event);
-        const target = store();
-        if (target && (event.key === "Enter" || event.key === " "))
-          target.interaction.open = "keyboard";
-      },
-      onClick: (event: MouseEvent) => {
-        button.onClick(event);
-        const target = store();
-        if (disabled() || event.defaultPrevented || !target || invokes(event))
-          return;
-        if (event.detail === 0) target.interaction.open = "keyboard";
-        if (target.open())
-          target.setOpen(
-            false,
-            eventDetails("trigger-press", event, element()),
-          );
-        else
-          target.openBy(
-            triggerId(),
-            eventDetails("trigger-press", event, element()),
-          );
-      },
-    }),
+    props: own,
   });
 }
 
@@ -725,41 +805,32 @@ export type CloseProps = Omit<
 > &
   BaseProps<CloseState> & { disabled?: boolean; nativeButton?: boolean };
 
-export function renderClose(
-  props: CloseProps,
-  rest: { children?: JSX.Element },
-  part: string,
-) {
+export function renderClose(props: CloseProps, rest: object, part: string) {
   const store = useDialogStore(part);
   const disabled = () => props.disabled ?? false;
   const native = () => props.nativeButton ?? true;
   const button = buttonProps({ disabled, native, props });
-  return renderElement("button", keepChildren(rest), {
+  const own = merge(button, {
+    onPointerDown: (event: PointerEvent) => {
+      button.onPointerDown(event);
+      store.interaction.close = pointerType(event.pointerType);
+    },
+    onClick: (event: MouseEvent) => {
+      button.onClick(event);
+      if (disabled() || event.defaultPrevented) return;
+      if (event.detail === 0) store.interaction.close = "keyboard";
+      if (store.open())
+        store.setOpen(false, eventDetails("close-press", event));
+    },
+  });
+  return renderElement("button", rest, {
     state: {
       get disabled() {
         return disabled();
       },
     },
     attributes: { "data-disabled": (s: CloseState) => s.disabled },
-    props: merge(button, {
-      get commandfor() {
-        return native() ? store.id : undefined;
-      },
-      get command() {
-        return native() ? "close" : undefined;
-      },
-      onPointerDown: (event: PointerEvent) => {
-        button.onPointerDown(event);
-        store.interaction.close = pointerType(event.pointerType);
-      },
-      onClick: (event: MouseEvent) => {
-        button.onClick(event);
-        if (disabled() || event.defaultPrevented) return;
-        if (event.detail === 0) store.interaction.close = "keyboard";
-        if (!invokes(event) && store.open())
-          store.setOpen(false, eventDetails("close-press", event));
-      },
-    }),
+    props: own,
   });
 }
 
@@ -767,42 +838,79 @@ export type PortalProps = Omit<
   JSX.HTMLAttributes<HTMLDialogElement>,
   "class" | "style"
 > &
-  BaseProps<Record<string, never>> & {
-    /** Accepted for API parity, the dialog's content always stays in the DOM. */
+  Omit<BaseProps<Record<string, never>>, "render"> & {
+    /** Whether to keep the portal mounted in the DOM while the popup is hidden. */
     keepMounted?: boolean;
+    /** A parent element to render the portal element into. */
+    container?:
+      | HTMLElement
+      | ShadowRoot
+      | RefObject<HTMLElement | ShadowRoot>
+      | null;
   };
 
-export function renderPortal(
-  props: PortalProps,
-  rest: { children?: JSX.Element },
-  part: string,
-) {
+const PORTAL_STYLE: JSX.CSSProperties = {
+  position: "fixed",
+  inset: "0",
+  width: "auto",
+  height: "auto",
+  "max-width": "none",
+  "max-height": "none",
+  margin: "0",
+  padding: "0",
+  border: "0",
+  background: "transparent",
+  color: "inherit",
+  overflow: "visible",
+  outline: "none",
+};
+
+/**
+ * The `<dialog>` element mounted into the body like Base UI's portal, so an enclosing form does not
+ * own its buttons. Popups opened inside mount into it, because a modal dialog makes the rest inert.
+ */
+export function renderPortal(props: PortalProps, part: string) {
   const store = useDialogStore(part);
   addSheet();
-  return renderElement("dialog", keepChildren(rest), {
-    state: {},
-    props: {
-      id: store.id,
-      ref: store.setDialog,
-      "data-base-ui-portal": "",
-      closedby: "closerequest",
-      style: {
-        position: "fixed",
-        inset: "0",
-        width: "auto",
-        height: "auto",
-        "max-width": "none",
-        "max-height": "none",
-        margin: "0",
-        padding: "0",
-        border: "0",
-        background: "transparent",
-        color: "inherit",
-        overflow: "visible",
-        outline: "none",
-      },
-    },
-  });
+  const rest = omit(props, "keepMounted", "container");
+  const container = () => {
+    const value = props.container;
+    return value && "current" in value ? value.current : value;
+  };
+  return (
+    <Show when={store.mounted() || props.keepMounted}>
+      <PopupPortal container={container()}>
+        <PortalHost store={store}>
+          {(element) =>
+            renderElement("dialog", merge(rest, { render: element }), {
+              state: {},
+              props: {
+                id: store.id,
+                ref: store.setDialog,
+                "data-base-ui-portal": "",
+                closedby: "closerequest",
+                style: PORTAL_STYLE,
+              },
+            })
+          }
+        </PortalHost>
+      </PopupPortal>
+    </Show>
+  );
+}
+
+/** Creates the dialog up front, so popups rendered inside it already know where to mount. */
+function PortalHost(host: {
+  store: DialogStore;
+  children: (element: HTMLDialogElement) => JSX.Element;
+}) {
+  const element = document.createElement("dialog");
+  if (!isServer) onCleanup(() => host.store.setDialog(undefined));
+  return (
+    <PortalMountContext value={element}>
+      {host.children(element)}
+    </PortalMountContext>
+  );
 }
 
 export type BackdropState = {
@@ -907,6 +1015,7 @@ export function popupProps(store: DialogStore, props: FocusOptions) {
         !content ||
         !(next instanceof Node) ||
         content.contains(next) ||
+        store.dialog()?.contains(next) ||
         store.activeTrigger()?.contains(next)
       )
         return;
@@ -928,17 +1037,4 @@ export function useLabelId(
     return () => set(undefined);
   });
   return id;
-}
-
-/**
- * Workaround for renderElement: its merged props re-read `children` whenever state attributes
- * change, which re-creates the user's children. A memo keeps the same nodes.
- */
-export function keepChildren<T extends { children?: JSX.Element }>(props: T) {
-  const children = createMemo(() => props.children);
-  return merge(props, {
-    get children() {
-      return children();
-    },
-  });
 }

@@ -1,21 +1,17 @@
 import type { Page } from "@playwright/test";
 import { expect, test as base } from "./fixture";
 
-/** Title ids reach the popup from a client effect, so their presence means hydrated. */
+/** The fixture waits for the load event, after the module script hydrated the page. */
 const test = base.extend<{ hydrated: (name: string) => Promise<Page> }>({
   hydrated: async ({ fixture }, use) => {
-    await use(async (name) => {
-      const page = await fixture(name);
-      await page.waitForFunction(() =>
-        document.querySelector("[aria-labelledby][data-closed]"),
-      );
-      return page;
-    });
+    await use((name) => fixture(name));
   },
 });
 
 const dialogOpen = (page: Page) =>
-  page.locator("#popup").evaluate((el) => el.closest("dialog")?.open ?? false);
+  page.evaluate(
+    () => document.querySelector("#popup")?.closest("dialog")?.open ?? false,
+  );
 
 test.describe("AlertDialog", () => {
   test("is a modal alertdialog that ignores backdrop presses", async ({

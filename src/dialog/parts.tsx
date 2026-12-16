@@ -6,7 +6,6 @@ import {
   backdropAttributes,
   backdropState,
   createDialogStore,
-  keepChildren,
   popupAttributes,
   popupProps,
   popupState,
@@ -96,7 +95,7 @@ export namespace Trigger {
 }
 
 export function Portal(props: PortalProps) {
-  return renderPortal(props, omit(props, "keepMounted"), "Dialog.Portal");
+  return renderPortal(props, "Dialog.Portal");
 }
 
 export namespace Portal {
@@ -112,7 +111,7 @@ export function Backdrop(props: BackdropProps) {
   const rest = omit(props, "forceRender");
   return (
     <Show when={props.forceRender || !store.nested}>
-      {renderElement("div", keepChildren(rest), {
+      {renderElement("div", rest, {
         state: backdropState(store),
         attributes: backdropAttributes,
         props: {
@@ -134,7 +133,7 @@ export type ViewportProps = Div & BaseProps<PopupState>;
 
 export function Viewport(props: ViewportProps) {
   const store = useDialogStore("Dialog.Viewport");
-  return renderElement("div", keepChildren(props), {
+  return renderElement("div", props, {
     state: popupState(store),
     attributes: popupAttributes,
     props: {
@@ -157,14 +156,15 @@ export type PopupProps = Div & BaseProps<PopupState> & FocusOptions;
 export function Popup(props: PopupProps) {
   const store = useDialogStore("Dialog.Popup");
   const rest = omit(props, "initialFocus", "finalFocus");
-  return renderElement("div", keepChildren(rest), {
+  const own = merge(popupProps(store, props), {
+    get style() {
+      return { "--nested-dialogs": String(store.nestedDialogCount()) };
+    },
+  });
+  return renderElement("div", rest, {
     state: popupState(store),
     attributes: popupAttributes,
-    props: merge(popupProps(store, props), {
-      get style() {
-        return { "--nested-dialogs": String(store.nestedDialogCount()) };
-      },
-    }),
+    props: own,
   });
 }
 
@@ -182,7 +182,7 @@ export type TitleProps = Omit<
 export function Title(props: TitleProps) {
   const store = useDialogStore("Dialog.Title");
   const id = useLabelId(props, store.setTitleId, "dialog-title");
-  return renderElement("h2", keepChildren(omit(props, "id")), {
+  return renderElement("h2", omit(props, "id"), {
     state: {},
     props: {
       get id() {
@@ -206,7 +206,7 @@ export type DescriptionProps = Omit<
 export function Description(props: DescriptionProps) {
   const store = useDialogStore("Dialog.Description");
   const id = useLabelId(props, store.setDescriptionId, "dialog-description");
-  return renderElement("p", keepChildren(omit(props, "id")), {
+  return renderElement("p", omit(props, "id"), {
     state: {},
     props: {
       get id() {

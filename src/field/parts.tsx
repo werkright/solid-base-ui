@@ -496,9 +496,29 @@ function partState(disabled?: () => boolean): FieldState {
 
 // Label
 
-const interactive = (event: MouseEvent) =>
-  event.target instanceof Element &&
-  event.target.closest("button,input,select,textarea") !== null;
+const interactive = (event: MouseEvent) => {
+  const target = event.composedPath()[0];
+  return (
+    target instanceof Element &&
+    target.closest("button,input,select,textarea") !== null
+  );
+};
+
+// Double clicks would select the label text.
+const preventSelection = (event: MouseEvent) => {
+  if (!event.defaultPrevented && event.detail > 1) event.preventDefault();
+};
+
+/** Looks the control up from the label's shadow root outwards, then in the document. */
+function controlById(label: Element, id: string) {
+  let root = label.getRootNode();
+  while (root instanceof ShadowRoot) {
+    const element = root.getElementById(id);
+    if (element) return element;
+    root = root.host.getRootNode();
+  }
+  return label.ownerDocument.getElementById(id);
+}
 
 export type LabelProps = Omit<
   JSX.LabelHTMLAttributes<HTMLLabelElement>,
@@ -516,11 +536,7 @@ export function Label(props: LabelProps) {
   const focusControl = (event: MouseEvent) => {
     const target = scope?.controlId();
     if (!target || !(event.currentTarget instanceof Element)) return;
-    const root = event.currentTarget.getRootNode();
-    const control =
-      root instanceof Document || root instanceof ShadowRoot
-        ? root.getElementById(target)
-        : document.getElementById(target);
+    const control = controlById(event.currentTarget, target);
     if (control instanceof HTMLElement) control.focus({ focusVisible: true });
   };
   return renderElement("label", rest, {
@@ -534,12 +550,12 @@ export function Label(props: LabelProps) {
         return native() ? (scope?.controlId() ?? undefined) : undefined;
       },
       onMouseDown: (event: MouseEvent) => {
-        // Double clicks would select the label text.
-        if (!interactive(event) && !event.defaultPrevented && event.detail > 1)
-          event.preventDefault();
+        if (native() && !interactive(event)) preventSelection(event);
       },
       onClick: (event: MouseEvent) => {
-        if (!native() && !interactive(event)) focusControl(event);
+        if (native() || interactive(event)) return;
+        preventSelection(event);
+        focusControl(event);
       },
       onPointerDown: (event: PointerEvent) => {
         if (!native()) event.preventDefault();

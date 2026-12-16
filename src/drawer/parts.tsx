@@ -16,7 +16,6 @@ import {
   backdropAttributes,
   backdropState,
   createDialogStore,
-  keepChildren,
   popupProps,
   rootChildren,
   useDialogStore,
@@ -152,7 +151,10 @@ type ProviderContext = {
 const ProviderContext = createContext<ProviderContext | null>(null);
 
 export function Provider(props: { children?: JSX.Element }) {
-  const [open, setOpenSet] = createSignal<ReadonlySet<object>>(new Set());
+  // Nested drawers unmount with their parent's portal and unregister while being disposed.
+  const [open, setOpenSet] = createSignal<ReadonlySet<object>>(new Set(), {
+    ownedWrite: true,
+  });
   const [visual, setVisual] = createSignal<VisualState>({
     swipeProgress: 0,
     frontmostHeight: 0,
@@ -186,7 +188,7 @@ const indentAttributes: StateAttributes<IndentState> = {
 
 export function Indent(props: Div & BaseProps<IndentState>) {
   const provider = useContext(ProviderContext);
-  return renderElement("div", keepChildren(props), {
+  return renderElement("div", props, {
     state: {
       get active() {
         return provider?.active() ?? false;
@@ -214,7 +216,7 @@ export namespace Indent {
 
 export function IndentBackground(props: Div & BaseProps<IndentState>) {
   const provider = useContext(ProviderContext);
-  return renderElement("div", keepChildren(props), {
+  return renderElement("div", props, {
     state: {
       get active() {
         return provider?.active() ?? false;
@@ -457,7 +459,7 @@ export function Root<Payload = unknown>(props: RootProps<Payload>) {
     provider,
   };
 
-  if (parent) onCleanup(parent.addChild(drawer));
+  if (parent && !isServer) onCleanup(parent.addChild(drawer));
   if (provider) {
     const key = {};
     createEffect(
@@ -466,7 +468,7 @@ export function Root<Payload = unknown>(props: RootProps<Payload>) {
         provider.setDrawerOpen(key, open);
       },
     );
-    onCleanup(() => provider.setDrawerOpen(key, false));
+    if (!isServer) onCleanup(() => provider.setDrawerOpen(key, false));
   }
 
   return (
@@ -519,7 +521,7 @@ export function Backdrop(props: BackdropProps) {
   const rest = omit(props, "forceRender");
   return (
     <Show when={props.forceRender || !store.nested}>
-      {renderElement("div", keepChildren(rest), {
+      {renderElement("div", rest, {
         state: backdropState(store),
         attributes: {
           ...backdropAttributes,
@@ -625,7 +627,6 @@ function releaseStrength(remaining: number, velocity: number) {
 export function Viewport(props: Div & BaseProps<ViewportState>) {
   const drawer = useDrawer("Viewport");
   const store = drawer.store;
-  const keyboard = useContext(KeyboardContext);
   let gesture: Gesture | null = null;
 
   const setMovement = (value: number) => {
@@ -908,6 +909,29 @@ export function Viewport(props: Div & BaseProps<ViewportState>) {
     gesture = null;
   };
 
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.pointerType !== "touch" && event.button === 0)
+      start(event.clientX, event.clientY, event.target, false, event.pointerId);
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    if (event.pointerType !== "touch")
+      move(event.clientX, event.clientY, event);
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    if (event.pointerType !== "touch") end(event);
+  };
+  const onTouchStart = (event: TouchEvent) => {
+    const touch = event.touches[0];
+    if (event.touches.length === 1 && touch)
+      start(touch.clientX, touch.clientY, event.target, true, 0);
+    else cancel();
+  };
+  const onTouchMove = (event: TouchEvent) => {
+    const touch = event.touches[0];
+    if (touch) move(touch.clientX, touch.clientY, event);
+  };
+  const onTouchEnd = (event: TouchEvent) => end(event);
+
   const [element, setElement] = createSignal<HTMLElement>();
   createEffect(element, (node) => {
     if (!node) return;
@@ -915,34 +939,6 @@ export function Viewport(props: Div & BaseProps<ViewportState>) {
       drawer.setViewportHeight(node.offsetHeight || innerHeight);
     const observer = new ResizeObserver(measure);
     observer.observe(node);
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.pointerType !== "touch" && event.button === 0)
-        start(
-          event.clientX,
-          event.clientY,
-          event.target,
-          false,
-          event.pointerId,
-        );
-    };
-    const onPointerMove = (event: PointerEvent) => {
-      if (event.pointerType !== "touch")
-        move(event.clientX, event.clientY, event);
-    };
-    const onPointerUp = (event: PointerEvent) => {
-      if (event.pointerType !== "touch") end(event);
-    };
-    const onTouchStart = (event: TouchEvent) => {
-      const touch = event.touches[0];
-      if (event.touches.length === 1 && touch)
-        start(touch.clientX, touch.clientY, event.target, true, 0);
-      else cancel();
-    };
-    const onTouchMove = (event: TouchEvent) => {
-      const touch = event.touches[0];
-      if (touch) move(touch.clientX, touch.clientY, event);
-    };
-    const onTouchEnd = (event: TouchEvent) => end(event);
     node.addEventListener("pointerdown", onPointerDown);
     node.addEventListener("pointermove", onPointerMove);
     node.addEventListener("pointerup", onPointerUp);
@@ -976,7 +972,7 @@ export function Viewport(props: Div & BaseProps<ViewportState>) {
       return store.nestedDialogCount() > 0;
     },
   };
-  return renderElement("div", keepChildren(props), {
+  return renderElement("div", props, {
     state,
     attributes: viewportAttributes,
     props: {
@@ -986,12 +982,7 @@ export function Viewport(props: Div & BaseProps<ViewportState>) {
         setElement(node);
       },
       get style() {
-        const inset = keyboard?.inset();
-        return {
-          "pointer-events": store.open() ? undefined : "none",
-          "--drawer-keyboard-inset":
-            inset === undefined ? undefined : `${inset}px`,
-        };
+        return { "pointer-events": store.open() ? undefined : "none" };
       },
     },
   });
@@ -1076,38 +1067,39 @@ export function Popup(props: PopupProps) {
     },
   };
 
-  return renderElement("div", keepChildren(rest), {
+  const own = merge(popupProps(store, props), {
+    get style() {
+      const height = drawer.popupHeight();
+      const fixed =
+        drawer.hasNestedDrawer() || store.transitionStatus() === "ending";
+      const offset = drawer.activeOffset();
+      const snapping =
+        drawer.resolvedSnapPoints().length > 0 &&
+        vertical(drawer.swipeDirection());
+      const frontmost = drawer.frontmostHeight();
+      return {
+        "--nested-drawers": String(store.nestedDrawerCount()),
+        "--drawer-height": height && fixed ? `${height}px` : undefined,
+        "--drawer-frontmost-height": frontmost ? `${frontmost}px` : undefined,
+        "--drawer-snap-point-offset": `${
+          snapping && offset !== null
+            ? drawer.swipeDirection() === "up"
+              ? -offset
+              : offset
+            : 0
+        }px`,
+        "--drawer-swipe-strength": String(drawer.swipeStrength()),
+        "--drawer-swipe-progress": String(drawer.nestedProgress()),
+      };
+    },
+  });
+  return renderElement("div", rest, {
     state,
     attributes: {
       ...popupAttributes,
       "data-swipe-dismiss": () => drawer.swipeDismissed(),
     },
-    props: merge(popupProps(store, props), {
-      get style() {
-        const height = drawer.popupHeight();
-        const fixed =
-          drawer.hasNestedDrawer() || store.transitionStatus() === "ending";
-        const offset = drawer.activeOffset();
-        const snapping =
-          drawer.resolvedSnapPoints().length > 0 &&
-          vertical(drawer.swipeDirection());
-        const frontmost = drawer.frontmostHeight();
-        return {
-          "--nested-drawers": String(store.nestedDrawerCount()),
-          "--drawer-height": height && fixed ? `${height}px` : undefined,
-          "--drawer-frontmost-height": frontmost ? `${frontmost}px` : undefined,
-          "--drawer-snap-point-offset": `${
-            snapping && offset !== null
-              ? drawer.swipeDirection() === "up"
-                ? -offset
-                : offset
-              : 0
-          }px`,
-          "--drawer-swipe-strength": String(drawer.swipeStrength()),
-          "--drawer-swipe-progress": String(drawer.nestedProgress()),
-        };
-      },
-    }),
+    props: own,
   });
 }
 
@@ -1120,7 +1112,7 @@ export namespace Popup {
 
 export function Content(props: Div & BaseProps<Empty>) {
   useDialogStore("Drawer.Content");
-  return renderElement("div", keepChildren(props), {
+  return renderElement("div", props, {
     state: {},
     props: { "data-drawer-content": "" },
   });
@@ -1147,13 +1139,41 @@ const OPPOSITE: Record<SwipeDirection, SwipeDirection> = {
   right: "left",
 };
 
+const SWIPE_OPEN_RATIO = 0.5;
+const SWIPE_OPEN_VELOCITY = 0.1;
+const SWIPE_OPEN_FALLBACK = 40;
+
 export type SwipeAreaProps = Div &
   BaseProps<SwipeAreaState> & {
     disabled?: boolean;
     swipeDirection?: SwipeDirection;
   };
 
-/** Opens the drawer when swiped far or fast enough toward it. */
+type OpenGesture = {
+  x: number;
+  y: number;
+  lastX: number;
+  lastY: number;
+  lastTime: number;
+  velocityX: number;
+  velocityY: number;
+  opened: boolean;
+  closedOffset: number | null;
+  transition: string | null;
+};
+
+/** The popup's distance from its resting place, from its size or a starting transform. */
+function closedOffset(popup: HTMLElement, isVertical: boolean) {
+  const size = isVertical ? popup.offsetHeight : popup.offsetWidth;
+  if (size <= 0) return null;
+  const transform = getComputedStyle(popup).transform;
+  if (!transform || transform === "none") return size;
+  const matrix = new DOMMatrixReadOnly(transform);
+  const shift = Math.abs(isVertical ? matrix.m42 : matrix.m41);
+  return shift > 0.5 ? Math.min(size, shift) : size;
+}
+
+/** Opens the drawer with a swipe, the popup following the finger like Base UI. */
 export function SwipeArea(props: SwipeAreaProps) {
   const drawer = useDrawer("SwipeArea");
   const store = drawer.store;
@@ -1162,7 +1182,195 @@ export function SwipeArea(props: SwipeAreaProps) {
     props.swipeDirection ?? OPPOSITE[drawer.swipeDirection()];
   const disabled = () => props.disabled ?? false;
   const [swiping, setSwiping] = createSignal(false);
-  let origin: { x: number; y: number; time: number; id: number } | null = null;
+  const enabled = () => !disabled() && (!store.open() || swiping());
+  let gesture: OpenGesture | null = null;
+  let area: HTMLElement | undefined;
+
+  type Frame = {
+    popup: HTMLElement | undefined;
+    open: boolean;
+    openDirection: SwipeDirection;
+    frontmost: number;
+  };
+  const frameState = (): Frame => ({
+    popup: store.popup(),
+    open: store.open(),
+    openDirection: direction(),
+    frontmost: drawer.frontmostHeight(),
+  });
+  const apply = (current: OpenGesture, frame: Frame) => {
+    const popup = frame.popup;
+    const openDirection = frame.openDirection;
+    if (!popup || !frame.open) return;
+    const dismiss = OPPOSITE[openDirection];
+    const isVertical = vertical(dismiss);
+    current.closedOffset ??= closedOffset(popup, isVertical);
+    const offset = current.closedOffset;
+    if (offset === null) return;
+    const displacement = Math.max(
+      0,
+      along(
+        openDirection,
+        current.lastX - current.x,
+        current.lastY - current.y,
+      ),
+    );
+    const damped =
+      displacement > offset
+        ? offset + Math.sqrt(displacement - offset)
+        : displacement;
+    const sign = dismiss === "left" || dismiss === "up" ? -1 : 1;
+    const movement = (offset - damped) * sign;
+    popup.style.setProperty(
+      "--drawer-swipe-movement-x",
+      `${isVertical ? 0 : movement}px`,
+    );
+    popup.style.setProperty(
+      "--drawer-swipe-movement-y",
+      `${isVertical ? movement : 0}px`,
+    );
+    if (current.transition === null) {
+      current.transition = popup.style.transition;
+      popup.style.transition = "none";
+    }
+    const progress = clamp(displacement / offset, 0, 1);
+    drawer.setProgress(1 - progress);
+    drawer.provider?.setVisual({
+      swipeProgress: progress,
+      frontmostHeight: progress > 0 ? frame.frontmost : 0,
+    });
+  };
+
+  const clear = (current: OpenGesture) => {
+    const popup = store.popup();
+    if (popup) {
+      popup.style.setProperty("--drawer-swipe-movement-x", "0px");
+      popup.style.setProperty("--drawer-swipe-movement-y", "0px");
+      if (current.transition !== null)
+        popup.style.transition = current.transition;
+    }
+    drawer.setSwiping(false);
+    drawer.setProgress(0);
+    drawer.provider?.setVisual({ swipeProgress: 0, frontmostHeight: 0 });
+  };
+
+  const start = (x: number, y: number) => {
+    gesture = {
+      x,
+      y,
+      lastX: x,
+      lastY: y,
+      lastTime: performance.now(),
+      velocityX: 0,
+      velocityY: 0,
+      opened: false,
+      closedOffset: null,
+      transition: null,
+    };
+  };
+
+  const move = (x: number, y: number, event: Event) => {
+    const current = gesture;
+    if (!current) return;
+    const now = performance.now();
+    const elapsed = Math.max(now - current.lastTime, 1);
+    current.velocityX = (x - current.lastX) / elapsed;
+    current.velocityY = (y - current.lastY) / elapsed;
+    current.lastX = x;
+    current.lastY = y;
+    current.lastTime = now;
+    const displacement = along(direction(), x - current.x, y - current.y);
+    if (!current.opened && displacement < 1) return;
+    if (event.cancelable) event.preventDefault();
+    if (!current.opened) {
+      current.opened = true;
+      setSwiping(true);
+      drawer.setSwiping(true);
+      if (
+        !store.open() &&
+        !store.setOpen(true, eventDetails("swipe", event, area))
+      ) {
+        gesture = null;
+        setSwiping(false);
+        drawer.setSwiping(false);
+        return;
+      }
+    }
+    apply(current, frameState());
+  };
+
+  const end = (event: Event) => {
+    const current = gesture;
+    gesture = null;
+    if (!current) return;
+    setSwiping(false);
+    if (!current.opened) return;
+    const openDirection = direction();
+    const displacement = along(
+      openDirection,
+      current.lastX - current.x,
+      current.lastY - current.y,
+    );
+    const fresh = performance.now() - current.lastTime <= RELEASE_SAMPLE_AGE;
+    const velocity = fresh
+      ? along(openDirection, current.velocityX, current.velocityY)
+      : 0;
+    const threshold =
+      current.closedOffset === null
+        ? SWIPE_OPEN_FALLBACK
+        : current.closedOffset * SWIPE_OPEN_RATIO;
+    clear(current);
+    if (
+      (displacement < threshold && velocity < SWIPE_OPEN_VELOCITY) ||
+      disabled()
+    )
+      store.setOpen(false, eventDetails("swipe", event, area));
+  };
+
+  const cancel = (event: Event) => {
+    const current = gesture;
+    gesture = null;
+    setSwiping(false);
+    if (!current?.opened) return;
+    clear(current);
+    store.setOpen(false, eventDetails("swipe", event, area));
+  };
+
+  // The store renders the popup a flush after opening, so the first frame needs its movement too.
+  createEffect(
+    () => (swiping() ? frameState() : undefined),
+    (frame) => {
+      if (frame && gesture) apply(gesture, frame);
+    },
+  );
+
+  const onTouchStart = (event: TouchEvent) => {
+    const touch = event.touches[0];
+    if (event.touches.length === 1 && touch)
+      start(touch.clientX, touch.clientY);
+    else if (gesture) cancel(event);
+  };
+  const onTouchMove = (event: TouchEvent) => {
+    const touch = event.touches[0];
+    if (touch) move(touch.clientX, touch.clientY, event);
+  };
+
+  const [element, setElement] = createSignal<HTMLElement>();
+  createEffect(element, (node) => {
+    if (!node) return;
+    area = node;
+    node.addEventListener("touchstart", onTouchStart, { passive: true });
+    node.addEventListener("touchmove", onTouchMove, { passive: false });
+    node.addEventListener("touchend", end);
+    node.addEventListener("touchcancel", cancel);
+    return () => {
+      node.removeEventListener("touchstart", onTouchStart);
+      node.removeEventListener("touchmove", onTouchMove);
+      node.removeEventListener("touchend", end);
+      node.removeEventListener("touchcancel", cancel);
+    };
+  });
+
   const state: SwipeAreaState = {
     get open() {
       return store.open();
@@ -1177,7 +1385,7 @@ export function SwipeArea(props: SwipeAreaProps) {
       return disabled();
     },
   };
-  return renderElement("div", keepChildren(rest), {
+  return renderElement("div", rest, {
     state,
     attributes: {
       ...openAttributes<SwipeAreaState>(),
@@ -1188,49 +1396,30 @@ export function SwipeArea(props: SwipeAreaProps) {
     props: {
       role: "presentation",
       "aria-hidden": "true",
+      ref: setElement,
       get style() {
         return {
-          "pointer-events": disabled() || store.open() ? "none" : undefined,
+          "pointer-events": enabled() ? undefined : "none",
           "touch-action": vertical(direction()) ? "pan-x" : "pan-y",
         };
       },
       onPointerDown: (event: PointerEvent) => {
-        if (disabled() || store.open() || event.button !== 0) return;
-        origin = {
-          x: event.clientX,
-          y: event.clientY,
-          time: performance.now(),
-          id: event.pointerId,
-        };
+        if (event.pointerType === "touch" || !enabled() || event.button !== 0)
+          return;
+        if (event.cancelable) event.preventDefault();
+        start(event.clientX, event.clientY);
         if (event.currentTarget instanceof Element)
           capture(event.currentTarget, event.pointerId);
       },
       onPointerMove: (event: PointerEvent) => {
-        if (!origin || swiping()) return;
-        const distance = along(
-          direction(),
-          event.clientX - origin.x,
-          event.clientY - origin.y,
-        );
-        if (distance > 1) setSwiping(true);
+        if (event.pointerType !== "touch")
+          move(event.clientX, event.clientY, event);
       },
       onPointerUp: (event: PointerEvent) => {
-        const from = origin;
-        origin = null;
-        setSwiping(false);
-        if (!from) return;
-        const distance = along(
-          direction(),
-          event.clientX - from.x,
-          event.clientY - from.y,
-        );
-        const velocity = distance / Math.max(performance.now() - from.time, 1);
-        if (distance >= 40 || (distance > 10 && velocity >= 0.1))
-          store.setOpen(true, eventDetails("swipe", event));
+        if (event.pointerType !== "touch") end(event);
       },
-      onPointerCancel: () => {
-        origin = null;
-        setSwiping(false);
+      onPointerCancel: (event: PointerEvent) => {
+        if (event.pointerType !== "touch") cancel(event);
       },
     },
   });
@@ -1243,30 +1432,173 @@ export namespace SwipeArea {
 
 // VirtualKeyboardProvider
 
-const KeyboardContext = createContext<{ inset: () => number } | null>(null);
+const KEYBOARD_THRESHOLD = 60;
+const KEYBOARD_MARGIN = 16;
+const KEYBOARD_INPUTS = new Set([
+  "email",
+  "number",
+  "password",
+  "search",
+  "tel",
+  "text",
+  "url",
+]);
 
-/** Measures the software keyboard through the visual viewport as `--drawer-keyboard-inset`. */
+const opensKeyboard = (node: unknown): node is HTMLElement =>
+  node instanceof HTMLElement &&
+  !node.matches(":disabled, [readonly]") &&
+  (node instanceof HTMLTextAreaElement ||
+    node.isContentEditable ||
+    (node instanceof HTMLInputElement && KEYBOARD_INPUTS.has(node.type)));
+
+function scrollParent(target: Element, root: Element): HTMLElement | null {
+  for (
+    let node = target.parentElement;
+    node && root.contains(node);
+    node = node.parentElement
+  ) {
+    const overflow = getComputedStyle(node).overflowY;
+    if (/auto|scroll/.test(overflow) && node.scrollHeight > node.clientHeight)
+      return node;
+  }
+  return null;
+}
+
+/**
+ * Keeps a focused field of a bottom drawer above the software keyboard: measures the keyboard
+ * through the visual viewport as `--drawer-keyboard-inset` on the Viewport, adds scroll room and
+ * centers the field in what stays visible. Place it inside `Drawer.Root`.
+ */
 export function VirtualKeyboardProvider(props: { children?: JSX.Element }) {
-  const [inset, setInset] = createSignal(0);
+  const store = useDialogStore("Drawer.VirtualKeyboardProvider");
   createEffect(
-    () => true,
-    () => {
+    () => ({
+      root: store.open() && store.mounted() ? store.viewport() : undefined,
+      nested: store.nestedDrawerCount() > 0,
+      modal: store.modal() === true,
+    }),
+    ({ root, nested, modal }) => {
       const viewport = window.visualViewport;
-      if (!viewport) return;
-      const measure = () =>
-        setInset(
-          Math.max(0, innerHeight - viewport.height - viewport.offsetTop),
+      if (!root || !viewport) return;
+      let target: HTMLElement | null = null;
+      let probe: HTMLElement | null = null;
+      let keyboardHeight = -1;
+      let frame = 0;
+      let slack: { element: HTMLElement; padding: string } | null = null;
+      const baseX = scrollX;
+      const baseY = scrollY;
+
+      // With interactive-widget=resizes-content the layout viewport already follows the keyboard,
+      // and an inset would lift fixed content twice.
+      const keyboard = () => {
+        if (viewport.scale !== 1) return null;
+        if (innerHeight - viewport.height > KEYBOARD_THRESHOLD)
+          keyboardHeight = viewport.height;
+        else if (
+          Math.abs(viewport.height - keyboardHeight) > KEYBOARD_THRESHOLD
+        ) {
+          keyboardHeight = -1;
+          return null;
+        }
+        if (!probe) {
+          probe = document.createElement("div");
+          probe.style.cssText =
+            "position:fixed;top:0;height:100svh;visibility:hidden;pointer-events:none";
+          document.body.append(probe);
+        }
+        const follows =
+          probe.offsetHeight - viewport.height <= KEYBOARD_THRESHOLD;
+        const top = Math.max(0, viewport.offsetTop);
+        return {
+          top,
+          bottom: follows
+            ? innerHeight
+            : Math.min(innerHeight, top + viewport.height),
+        };
+      };
+      const restoreSlack = () => {
+        if (slack) slack.element.style.paddingBottom = slack.padding;
+        slack = null;
+      };
+      const setInset = (inset: number) =>
+        root.style.setProperty(
+          "--drawer-keyboard-inset",
+          `${Math.max(0, Math.ceil(inset))}px`,
         );
-      measure();
-      viewport.addEventListener("resize", measure);
-      viewport.addEventListener("scroll", measure);
+
+      const align = () => {
+        frame = 0;
+        const band = target && !nested ? keyboard() : null;
+        if (!target || !band || !root.contains(target)) {
+          setInset(0);
+          restoreSlack();
+          return;
+        }
+        // WebKit's reveal scroll moves even a scroll locked page.
+        if (modal && (scrollX !== baseX || scrollY !== baseY))
+          scrollTo({ left: baseX, top: baseY, behavior: "instant" });
+        setInset(innerHeight - band.bottom);
+        const scroller = scrollParent(target, root);
+        if (!scroller) return restoreSlack();
+        const box = scroller.getBoundingClientRect();
+        const overlap = Math.max(0, box.bottom - band.bottom);
+        if (slack?.element !== scroller) {
+          restoreSlack();
+          slack = {
+            element: scroller,
+            padding: scroller.style.paddingBottom,
+          };
+        }
+        const base =
+          Number.parseFloat(getComputedStyle(scroller).paddingBottom) || 0;
+        scroller.style.paddingBottom = overlap
+          ? `${overlap + Math.max(base, KEYBOARD_MARGIN)}px`
+          : slack.padding;
+        const top = Math.max(box.top, band.top) + KEYBOARD_MARGIN;
+        const bottom = Math.min(box.bottom, band.bottom) - KEYBOARD_MARGIN;
+        if (bottom <= top) return;
+        const rect = target.getBoundingClientRect();
+        const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        scroller.scrollTo({
+          top: scroller.scrollTop + (rect.top + rect.bottom - top - bottom) / 2,
+          behavior: reduced ? "auto" : "smooth",
+        });
+      };
+      const schedule = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(align);
+      };
+      const onFocusIn = (event: FocusEvent) => {
+        if (opensKeyboard(event.target)) target = event.target;
+        schedule();
+      };
+      const onFocusOut = (event: FocusEvent) => {
+        if (event.target !== target) return;
+        const next = event.relatedTarget;
+        if (!(opensKeyboard(next) && root.contains(next))) target = null;
+        schedule();
+      };
+      const active = document.activeElement;
+      if (opensKeyboard(active) && root.contains(active)) target = active;
+      setInset(0);
+      schedule();
+      root.addEventListener("focusin", onFocusIn);
+      root.addEventListener("focusout", onFocusOut);
+      viewport.addEventListener("resize", schedule);
+      viewport.addEventListener("scroll", schedule);
       return () => {
-        viewport.removeEventListener("resize", measure);
-        viewport.removeEventListener("scroll", measure);
+        cancelAnimationFrame(frame);
+        root.removeEventListener("focusin", onFocusIn);
+        root.removeEventListener("focusout", onFocusOut);
+        viewport.removeEventListener("resize", schedule);
+        viewport.removeEventListener("scroll", schedule);
+        root.style.removeProperty("--drawer-keyboard-inset");
+        restoreSlack();
+        probe?.remove();
       };
     },
   );
-  return <KeyboardContext value={{ inset }}>{props.children}</KeyboardContext>;
+  return <>{props.children}</>;
 }
 
 export namespace VirtualKeyboardProvider {

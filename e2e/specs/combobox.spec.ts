@@ -2,12 +2,16 @@ import { expect, test } from "./fixture";
 
 type Page = import("@playwright/test").Page;
 
+// Closed popups unmount, so a missing popup counts as closed.
 const isOpen = (page: Page, popup: string) =>
-  page
-    .locator(popup)
-    .evaluate(
-      (el) => el.closest("[popover]")?.matches(":popover-open") ?? false,
-    );
+  page.evaluate(
+    (selector) =>
+      document
+        .querySelector(selector)
+        ?.closest("[popover]")
+        ?.matches(":popover-open") ?? false,
+    popup,
+  );
 
 const highlighted = (page: Page, input: string) =>
   page.locator(input).evaluate((el) => {
@@ -165,5 +169,142 @@ test.describe("Combobox", () => {
         ["tags", "Apple"],
       ]),
     );
+  });
+});
+
+test.describe("Combobox extras", () => {
+  test("the popup and its items unmount while closed", async ({ fixture }) => {
+    const page = await fixture("combobox");
+    await expect(page.locator("#single-popup")).toHaveCount(0);
+    await page.locator("#input").click();
+    await expect.poll(() => isOpen(page, "#single-popup")).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#single-popup")).toHaveCount(0);
+  });
+
+  test("visually hidden dismiss buttons close the popup", async ({
+    fixture,
+  }) => {
+    const page = await fixture("combobox");
+    await page.locator("#input").click();
+    await expect.poll(() => isOpen(page, "#single-popup")).toBe(true);
+    const dismiss = page.locator('[role="button"][aria-label="Dismiss"]');
+    await expect(dismiss).toHaveCount(2);
+    await dismiss.first().evaluate((element) => {
+      if (element instanceof HTMLElement) element.click();
+    });
+    await expect.poll(() => isOpen(page, "#single-popup")).toBe(false);
+    await expect(dismiss).toHaveCount(0);
+  });
+
+  test("virtualized: index contract, ids by index, Enter on a scrolled in item", async ({
+    fixture,
+  }) => {
+    const page = await fixture("combobox");
+    const input = page.locator("#virtual-input");
+    await input.click();
+    await expect.poll(() => isOpen(page, "#virtual-popup")).toBe(true);
+    for (let i = 0; i < 12; i += 1) await page.keyboard.press("ArrowDown");
+    await expect(page.locator("#virtual-highlight")).toHaveText("Item 12@11");
+    const id = await input.getAttribute("aria-activedescendant");
+    expect(id).toMatch(/-11$/);
+    await expect(page.locator(`[id="${id}"]`)).toHaveAttribute(
+      "data-highlighted",
+      "",
+    );
+    await expect(page.locator(`[id="${id}"]`)).toHaveText("Item 12");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#virtual-value")).toHaveText("Item 12");
+    await input.click();
+    await input.fill("");
+    await input.pressSequentially("Item 99");
+    await page.keyboard.press("ArrowUp");
+    await expect(page.locator("#virtual-highlight")).toHaveText(/@10$/);
+  });
+
+  test("createItems: labels from the collection, primitive values", async ({
+    fixture,
+  }) => {
+    const page = await fixture("combobox");
+    const input = page.locator("#produce-input");
+    await expect(input).toHaveValue("Blackberry");
+    await input.click();
+    await input.fill("");
+    await input.pressSequentially("can");
+    await expect(page.locator("#produce-popup [role=option]")).toHaveText([
+      "Cantaloupe",
+    ]);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#produce-value")).toHaveText("c");
+    await expect(input).toHaveValue("Cantaloupe");
+  });
+
+  test("Clear transitions out before it unmounts", async ({ fixture }) => {
+    const page = await fixture("combobox");
+    const clear = page.locator("#produce-clear");
+    await expect(clear).toHaveAttribute("data-visible", "");
+    await clear.click();
+    await expect(page.locator("#produce-value")).toHaveText("null");
+    await expect(clear).toHaveAttribute("data-ending-style", "");
+    await expect(clear).toHaveCount(0);
+  });
+
+  test("input inside the popup: preventUnmountOnClose, actionsRef unmount, finalFocus", async ({
+    fixture,
+  }) => {
+    const page = await fixture("combobox");
+    const trigger = page.locator("#dialog-trigger");
+    await expect(trigger).toHaveAttribute("role", "combobox");
+    await expect(trigger).toHaveAttribute("tabindex", "0");
+    await trigger.click();
+    await expect.poll(() => isOpen(page, "#dialog-popup")).toBe(true);
+    await expect(page.locator("#dialog-input")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    expect(await isOpen(page, "#dialog-popup")).toBe(true);
+    await expect(page.locator("#dialog-popup")).toHaveAttribute(
+      "data-ending-style",
+      "",
+    );
+    await page.evaluate(() => {
+      document.querySelector<HTMLButtonElement>("#dialog-unmount")?.click();
+    });
+    await expect.poll(() => isOpen(page, "#dialog-popup")).toBe(false);
+    await expect(page.locator("#dialog-final")).toBeFocused();
+    await expect(page.locator("#dialog-reasons")).toHaveText(
+      "true:trigger-press,false:escape-key",
+    );
+  });
+
+  test("grid: ArrowDown keeps the column, ArrowRight moves on, rows wrap", async ({
+    fixture,
+  }) => {
+    const page = await fixture("combobox");
+    const input = page.locator("#grid-input");
+    await input.click();
+    await expect.poll(() => isOpen(page, "#grid-popup")).toBe(true);
+    await expect(page.locator("#grid-popup [role=grid]")).toHaveCount(1);
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => highlighted(page, "#grid-input")).toBe("A1");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => highlighted(page, "#grid-input")).toBe("A3");
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => highlighted(page, "#grid-input")).toBe("B3");
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => highlighted(page, "#grid-input")).toBe("C2");
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => highlighted(page, "#grid-input")).toBe("A2");
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => highlighted(page, "#grid-input")).toBe("C2");
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => highlighted(page, "#grid-input")).toBe(null);
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => highlighted(page, "#grid-input")).toBe("C2");
+    await page.keyboard.press("ArrowLeft");
+    await expect.poll(() => highlighted(page, "#grid-input")).toBe("C1");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#grid-value")).toHaveText("C1");
   });
 });

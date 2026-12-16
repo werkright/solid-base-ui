@@ -89,4 +89,21 @@ test.describe("Field", () => {
     );
     await expect(page.locator("#external-error")).toHaveText("Always shown");
   });
+
+  test("non native labels focus their control through shadow roots", async ({
+    fixture,
+  }) => {
+    const page = await fixture("field");
+    const label = page.locator("#shadow-label");
+    await expect(label).not.toHaveAttribute("for");
+    await label.click();
+    await expect(page.locator("#shadow-control")).toBeFocused();
+    await page.locator("#shadow-outer-label").click();
+    await expect(page.locator("#light-control")).toBeFocused();
+    await label.dblclick();
+    await expect(page.locator("#shadow-control")).toBeFocused();
+    expect(await page.evaluate(() => getSelection()?.toString() ?? "")).toBe(
+      "",
+    );
+  });
 });

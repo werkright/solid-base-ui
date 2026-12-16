@@ -12,8 +12,7 @@ import {
   valueToPercent,
   visuallyHidden,
 } from "../internals/number";
-import { resolveChildren } from "../internals/children";
-import { registerLabel } from "../internals/label";
+import { useRegisteredLabelId } from "../internals/label";
 import { renderElement, type BaseProps } from "../internals/render";
 import { useId } from "../internals/state";
 
@@ -166,16 +165,11 @@ export namespace Root {
 export type ProgressTrackProps = Div & BaseProps<ProgressRootState>;
 
 export function Track(props: ProgressTrackProps) {
-  const content = resolveChildren(props);
   const context = useProgress("Track");
-  return renderElement("div", omit(props, "children"), {
+  return renderElement("div", props, {
     state: context.state,
     attributes,
-    props: {
-      get children() {
-        return content();
-      },
-    },
+    props: {},
   });
 }
 
@@ -187,15 +181,11 @@ export namespace Track {
 export type ProgressIndicatorProps = Div & BaseProps<ProgressRootState>;
 
 export function Indicator(props: ProgressIndicatorProps) {
-  const content = resolveChildren(props);
   const context = useProgress("Indicator");
-  return renderElement("div", omit(props, "children"), {
+  return renderElement("div", props, {
     state: context.state,
     attributes,
     props: {
-      get children() {
-        return content();
-      },
       get style(): JSX.CSSProperties {
         const percentage = context.percentage();
         return percentage == null
@@ -252,18 +242,14 @@ export namespace Value {
 export type ProgressLabelProps = Span & BaseProps<ProgressRootState>;
 
 export function Label(props: ProgressLabelProps) {
-  const content = resolveChildren(props);
   const context = useProgress("Label");
   const fallback = useId("progress-label");
   const id = () => props.id || fallback;
-  registerLabel(id, context.setLabelId);
-  return renderElement("span", omit(props, "children"), {
+  useRegisteredLabelId(id, context.setLabelId);
+  return renderElement("span", props, {
     state: context.state,
     attributes,
     props: {
-      get children() {
-        return content();
-      },
       role: "presentation",
       get id() {
         return id();

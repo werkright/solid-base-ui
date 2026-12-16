@@ -15,23 +15,33 @@ const test = base.extend<{ hydrated: (name: string) => Promise<Page> }>({
 });
 
 const dialogOpen = (page: Page, popup: string) =>
-  page.locator(popup).evaluate((el) => el.closest("dialog")?.open ?? false);
+  page.evaluate(
+    (selector) =>
+      document.querySelector(selector)?.closest("dialog")?.open ?? false,
+    popup,
+  );
 
 test.describe("Dialog", () => {
-  test("server renders a closed dialog wired to its trigger", async ({
+  test("server renders the trigger only, the dialog mounts into the body when open", async ({
     hydrated,
   }) => {
     const page = await hydrated("dialog");
     const trigger = page.locator("#trigger");
     await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
-    await expect(trigger).toHaveAttribute("commandfor", /.+/);
-    await expect(trigger).toHaveAttribute("command", "show-modal");
+    await expect(trigger).not.toHaveAttribute("commandfor");
+    await expect(page.locator("#portal")).toHaveCount(0);
+    await expect(page.locator("#popup")).toHaveCount(0);
+    await trigger.click();
     const portal = page.locator("#portal");
+    await expect.poll(() => dialogOpen(page, "#popup")).toBe(true);
     expect(await portal.evaluate((el) => el.tagName)).toBe("DIALOG");
+    expect(
+      await portal.evaluate((el) => el.parentElement === document.body),
+    ).toBe(true);
     await expect(portal).toHaveAttribute("data-base-ui-portal", "");
-    await expect(page.locator("#popup")).toHaveAttribute("data-closed", "");
-    expect(await dialogOpen(page, "#popup")).toBe(false);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#portal")).toHaveCount(0);
   });
 
   test("opens modally, labels the popup, moves focus, locks scroll, Escape closes and returns focus", async ({
@@ -60,8 +70,7 @@ test.describe("Dialog", () => {
     ).toBe("hidden");
     await expect(page.locator("#complete")).toHaveText("true");
     await page.keyboard.press("Escape");
-    await expect(popup).toHaveAttribute("data-closed", "");
-    await expect.poll(() => dialogOpen(page, "#popup")).toBe(false);
+    await expect(popup).toHaveCount(0);
     await expect(page.locator("#reason")).toHaveText("escape-key");
     await expect(page.locator("#complete")).toHaveText("false");
     await expect(trigger).toBeFocused();
@@ -183,5 +192,139 @@ test.describe("Dialog", () => {
     await expect(page.locator("#h2")).toBeFocused();
     await page.locator("#h1").click();
     await expect(page.locator("#payload")).toHaveText("one");
+  });
+
+  test("a dialog inside a form is portaled out, so its submit button does not submit the form", async ({
+    hydrated,
+  }) => {
+    const page = await hydrated("dialog");
+    await page.evaluate(() => Reflect.set(window, "__marker", 1));
+    await page.locator("#form-trigger").click();
+    await expect.poll(() => dialogOpen(page, "#form-popup")).toBe(true);
+    expect(
+      await page
+        .locator("#save")
+        .evaluate((el) => document.querySelector("#form")?.contains(el)),
+    ).toBe(false);
+    await page.locator("#save").click();
+    await page.waitForTimeout(200);
+    await expect(page.locator("#submits")).toHaveText("0");
+    expect(await page.evaluate(() => Reflect.get(window, "__marker"))).toBe(1);
+    expect(await dialogOpen(page, "#form-popup")).toBe(true);
+  });
+
+  test("a menu inside a modal dialog mounts inside it and stays interactive", async ({
+    hydrated,
+  }) => {
+    const page = await hydrated("dialog");
+    await page.locator("#form-trigger").click();
+    await expect.poll(() => dialogOpen(page, "#form-popup")).toBe(true);
+    await page.locator("#menu-trigger").click();
+    const menu = page.locator("#menu");
+    await expect(menu).toHaveAttribute("data-open", "");
+    expect(
+      await menu.evaluate((el) =>
+        document.querySelector("#form-portal")?.contains(el),
+      ),
+    ).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(menu).not.toHaveAttribute("data-open");
+    expect(await dialogOpen(page, "#form-popup")).toBe(true);
+    await expect(page.locator("#menu-trigger")).toBeFocused();
+    await page.locator("#menu-trigger").click();
+    await page.locator("#menu-copy").click();
+    await expect(page.locator("#picked")).toHaveText("copy");
+    await page.waitForTimeout(200);
+    expect(await dialogOpen(page, "#form-popup")).toBe(true);
+    await page.locator("#menu-trigger").click();
+    await expect(menu).toHaveAttribute("data-open", "");
+    await page.mouse.click(5, 5);
+    await expect(menu).not.toHaveAttribute("data-open");
+    expect(await dialogOpen(page, "#form-popup")).toBe(true);
+    await page.mouse.click(5, 5);
+    await expect.poll(() => dialogOpen(page, "#form-popup")).toBe(false);
+  });
+
+  test("keepMounted keeps the closed dialog in its container", async ({
+    hydrated,
+  }) => {
+    const page = await hydrated("dialog");
+    const portal = page.locator("#km-portal");
+    expect(await portal.evaluate((el) => el.parentElement?.id)).toBe(
+      "container",
+    );
+    await expect(page.locator("#km-popup")).toHaveAttribute("data-closed", "");
+    expect(await dialogOpen(page, "#km-popup")).toBe(false);
+    await page.locator("#km-trigger").click();
+    await expect.poll(() => dialogOpen(page, "#km-popup")).toBe(true);
+    await expect(page.locator("#km-popup")).toHaveAttribute("data-open", "");
+    await page.locator("#km-close").click();
+    await expect.poll(() => dialogOpen(page, "#km-popup")).toBe(false);
+    await expect(page.locator("#km-popup")).toHaveAttribute("data-closed", "");
+    await expect(portal).toHaveCount(1);
+  });
+
+  test("closing within two frames of opening still runs the exit and unmounts", async ({
+    hydrated,
+  }) => {
+    const page = await hydrated("dialog");
+    const seen = page.evaluate(
+      () =>
+        new Promise<string[]>((resolve) => {
+          const states: string[] = [];
+          const observer = new MutationObserver(() => {
+            const popup = document.querySelector("#quick-popup");
+            if (popup?.hasAttribute("data-ending-style")) states.push("ending");
+            if (states.length) {
+              observer.disconnect();
+              resolve(states);
+            }
+          });
+          observer.observe(document.body, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+          });
+        }),
+    );
+    await page.locator("#quick-toggle").click();
+    expect(await seen).toEqual(["ending"]);
+    await expect(page.locator("#quick-portal")).toHaveCount(0);
+    await expect(page.locator("#quick-log")).toHaveText(/false$/);
+  });
+
+  test("reopening mid exit cancels the exit and keeps the dialog open", async ({
+    hydrated,
+  }) => {
+    const page = await hydrated("dialog");
+    await page.locator("#trigger").click();
+    await expect(page.locator("#complete")).toHaveText("true");
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>("#close")?.click();
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>("#trigger")?.click(),
+      );
+    });
+    await page.waitForTimeout(400);
+    const popup = page.locator("#popup");
+    expect(await dialogOpen(page, "#popup")).toBe(true);
+    await expect(popup).toHaveAttribute("data-open", "");
+    await expect(popup).not.toHaveAttribute("data-ending-style");
+    await expect(popup).not.toHaveAttribute("data-starting-style");
+    await expect(page.locator("#complete")).toHaveText("true");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#popup")).toHaveCount(0);
+  });
+
+  test("non modal: Escape closes through the dialog close request", async ({
+    hydrated,
+  }) => {
+    const page = await hydrated("dialog");
+    await page.locator("#nm-trigger").click();
+    await expect.poll(() => dialogOpen(page, "#nm-popup")).toBe(true);
+    await page.locator("#nm-button").focus();
+    await page.keyboard.press("Escape");
+    await expect.poll(() => dialogOpen(page, "#nm-popup")).toBe(false);
+    await expect(page.locator("#reason")).toHaveText("escape-key");
   });
 });

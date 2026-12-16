@@ -65,27 +65,28 @@ export function Toggle<Value extends string = string>(
       return disabled();
     },
   };
+  const toggleProps = merge(button, roving?.props ?? {}, {
+    get "aria-pressed"() {
+      return pressed() ? "true" : "false";
+    },
+    onClick: (event: MouseEvent) => {
+      button.onClick(event);
+      if (disabled()) return;
+      const next = !pressed();
+      const details = eventDetails("none", event);
+      props.onPressedChange?.(next, details);
+      if (details.isCanceled) return;
+      group?.setGroupValue(value(), next, details);
+      if (!details.isCanceled) setLocal(next);
+    },
+  });
   return renderElement("button", rest, {
     state,
     attributes: {
       "data-pressed": (s) => s.pressed,
       "data-disabled": (s) => s.disabled,
     },
-    props: merge(button, roving?.props ?? {}, {
-      get "aria-pressed"() {
-        return pressed() ? "true" : "false";
-      },
-      onClick: (event: MouseEvent) => {
-        button.onClick(event);
-        if (disabled()) return;
-        const next = !pressed();
-        const details = eventDetails("none", event);
-        props.onPressedChange?.(next, details);
-        if (details.isCanceled) return;
-        group?.setGroupValue(value(), next, details);
-        if (!details.isCanceled) setLocal(next);
-      },
-    }),
+    props: toggleProps,
   });
 }
 

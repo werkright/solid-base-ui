@@ -164,18 +164,19 @@ export function Button(props: ButtonProps) {
       return focusable();
     },
   };
+  const buttonOwnProps = merge(
+    buttonProps({
+      disabled,
+      focusableWhenDisabled: focusable,
+      native: () => props.nativeButton ?? true,
+      props,
+    }),
+    roving?.props ?? {},
+  );
   return renderElement("button", rest, {
     state,
     attributes: itemAttributes,
-    props: merge(
-      buttonProps({
-        disabled,
-        focusableWhenDisabled: focusable,
-        native: () => props.nativeButton ?? true,
-        props,
-      }),
-      roving?.props ?? {},
-    ),
+    props: buttonOwnProps,
   });
 }
 
@@ -240,21 +241,22 @@ export function Input(props: InputProps) {
       return focusable();
     },
   };
+  const inputProps = merge(roving?.props ?? {}, {
+    get "aria-disabled"() {
+      return disabled() ? "true" : undefined;
+    },
+    onClick: block,
+    onPointerDown: block,
+    onKeyDown: (event: KeyboardEvent) => {
+      if (disabled() && focusable() && event.key !== "Tab")
+        event.preventDefault();
+    },
+    onBeforeInput: block,
+  });
   return renderElement("input", rest, {
     state,
     attributes: itemAttributes,
-    props: merge(roving?.props ?? {}, {
-      get "aria-disabled"() {
-        return disabled() ? "true" : undefined;
-      },
-      onClick: block,
-      onPointerDown: block,
-      onKeyDown: (event: KeyboardEvent) => {
-        if (disabled() && focusable() && event.key !== "Tab")
-          event.preventDefault();
-      },
-      onBeforeInput: block,
-    }),
+    props: inputProps,
   });
 }
 

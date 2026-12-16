@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createEffect, createSignal } from "solid-js";
 import { CSPProvider } from "../../../src/csp-provider";
 import {
   DirectionProvider,
@@ -18,6 +18,23 @@ function Media() {
   return <span id="wide">{String(wide())}</span>;
 }
 
+function Seen(props: { id: string; noSsr?: boolean }) {
+  const matches = useMediaQuery("(min-width: 10px)", {
+    get noSsr() {
+      return props.noSsr;
+    },
+  });
+  const [seen, setSeen] = createSignal("");
+  createEffect(matches, (value) => {
+    setSeen((previous) => `${previous}${previous ? " " : ""}${value}`);
+  });
+  return (
+    <span id={props.id} data-matches={String(matches())}>
+      {seen()}
+    </span>
+  );
+}
+
 export default function DirectionFixture() {
   const [dir, setDir] = createSignal<"ltr" | "rtl">("rtl");
   return (
@@ -34,6 +51,8 @@ export default function DirectionFixture() {
         Toggle
       </button>
       <Media />
+      <Seen id="hydrated-media" />
+      <Seen id="no-ssr-media" noSsr />
     </CSPProvider>
   );
 }

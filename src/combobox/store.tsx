@@ -1,4 +1,4 @@
-import type { JSX } from "@solidjs/web";
+import { isServer, type JSX } from "@solidjs/web";
 import {
   createContext,
   createEffect,
@@ -15,6 +15,14 @@ import {
   stringifyAsLabel,
   stringifyAsValue,
 } from "../internals/filter";
+import {
+  applyFinalFocus,
+  interactionType,
+  resolveFocusTarget,
+  type Closing,
+  type FocusTarget,
+  type InteractionType,
+} from "../internals/listbox";
 import { createPopupStore, type OpenChangeReason } from "../internals/popup";
 import type { TransitionStatus } from "../internals/render";
 import {
@@ -49,7 +57,7 @@ export type ChangeEventDetails = BaseChangeEventDetails<ChangeEventReason> & {
 };
 
 export type OpenChangeEventDetails = ChangeEventDetails & {
-  /** Accepted for API compatibility, the popup always finishes closing on its own. */
+  /** Keeps the popup mounted after closing until `actionsRef.current.unmount()` is called. */
   preventUnmountOnClose: () => void;
 };
 
@@ -67,6 +75,20 @@ export type Group<Item = unknown> = {
 };
 
 export type Actions = { unmount: () => void; close: () => void };
+
+/** What `createItems()` returns: source items with their selection value and label. */
+export type ItemCollection<Item = unknown, Value = unknown> = {
+  readonly data: readonly Item[] | readonly Group<Item>[] | undefined;
+  value(item: Item): Value;
+  itemLabel(item: Item): string;
+  label(
+    value: Value,
+    equal: (a: unknown, b: unknown) => boolean,
+    fallback?: (value: Value) => string,
+  ): string;
+};
+
+export type Items = readonly unknown[] | ItemCollection<unknown, unknown>;
 
 /** Any item filter, called with the item, the query and `itemToStringLabel`. */
 export type ItemFilter = (
@@ -100,7 +122,7 @@ export type AriaProps = {
   onItemHighlighted?(value: never, details: HighlightEventDetails): void;
   inputRef?: (element: HTMLInputElement) => void;
   grid?: boolean;
-  items?: readonly unknown[];
+  items?: Items;
   filteredItems?: readonly unknown[];
   filter?: ItemFilter | null;
   filterQuery?: string;
@@ -152,6 +174,11 @@ const isGroup = (item: unknown): item is Group =>
 export const isGrouped = (items: readonly unknown[] | undefined) =>
   isGroup(items?.[0]);
 
+const isCollection = (
+  items: Items | undefined,
+): items is ItemCollection<unknown, unknown> =>
+  items !== undefined && !Array.isArray(items);
+
 export const flatten = (items: readonly unknown[]): readonly unknown[] =>
   isGrouped(items)
     ? items.flatMap((group) => (isGroup(group) ? group.items : []))
@@ -189,8 +216,27 @@ export function createCombobox(props: AriaProps) {
       ? call(compare, itemValue, value)
       : Object.is(itemValue, value);
   };
-  const label = (value: unknown) =>
-    stringifyAsLabel(value, props.itemToStringLabel);
+  const collection = () => {
+    const items = props.items;
+    return isCollection(items) ? items : null;
+  };
+  const sourceItems = (): readonly unknown[] | undefined => {
+    const items = props.items;
+    return isCollection(items) ? items.data : items;
+  };
+  /** The selection value of a source item, projected by a `createItems()` collection. */
+  const toItemValue = (item: unknown) => {
+    const source = collection();
+    return source ? call(source.value, item) : item;
+  };
+  const label = (value: unknown): string => {
+    const source = collection();
+    const format = props.itemToStringLabel;
+    if (!source) return stringifyAsLabel(value, format);
+    return call(source.label, value, equal, (unresolved: unknown) =>
+      stringifyAsLabel(unresolved, format),
+    );
+  };
 
   // Plain element mirrors for imperative code, signals where rendering depends on them.
   const els: {
@@ -201,11 +247,18 @@ export function createCombobox(props: AriaProps) {
     chips?: HTMLElement;
     clear?: HTMLElement;
     empty?: HTMLElement;
-  } = {};
+    dismiss: Set<HTMLElement>;
+  } = { dismiss: new Set() };
   const [inputElement, setInputElement] = createSignal<HTMLInputElement>();
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement>();
   const [inputGroupElement, setInputGroupElement] = createSignal<HTMLElement>();
-  const [insidePopup, setInsidePopup] = createSignal(false);
+  // Like Base UI, an input counts as inside the popup until one renders outside of it.
+  const [inputInPositioner, setInputInPositioner] = createSignal(true, {
+    ownedWrite: true,
+  });
+  let inputInPositionerNow = true;
+  const insidePopup = () => inputInPositioner() || inline();
+  const [forceMounted, setForceMounted] = createSignal(false);
   const [labelId, setLabelId] = createSignal<string>();
   const [listElement, setListElement] = createSignal<HTMLElement>();
   const [composing, setComposing] = createSignal<string | null>(null);
@@ -239,7 +292,8 @@ export function createCombobox(props: AriaProps) {
       props.inputValue === undefined ? undefined : String(props.inputValue),
     defaultValue: () => {
       if (hasInputValue()) return String(props.defaultInputValue ?? "");
-      return single() && !insidePopup() ? selectedLabel() : "";
+      // The server renders no popup input, so an input there is the outside one.
+      return single() && (isServer || !insidePopup()) ? selectedLabel() : "";
     },
   });
 
@@ -248,13 +302,7 @@ export function createCombobox(props: AriaProps) {
     defaultValue: () => props.defaultOpen ?? false,
   });
   const expanded = () => open() || inline();
-  // Derived here instead of read from the popup store, whose effect written status would
-  // reach readers of `open` one flush late.
-  const [settled, setSettled] = createSignal(false);
-  const transitionStatus = (): TransitionStatus => {
-    if (open()) return settled() ? undefined : "starting";
-    return popup.mounted() ? "ending" : undefined;
-  };
+  const transitionStatus = (): TransitionStatus => popup.transitionStatus();
 
   const [queryChanged, setQueryChanged] = createSignal(false);
   const [closeQuery, setCloseQuery] = createSignal<string | null>(null);
@@ -279,7 +327,8 @@ export function createCombobox(props: AriaProps) {
   const matches = createMemo(() => {
     const filter = props.filter;
     if (filter === null) return () => true;
-    const toString = props.itemToStringLabel;
+    const source = collection();
+    const toString = source ? source.itemLabel : props.itemToStringLabel;
     if (filter)
       return (item: unknown, q: string) => call(filter, item, q, toString);
     const text = (item: unknown) => stringifyAsLabel(item, toString);
@@ -288,7 +337,7 @@ export function createCombobox(props: AriaProps) {
   });
 
   const filteredItems = createMemo((): readonly unknown[] => {
-    const items = props.items;
+    const items = sourceItems();
     const external = props.filteredItems;
     if (external !== undefined && !(items !== undefined && bypassFiltering()))
       return external;
@@ -323,13 +372,24 @@ export function createCombobox(props: AriaProps) {
     return result;
   });
   const flatFiltered = createMemo(() => flatten(filteredItems()));
-  const hasItems = () => props.items !== undefined;
+  const flatFilteredValues = createMemo(() => {
+    const source = collection();
+    const flat = flatFiltered();
+    return source ? flat.map((item) => call(source.value, item)) : flat;
+  });
+  const hasItems = () => sourceItems() !== undefined;
+  const virtualized = () => props.virtualized ?? false;
   const listEmpty = () => filteredItems().length === 0;
 
-  // Highlight (virtual focus): the item element, so `aria-activedescendant` is its id.
+  // Highlight (virtual focus): the item element, so `aria-activedescendant` is its id. A
+  // virtualized list highlights by index into the filtered items, rendered or not.
   const values = new WeakMap<Element, () => unknown>();
   const [highlighted, setHighlightedRaw] = createSignal<HTMLElement>();
+  const [activeIndex, setActiveIndex] = createSignal<number | null>(null);
+  const indexed = new Map<number, HTMLElement>();
+  const elementIndex = new Map<Element, number>();
   let current: HTMLElement | undefined;
+  let currentIndex: number | null = null;
   let openKey: "first" | "last" | null = null;
   let pending: {
     hasQuery: boolean;
@@ -340,7 +400,16 @@ export function createCombobox(props: AriaProps) {
   let selectionEvent: Event | null = null;
   let pointerDownItem: Element | null = null;
   let anchorResolver: { resolve(): HTMLElement | undefined } | undefined;
-  let insidePopupNow = false;
+  let openType: InteractionType = "mouse";
+  const focusTargets: { initial: FocusTarget; final: FocusTarget } = {
+    initial: undefined,
+    final: undefined,
+  };
+  const closing: Closing = {
+    hold: undefined,
+    type: "mouse",
+    hadFocus: false,
+  };
 
   const popup = createPopupStore(
     {
@@ -348,7 +417,15 @@ export function createCombobox(props: AriaProps) {
         return open();
       },
       onOpenChangeComplete: (next) => {
-        if (!next) unmountCleanup();
+        if (!next) {
+          closing.hold = undefined;
+          unmountCleanup();
+          applyFinalFocus(
+            focusTargets.final ?? (insidePopup() ? undefined : false),
+            closing,
+            popup.trigger(),
+          );
+        }
         props.onOpenChangeComplete?.(next);
       },
     },
@@ -365,26 +442,84 @@ export function createCombobox(props: AriaProps) {
   const valueOf = (element: Element | undefined) =>
     element ? values.get(element)?.() : undefined;
 
-  const highlight = (
-    element: HTMLElement | undefined,
+  const emitHighlight = (
+    value: unknown,
+    index: number | null,
+    reason: HighlightEventReason,
+    event?: Event,
+  ) => {
+    const handler = props.onItemHighlighted;
+    if (handler)
+      call(handler, value, {
+        reason,
+        event: event ?? new Event("base-ui"),
+        index: index ?? -1,
+      });
+  };
+  const itemCount = () =>
+    virtualized() ? flatFilteredValues().length : options().length;
+  /** Highlights the item at `index` of the navigable items, `null` clears the highlight. */
+  const highlightAt = (
+    index: number | null,
     reason: HighlightEventReason,
     event?: Event,
     scroll = false,
   ) => {
+    const next =
+      index !== null && index >= 0 && index < itemCount() ? index : null;
+    if (!virtualized()) {
+      highlight(
+        next === null ? undefined : options()[next],
+        reason,
+        event,
+        scroll,
+      );
+      return;
+    }
+    if (next === currentIndex) return;
+    currentIndex = next;
+    setActiveIndex(next);
+    current = next === null ? undefined : indexed.get(next);
+    setHighlightedRaw(current);
+    if (scroll) current?.scrollIntoView({ block: "nearest" });
+    emitHighlight(
+      next === null ? undefined : flatFilteredValues()[next],
+      next,
+      reason,
+      event,
+    );
+  };
+  function highlight(
+    element: HTMLElement | undefined,
+    reason: HighlightEventReason,
+    event?: Event,
+    scroll = false,
+  ) {
+    if (virtualized()) {
+      highlightAt(
+        element ? (elementIndex.get(element) ?? null) : null,
+        reason,
+        event,
+        scroll,
+      );
+      return;
+    }
     if (element === current) return;
     current = element;
+    currentIndex = element ? options().indexOf(element) : null;
     setHighlightedRaw(element);
     if (scroll) element?.scrollIntoView({ block: "nearest" });
-    const handler = props.onItemHighlighted;
-    if (handler)
-      call(handler, valueOf(element), {
-        reason,
-        event: event ?? new Event("base-ui"),
-        index: element ? options().indexOf(element) : -1,
-      });
-  };
-  const firstSelectedOption = (value: unknown) =>
-    options().find((element) => isSelectedIn(value, valueOf(element)));
+    emitHighlight(valueOf(element), currentIndex, reason, event);
+  }
+  /** Index of the first item whose value is selected in `value`, or -1. */
+  const selectedIndexIn = (value: unknown) =>
+    virtualized()
+      ? flatFilteredValues().findIndex((entry) => isSelectedIn(value, entry))
+      : options().findIndex((element) => isSelectedIn(value, valueOf(element)));
+  const indexOfValue = (value: unknown) =>
+    virtualized()
+      ? flatFilteredValues().findIndex((entry) => equal(entry, value))
+      : options().findIndex((element) => equal(valueOf(element), value));
 
   const setInputValue = (next: string, details: ChangeEventDetails) => {
     props.onInputValueChange?.(next, details);
@@ -438,11 +573,25 @@ export function createCombobox(props: AriaProps) {
       !els.empty
     )
       details.allowPropagation();
+    let prevented = false;
     const openDetails: OpenChangeEventDetails = Object.assign(details, {
-      preventUnmountOnClose: () => {},
+      preventUnmountOnClose: () => (prevented = true),
     });
     props.onOpenChange?.(next, openDetails);
     if (details.isCanceled) return;
+    const type = interactionType(details.event);
+    if (next) openType = type;
+    else {
+      const element = popup.popup();
+      closing.type = type;
+      closing.hadFocus = Boolean(
+        popup.positioner()?.contains(document.activeElement),
+      );
+      if (prevented && element?.isConnected)
+        closing.hold = element.animate([], {
+          duration: Number.POSITIVE_INFINITY,
+        });
+    }
     if (next && closeQuery() !== null)
       handleInterruptedReopen(details.reason === "input-change");
     if (!next && queryChanged()) {
@@ -462,6 +611,11 @@ export function createCombobox(props: AriaProps) {
     if (next) {
       const anchor = anchorResolver?.resolve();
       if (anchor) popup.setTrigger(anchor);
+      // The portal unmounted the last popup, the store must wait for the new one.
+      if (popup.positioner()?.isConnected === false) {
+        popup.setPositioner(undefined);
+        popup.setPopup(undefined);
+      }
     }
     // The popup store only tracks the reason, for focus return after closing.
     popup.setOpen(
@@ -473,13 +627,7 @@ export function createCombobox(props: AriaProps) {
       ),
     );
     setOpenRaw(next, details);
-    if (next) {
-      setSettled(false);
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => setSettled(true)),
-      );
-      onOpened();
-    }
+    if (next) onOpened();
     if (
       !next &&
       insidePopup() &&
@@ -573,22 +721,41 @@ export function createCombobox(props: AriaProps) {
 
   // Highlights are written from the handlers that cause them, after `flush()` renders the list.
   const onOpened = () => {
+    flush();
     const key = openKey;
     openKey = null;
-    if (insidePopup())
-      requestAnimationFrame(() => els.input?.focus({ preventScroll: true }));
+    const initial = focusTargets.initial;
+    const target =
+      initial === undefined ? true : resolveFocusTarget(initial, openType);
+    const focusable =
+      target === true
+        ? insidePopup()
+          ? openType === "touch"
+            ? popup.popup()
+            : els.input
+          : undefined
+        : target || undefined;
+    if (focusable)
+      requestAnimationFrame(() => focusable.focus({ preventScroll: true }));
     const auto = autoHighlight();
+    const last = itemCount() - 1;
     if (mode() !== "none" && !queryChanged()) {
-      const list = options();
-      const target =
-        firstSelectedOption(selected()) ??
-        (key === "first" ? list[0] : key === "last" ? list.at(-1) : undefined);
-      highlight(target, key ? "keyboard" : "none");
+      const selectedAt = selectedIndexIn(selected());
+      highlightAt(
+        selectedAt !== -1
+          ? selectedAt
+          : key === "first"
+            ? 0
+            : key === "last"
+              ? last
+              : null,
+        key ? "keyboard" : "none",
+      );
       requestAnimationFrame(() =>
         current?.scrollIntoView({ block: "nearest" }),
       );
     } else if (key && auto !== false)
-      highlight(key === "first" ? options()[0] : options().at(-1), "keyboard");
+      highlightAt(key === "first" ? 0 : last, "keyboard");
   };
 
   const syncHighlight = () => {
@@ -602,23 +769,28 @@ export function createCombobox(props: AriaProps) {
     const request = pending;
     if (request?.hasQuery) {
       pending = null;
-      if (auto && text !== "") highlight(options()[0], "none");
+      if (auto && text !== "") highlightAt(0, "none");
     } else if (request && text === "") {
       pending = null;
       const toggled =
-        request.toggled === undefined
-          ? undefined
-          : options().find((element) =>
-              equal(valueOf(element), request.toggled),
-            );
+        request.toggled === undefined ? -1 : indexOfValue(request.toggled);
       if (hasSelectedValue())
-        highlight(toggled ?? firstSelectedOption(selected()), "none");
-      else if (request.selection) highlight(undefined, "none");
-      else if (auto === "always") highlight(options()[0], "none");
+        highlightAt(
+          toggled === -1 ? selectedIndexIn(selected()) : toggled,
+          "none",
+        );
+      else if (request.selection) highlightAt(null, "none");
+      else if (auto === "always") highlightAt(0, "none");
     }
-    if (current && (!current.isConnected || !options().includes(current)))
+    if (virtualized()) {
+      if (currentIndex !== null && currentIndex >= itemCount())
+        highlightAt(null, "none");
+    } else if (
+      current &&
+      (!current.isConnected || !options().includes(current))
+    )
       highlight(undefined, "none");
-    if (!current && auto === "always") highlight(options()[0], "none");
+    if (currentIndex === null && auto === "always") highlightAt(0, "none");
   };
 
   // Light dismiss: presses outside every combobox part close the popup.
@@ -630,6 +802,7 @@ export function createCombobox(props: AriaProps) {
       els.clear,
       els.chips,
       els.inputGroup,
+      ...els.dismiss,
     ].some((element) => element?.contains(target));
   const onOutsidePointerDown = (event: PointerEvent) => {
     const target = event.target;
@@ -693,7 +866,16 @@ export function createCombobox(props: AriaProps) {
   onSettled(() => {
     if (props.actionsRef)
       props.actionsRef.current = {
-        unmount: () => {},
+        unmount: () => {
+          const hold = closing.hold;
+          closing.hold = undefined;
+          hold?.cancel();
+          if (transitionStatus() !== "ending") return;
+          for (const animation of popup
+            .popup()
+            ?.getAnimations({ subtree: true }) ?? [])
+            animation.finish();
+        },
         close: () => setOpen(false, changeDetails("imperative-action")),
       };
   });
@@ -737,10 +919,52 @@ export function createCombobox(props: AriaProps) {
     valueOf,
     highlighted,
     highlight,
+    highlightAt,
+    activeIndex,
+    itemCount,
+    virtualized,
+    flatFilteredValues,
+    toItemValue,
+    sourceItems,
+    collection,
     current: () => current,
+    currentIndex: () => currentIndex,
+    indexOfElement: (element: Element) =>
+      virtualized()
+        ? elementIndex.get(element)
+        : options().findIndex((option) => option === element),
+    highlightedValue: () =>
+      virtualized()
+        ? currentIndex === null
+          ? undefined
+          : flatFilteredValues()[currentIndex]
+        : valueOf(current),
+    /** Keeps the element of a rendered item at its index, for virtualized lists. */
+    registerIndex: (element: HTMLElement, index: number) => {
+      indexed.set(index, element);
+      elementIndex.set(element, index);
+      if (index === currentIndex && current !== element) {
+        current = element;
+        setHighlightedRaw(element);
+      }
+      return () => {
+        if (indexed.get(index) === element) indexed.delete(index);
+        if (elementIndex.get(element) === index) elementIndex.delete(element);
+      };
+    },
+    focusTargets,
+    forceMounted,
+    forceMount: () => {
+      if (!hasItems()) setForceMounted(true);
+    },
     setAnchorResolver: (resolver: { resolve(): HTMLElement | undefined }) =>
       (anchorResolver = resolver),
-    insidePopupNow: () => insidePopupNow,
+    insidePopupNow: () => inputInPositionerNow,
+    /** Called from the Input body, so the first client render knows where the input lives. */
+    registerInput: (inPositioner: boolean) => {
+      inputInPositionerNow = inPositioner;
+      setInputInPositioner(inPositioner);
+    },
     transitionStatus,
     syncHighlight,
     isInside,
@@ -756,8 +980,6 @@ export function createCombobox(props: AriaProps) {
     setInputElement: (element: HTMLInputElement, inPopup: boolean) => {
       els.input = element;
       if (inPopup && !hasInputValue()) setInputValue("", changeDetails("none"));
-      insidePopupNow = inPopup;
-      setInsidePopup(inPopup);
       setInputElement(element);
     },
     insidePopup,

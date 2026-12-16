@@ -10,7 +10,6 @@ import {
   useContext,
 } from "solid-js";
 import { useDirection } from "../direction-provider/parts";
-import { resolveChildren } from "../internals/children";
 import { fieldAttributes, useField, type FieldState } from "../internals/field";
 import { visuallyHidden, visuallyHiddenInput } from "../internals/number";
 import { renderElement, type BaseProps } from "../internals/render";
@@ -204,7 +203,6 @@ export function Root(props: OTPFieldRootProps) {
     "form",
     "aria-labelledby",
     "aria-describedby",
-    "children",
   );
   const fallbackId = useId("otp");
   const id = () => field?.controlId() || props.id || fallbackId;
@@ -416,7 +414,6 @@ export function Root(props: OTPFieldRootProps) {
   );
 
   const Part = () => {
-    const content = resolveChildren(props);
     return renderElement("div", rest, {
       state,
       attributes,
@@ -432,9 +429,6 @@ export function Root(props: OTPFieldRootProps) {
             field?.describedBy(),
           ].flatMap((item) => item?.split(/\s+/).filter(Boolean) ?? []);
           return ids.length ? [...new Set(ids)].join(" ") : undefined;
-        },
-        get children() {
-          return content();
         },
       },
     });

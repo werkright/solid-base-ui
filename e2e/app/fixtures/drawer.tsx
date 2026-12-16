@@ -56,6 +56,20 @@ export default function DrawerFixture() {
               </Drawer.Viewport>
             </Drawer.Portal>
           </Drawer.Root>
+          <Drawer.Root onOpenChange={(_, details) => setReason(details.reason)}>
+            <Drawer.SwipeArea id="swipe-area" class="swipe-area" />
+            <Drawer.VirtualKeyboardProvider>
+              <Drawer.Portal>
+                <Drawer.Backdrop id="sa-backdrop" class="dialog-backdrop" />
+                <Drawer.Viewport id="sa-viewport">
+                  <Drawer.Popup id="sa-popup" class="drawer-popup">
+                    <Drawer.Title>Swiped</Drawer.Title>
+                    <input id="sa-input" />
+                  </Drawer.Popup>
+                </Drawer.Viewport>
+              </Drawer.Portal>
+            </Drawer.VirtualKeyboardProvider>
+          </Drawer.Root>
         </Drawer.Indent>
       </Drawer.Provider>
     </>

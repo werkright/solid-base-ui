@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
 import { Dialog } from "../../../src/dialog";
+import { Menu } from "../../../src/menu";
 
 const handle = Dialog.createHandle<string>();
 
@@ -8,6 +9,11 @@ export default function DialogFixture() {
   const [controlled, setControlled] = createSignal(false);
   const [veto, setVeto] = createSignal(false);
   const [complete, setComplete] = createSignal("none");
+  const [picked, setPicked] = createSignal("none");
+  const [submits, setSubmits] = createSignal(0);
+  const [box, setBox] = createSignal<HTMLElement>();
+  const [quick, setQuick] = createSignal(false);
+  const [quickLog, setQuickLog] = createSignal<string[]>([]);
   return (
     <>
       <p id="reason">{reason()}</p>
@@ -65,7 +71,10 @@ export default function DialogFixture() {
         </Dialog.Portal>
       </Dialog.Root>
 
-      <Dialog.Root modal={false}>
+      <Dialog.Root
+        modal={false}
+        onOpenChange={(_, details) => setReason(details.reason)}
+      >
         <Dialog.Trigger id="nm-trigger">Non modal</Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Popup id="nm-popup" class="dialog-popup">
@@ -91,6 +100,83 @@ export default function DialogFixture() {
             </Dialog.Popup>
           </Dialog.Portal>
         )}
+      </Dialog.Root>
+      <p id="picked">{picked()}</p>
+      <p id="submits">{submits()}</p>
+      <p id="quick-log">{quickLog().join(",")}</p>
+
+      <form
+        id="form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setSubmits((count) => count + 1);
+        }}
+      >
+        <Dialog.Root>
+          <Dialog.Trigger id="form-trigger">Form dialog</Dialog.Trigger>
+          <Dialog.Portal id="form-portal">
+            <Dialog.Popup id="form-popup" class="dialog-popup">
+              <Dialog.Title>Edit</Dialog.Title>
+              <input id="form-name" name="name" value="Ada" />
+              <Menu.Root>
+                <Menu.Trigger id="menu-trigger">Actions</Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Positioner sideOffset={4} align="start">
+                    <Menu.Popup id="menu" class="popup">
+                      <Menu.Item
+                        id="menu-copy"
+                        onClick={() => setPicked("copy")}
+                      >
+                        Copy
+                      </Menu.Item>
+                      <Menu.Item onClick={() => setPicked("move")}>
+                        Move
+                      </Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.Root>
+              <button id="save" type="submit">
+                Save changes
+              </button>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </form>
+
+      <div id="container" ref={setBox} />
+      <Dialog.Root>
+        <Dialog.Trigger id="km-trigger">Kept mounted</Dialog.Trigger>
+        <Dialog.Portal id="km-portal" keepMounted container={box()}>
+          <Dialog.Popup id="km-popup" class="dialog-popup">
+            <Dialog.Title>Kept</Dialog.Title>
+            <Dialog.Close id="km-close">Close</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <Dialog.Root
+        open={quick()}
+        onOpenChange={(open) => setQuick(open)}
+        onOpenChangeComplete={(open) =>
+          setQuickLog((log) => [...log, String(open)])
+        }
+      >
+        <button
+          id="quick-toggle"
+          type="button"
+          onClick={() => {
+            setQuick(true);
+            requestAnimationFrame(() => setQuick(false));
+          }}
+        >
+          Open and close
+        </button>
+        <Dialog.Portal id="quick-portal">
+          <Dialog.Popup id="quick-popup" class="dialog-popup">
+            <Dialog.Title>Quick</Dialog.Title>
+          </Dialog.Popup>
+        </Dialog.Portal>
       </Dialog.Root>
       <div style={{ height: "200vh" }} />
     </>

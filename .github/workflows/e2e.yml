@@ -19,7 +19,7 @@ jobs:
       matrix:
         browser: [chromium, firefox, webkit]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
@@ -27,7 +27,7 @@ jobs:
       - run: bunx playwright install --with-deps ${{ matrix.browser }}
       - run: bun run e2e -- --project ${{ matrix.browser }}
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: traces-${{ matrix.browser }}
           path: test-results
@@ -42,7 +42,7 @@ jobs:
       matrix:
         safari: ["Safari", "Safari Technology Preview"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - if: matrix.safari == 'Safari Technology Preview'

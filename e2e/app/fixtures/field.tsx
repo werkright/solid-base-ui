@@ -1,5 +1,55 @@
-import { createSignal } from "solid-js";
+import { Portal } from "@solidjs/web";
+import { Show, createSignal, onSettled } from "solid-js";
 import { Field } from "../../../src/field";
+
+const validateLater = async (value: unknown) => {
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  return value === "bad" ? ["Bad value", "Try again"] : null;
+};
+
+// Non native labels inside a shadow root, for the control in the same root and in the document.
+function ShadowFields() {
+  let host: HTMLDivElement | undefined;
+  const [shadow, setShadow] = createSignal<ShadowRoot>();
+  onSettled(() => {
+    if (host) setShadow(host.attachShadow({ mode: "open" }));
+  });
+  return (
+    <>
+      <div id="shadow-host" ref={(element) => (host = element)} />
+      <Show when={shadow()}>
+        {(root) => (
+          <>
+            <Portal mount={root()}>
+              <Field.Root>
+                <Field.Label
+                  id="shadow-label"
+                  nativeLabel={false}
+                  render={(props) => <div {...props} />}
+                >
+                  Inside
+                </Field.Label>
+                <Field.Control id="shadow-control" />
+              </Field.Root>
+            </Portal>
+            <Field.Root>
+              <Portal mount={root()}>
+                <Field.Label
+                  id="shadow-outer-label"
+                  nativeLabel={false}
+                  render={(props) => <div {...props} />}
+                >
+                  Outside
+                </Field.Label>
+              </Portal>
+              <Field.Control id="light-control" />
+            </Field.Root>
+          </>
+        )}
+      </Show>
+    </>
+  );
+}
 
 export default function FieldFixture() {
   const [validated, setValidated] = createSignal(0);
@@ -7,7 +57,7 @@ export default function FieldFixture() {
     <>
       <Field.Root id="name-field" validationMode="onBlur">
         <Field.Label id="name-label">Name</Field.Label>
-        <Field.Control id="name" required minLength={3} />
+        <Field.Control id="name" required minlength={3} />
         <Field.Description id="name-description">
           Your full name
         </Field.Description>
@@ -36,10 +86,7 @@ export default function FieldFixture() {
       <Field.Root
         id="async-field"
         validationMode="onBlur"
-        validate={async (value) => {
-          await new Promise((resolve) => setTimeout(resolve, 50));
-          return value === "bad" ? ["Bad value", "Try again"] : null;
-        }}
+        validate={validateLater}
       >
         <Field.Label>Async</Field.Label>
         <Field.Control id="async" />
@@ -56,6 +103,7 @@ export default function FieldFixture() {
           Always shown
         </Field.Error>
       </Field.Root>
+      <ShadowFields />
     </>
   );
 }

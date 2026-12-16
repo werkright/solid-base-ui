@@ -1,4 +1,4 @@
-import type { JSX } from "@solidjs/web";
+import { isServer, Portal as SolidPortal, type JSX } from "@solidjs/web";
 import {
   createContext,
   createEffect,
@@ -80,9 +80,35 @@ async function animationsFinished(element: Element | undefined) {
  */
 export function createPopupStore(
   props: PopupRootProps,
-  options: { dismissible?: () => boolean } = {},
+  options: {
+    dismissible?: () => boolean;
+    /** Other triggers of this popup, a press on one switches the anchor instead of closing. */
+    isTrigger?: (target: Node) => boolean;
+  } = {},
 ) {
   const id = useId("popup");
+  // Popups are portaled away from their parent, so nesting is found through triggers: a popup
+  // whose trigger sits inside this positioner is a child, and presses inside it are not outside.
+  const treeNode: PopupTreeNode = {
+    contains: (target) => {
+      const own = positioner();
+      if (own?.contains(target) || trigger()?.contains(target)) return true;
+      if (options.isTrigger?.(target)) return true;
+      if (!own) return false;
+      for (const other of openPopups)
+        if (
+          other !== treeNode &&
+          other.anchoredIn(own) &&
+          other.contains(target)
+        )
+          return true;
+      return false;
+    },
+    anchoredIn: (element) => {
+      const anchor = trigger();
+      return Boolean(anchor && element.contains(anchor));
+    },
+  };
   const [open, setOpenValue] = createControllable<boolean, OpenChangeReason>({
     value: () => props.open,
     defaultValue: () => props.defaultOpen ?? false,
@@ -134,7 +160,10 @@ export function createPopupStore(
     }),
     ({ isOpen, element, source, content }) => {
       isOpenNow = isOpen;
-      if (!element || isOpen === wasOpen) return;
+      if (isOpen) openPopups.add(treeNode);
+      else openPopups.delete(treeNode);
+      // A portal that unmounted leaves its old element behind until the next one mounts.
+      if (!element || !element.isConnected || isOpen === wasOpen) return;
       wasOpen = isOpen;
       if (isOpen) {
         closing++;
@@ -176,7 +205,7 @@ export function createPopupStore(
   const onPointerDown = (event: PointerEvent) => {
     const target = event.target;
     if (!(target instanceof Node)) return;
-    if (positioner()?.contains(target) || trigger()?.contains(target)) return;
+    if (treeNode.contains(target)) return;
     setOpen(false, eventDetails("outside-press", event));
   };
 
@@ -306,7 +335,10 @@ export function createPopupStore(
     },
   );
 
-  onCleanup(() => closing++);
+  onCleanup(() => {
+    closing++;
+    openPopups.delete(treeNode);
+  });
 
   return {
     id,
@@ -327,6 +359,14 @@ export function createPopupStore(
     measure,
   };
 }
+
+export type PopupTreeNode = {
+  contains: (target: Node) => boolean;
+  anchoredIn: (element: Element) => boolean;
+};
+
+/** Every open popup, so a parent can tell that a press landed inside one of its children. */
+const openPopups = new Set<PopupTreeNode>();
 
 export const PopupStoreContext = createContext<PopupStore | null>(null);
 
@@ -477,12 +517,43 @@ export const popupState = (store: PopupStore): PopupState => ({
 });
 
 /** Base UI renders popups into a portal. The top layer makes that unnecessary, so it only passes children through. */
-export function Portal(props: {
+/** Where portaled popups mount when no `container` is given (a modal dialog sets itself). */
+export const PortalMountContext = createContext<Element | null>(null);
+
+export type PortalProps = {
   children?: JSX.Element;
+  /** An element, or a function returning one, to mount into instead of `document.body`. */
   container?: unknown;
   keepMounted?: boolean;
-}) {
-  return <>{props.children}</>;
+};
+
+/** Mounts popup content into the body like Base UI. Nothing is rendered on the server. */
+// Solid's event delegation loses a portal mounted inside another portal's content, and the top
+// layer already lifts nested popups, so only the outermost portal moves to the body.
+const InsidePortal = createContext(false);
+
+export function Portal(props: PortalProps) {
+  const inherited = useContext(PortalMountContext);
+  const nested = useContext(InsidePortal);
+  const mount = () => {
+    const given: unknown =
+      typeof props.container === "function"
+        ? props.container()
+        : props.container;
+    if (isServer) return undefined;
+    return given instanceof Element || given instanceof ShadowRoot
+      ? given
+      : inherited;
+  };
+  return (
+    <InsidePortal value={true}>
+      {nested ? (
+        props.children
+      ) : (
+        <SolidPortal mount={mount() ?? undefined}>{props.children}</SolidPortal>
+      )}
+    </InsidePortal>
+  );
 }
 
 export type BackdropProps = Omit<

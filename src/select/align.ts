@@ -88,3 +88,47 @@ export function alignWithTrigger(options: {
     restore();
   }
 }
+
+const maxHeightOf = (element: HTMLElement) => {
+  const value = getComputedStyle(element).maxHeight;
+  return value.endsWith("px")
+    ? Number.parseFloat(value) || Number.POSITIVE_INFINITY
+    : Number.POSITIVE_INFINITY;
+};
+
+/**
+ * Turns scrolling of an aligned popup into growth, like Base UI: a popup pinned to the top margin
+ * grows down while scrolled up, one reaching the bottom margin grows up while scrolled down.
+ * Returns true once it cannot grow any further.
+ */
+export function growAligned(
+  positioner: HTMLElement,
+  popup: HTMLElement,
+  scroller: HTMLElement,
+): boolean {
+  const viewportHeight = document.documentElement.clientHeight;
+  const box = positioner.getBoundingClientRect();
+  const limit = Math.min(maxHeightOf(popup), viewportHeight - 2 * MARGIN);
+  const room = limit - box.height;
+  if (room <= 1) return true;
+  const max = scroller.scrollHeight - scroller.clientHeight;
+  const style = positioner.style;
+  let grow = 0;
+  if (box.top <= MARGIN + 1 && box.bottom < viewportHeight - MARGIN - 1) {
+    grow = Math.min(max - scroller.scrollTop, room);
+    if (grow <= 0) return false;
+    style.height = `${box.height + grow}px`;
+    scroller.scrollTop = scroller.scrollHeight - scroller.clientHeight;
+  } else if (
+    box.bottom >= viewportHeight - MARGIN - 1 &&
+    box.top > MARGIN + 1
+  ) {
+    const scrolled = scroller.scrollTop;
+    grow = Math.min(scrolled, box.top - MARGIN, room);
+    if (grow <= 0) return false;
+    style.top = `${box.top - grow}px`;
+    style.height = `${box.height + grow}px`;
+    scroller.scrollTop = scrolled - grow;
+  } else return true;
+  return room - grow <= 1;
+}

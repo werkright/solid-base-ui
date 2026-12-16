@@ -152,4 +152,24 @@ test.describe("NumberField", () => {
     await page.locator("#submit").click();
     await expect(page.locator("#submitted")).toHaveText("2");
   });
+
+  test("iOS gets the decimal keyboard, or text when negatives are allowed", async ({
+    fixture,
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(Navigator.prototype, "platform", {
+        get: () => "iPhone",
+      }),
+    );
+    await fixture("number-field");
+    await expect(page.locator("#amount-input")).toHaveAttribute(
+      "inputmode",
+      "decimal",
+    );
+    await expect(page.locator("#wheel-input")).toHaveAttribute(
+      "inputmode",
+      "text",
+    );
+  });
 });

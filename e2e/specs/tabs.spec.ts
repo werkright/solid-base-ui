@@ -37,7 +37,9 @@ test.describe("Tabs", () => {
       indicator.evaluate((el) =>
         parseFloat(el.style.getPropertyValue("--active-tab-left")),
       );
-    const oneLeft = await one.evaluate((el) => el.offsetLeft);
+    const oneLeft = await one.evaluate((el) =>
+      el instanceof HTMLElement ? el.offsetLeft : 0,
+    );
     await expect.poll(left).toBeCloseTo(oneLeft, 0);
 
     await page.locator("#tab-two").click({ force: true });
@@ -58,7 +60,7 @@ test.describe("Tabs", () => {
     );
     const threeLeft = await page
       .locator("#tab-three")
-      .evaluate((el) => el.offsetLeft);
+      .evaluate((el) => (el instanceof HTMLElement ? el.offsetLeft : 0));
     await expect.poll(left).toBeCloseTo(threeLeft, 0);
     await expect(indicator).toHaveAttribute(
       "data-activation-direction",
@@ -155,5 +157,50 @@ test.describe("Tabs", () => {
     );
     await expect(page.locator("#panel-x")).toBeVisible();
     await expect(page.locator("#log")).toHaveText("fallback x initial");
+  });
+
+  test("renderBeforeHydration positions the indicator before hydration with the CSP nonce, state stays reactive", async ({
+    fixture,
+    browser,
+  }) => {
+    const context = await browser.newContext();
+    const raw = await context.newPage();
+    // Without any module script the page never hydrates, only the inline script runs.
+    await raw.route(/\.(tsx?|jsx?)(\?|$)|@vite|@id|node_modules/, (route) =>
+      route.abort(),
+    );
+    await raw.goto("/tabs");
+    const early = raw.locator("#prehydrated-indicator");
+    await expect(early).not.toHaveAttribute("hidden");
+    const tabWidth = await raw
+      .locator("#tab-q")
+      .evaluate((el) => (el instanceof HTMLElement ? el.offsetWidth : 0));
+    expect(
+      await early.evaluate((el) =>
+        parseFloat(el.style.getPropertyValue("--active-tab-width")),
+      ),
+    ).toBeCloseTo(tabWidth, 0);
+    await expect(
+      raw.locator("#prehydrated-indicator + script"),
+    ).toHaveAttribute("nonce", "tabs-nonce");
+    await context.close();
+
+    const page = await fixture("tabs");
+    const indicator = page.locator("#prehydrated-indicator");
+    await expect(indicator).toBeVisible();
+    const width = () =>
+      indicator.evaluate((el) =>
+        parseFloat(el.style.getPropertyValue("--state-width")),
+      );
+    await expect.poll(width).toBeCloseTo(tabWidth, 0);
+    await page.getByRole("tab", { name: "P", exact: true }).click();
+    const pWidth = await page
+      .getByRole("tab", { name: "P", exact: true })
+      .evaluate((el) => (el instanceof HTMLElement ? el.offsetWidth : 0));
+    await expect.poll(width).toBeCloseTo(pWidth, 0);
+    await expect(page.locator("#indicator")).not.toHaveAttribute(
+      "style",
+      /--state-width/,
+    );
   });
 });

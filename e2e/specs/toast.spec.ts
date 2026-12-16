@@ -145,4 +145,33 @@ test.describe("Toast", () => {
     expect(box.y + box.height).toBeLessThanOrEqual(anchorBox.y);
     await expect(page.locator(".arrow")).toHaveAttribute("aria-hidden", "true");
   });
+
+  test("anchored toast flips with collisionPadding, reports the side and clamps the arrow", async ({
+    fixture,
+  }) => {
+    const page = await fixture("toast");
+    await page.locator("#anchor").click();
+    const first = page.locator(".positioner").first();
+    await expect(first).toHaveAttribute("data-side", "top");
+    await expect(first.locator(".arrow")).toHaveAttribute("data-side", "top");
+    await expect(first.locator(".arrow")).not.toHaveAttribute(
+      "data-uncentered",
+    );
+    await page.locator("#anchor-edge").click();
+    const edge = page.locator(".positioner", { hasText: "Edge toast" });
+    // Room above the anchor is 100px, less than the toast plus 90px padding.
+    await expect(edge).toHaveAttribute("data-side", "bottom");
+    await expect(edge).toHaveAttribute("data-align", "center");
+    const anchorBox = (await page.locator("#anchor-edge").boundingBox())!;
+    const box = (await edge.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(anchorBox.y + anchorBox.height);
+    const arrow = edge.locator(".arrow");
+    await expect(arrow).toHaveAttribute("data-side", "bottom");
+    // The toast shifted right of the narrow anchor, the arrow keeps its padding from the edge.
+    await expect(arrow).toHaveAttribute("data-uncentered", "");
+    const arrowBox = (await arrow.boundingBox())!;
+    expect(arrowBox.x - box.x).toBeCloseTo(8, 0);
+    expect(arrowBox.y + arrowBox.height).toBeCloseTo(box.y, 0);
+    await expect(edge).not.toHaveAttribute("data-anchor-hidden");
+  });
 });

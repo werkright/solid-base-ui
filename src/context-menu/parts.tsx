@@ -61,7 +61,7 @@ export function Root(props: RootProps) {
     menu,
     openAt: (pointX, pointY, event, touch) => {
       const size = touch ? 10 : 0;
-      const [shiftX, shiftY] = menu.pointerShift.current();
+      const [shiftX, shiftY] = menu.pointerShift.current;
       const x = pointX + shiftX;
       const y = pointY + shiftY;
       // Beside the point, the box extends along the cross axis so the measured side stays unambiguous.
@@ -156,12 +156,14 @@ export function Trigger(props: TriggerProps) {
         event.preventDefault();
         event.stopPropagation();
         openAt(event.clientX, event.clientY, event, false);
+        menu.mouseUpActivates.current = { x: event.clientX, y: event.clientY };
         controller?.abort();
         controller = new AbortController();
         // Releasing a held right button outside the popup cancels the open, like native menus.
         document.addEventListener(
           "mouseup",
           (up) => {
+            menu.mouseUpActivates.current = null;
             if (!canRelease) return;
             canRelease = false;
             const target = up.target;
@@ -170,7 +172,7 @@ export function Trigger(props: TriggerProps) {
               menu.store.positioner()?.contains(target)
             )
               return;
-            menu.setOpen(false, eventDetails("outside-press", up));
+            menu.setOpen(false, eventDetails("cancel-open", up));
           },
           { once: true, signal: controller.signal },
         );

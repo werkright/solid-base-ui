@@ -1,4 +1,4 @@
-import type { JSX } from "@solidjs/web";
+import { isServer, type JSX } from "@solidjs/web";
 import {
   Show,
   createContext,
@@ -11,6 +11,7 @@ import {
   useContext,
 } from "solid-js";
 import { BUTTON_HANDLERS, buttonProps } from "../internals/button";
+import { PrehydrationScript } from "../internals/prehydration";
 import {
   renderElement,
   transitionAttributes,
@@ -440,6 +441,42 @@ export function Tab(props: TabProps) {
       return root.direction();
     },
   };
+  const tabProps = merge(button, roving?.props ?? {}, {
+    role: "tab",
+    ref: [(node: HTMLElement) => (element = node), roving?.props.ref],
+    get id() {
+      return id();
+    },
+    get "aria-selected"() {
+      return active() ? "true" : "false";
+    },
+    get "aria-controls"() {
+      const value = props.value;
+      return root.panels().find((panel) => Object.is(panel.value(), value))?.id;
+    },
+    onClick: (event: MouseEvent) => {
+      button.onClick(event);
+      activate(event);
+    },
+    onPointerDown: (event: PointerEvent) => {
+      button.onPointerDown(event);
+      if (active() || disabled()) return;
+      pressing = true;
+      mainButton = event.button === 0;
+      const end = () => {
+        pressing = false;
+        mainButton = false;
+        document.removeEventListener("pointerup", end);
+        document.removeEventListener("pointercancel", end);
+      };
+      document.addEventListener("pointerup", end);
+      document.addEventListener("pointercancel", end);
+    },
+    onFocus: (event: FocusEvent) => {
+      roving?.props.onFocus(event);
+      if (list?.activateOnFocus() && (!pressing || mainButton)) activate(event);
+    },
+  });
   return renderElement("button", rest, {
     state,
     attributes: {
@@ -448,44 +485,7 @@ export function Tab(props: TabProps) {
       "data-orientation": (s) => s.orientation,
       "data-activation-direction": (s) => s.tabActivationDirection,
     },
-    props: merge(button, roving?.props ?? {}, {
-      role: "tab",
-      ref: [(node: HTMLElement) => (element = node), roving?.props.ref],
-      get id() {
-        return id();
-      },
-      get "aria-selected"() {
-        return active() ? "true" : "false";
-      },
-      get "aria-controls"() {
-        const value = props.value;
-        return root.panels().find((panel) => Object.is(panel.value(), value))
-          ?.id;
-      },
-      onClick: (event: MouseEvent) => {
-        button.onClick(event);
-        activate(event);
-      },
-      onPointerDown: (event: PointerEvent) => {
-        button.onPointerDown(event);
-        if (active() || disabled()) return;
-        pressing = true;
-        mainButton = event.button === 0;
-        const end = () => {
-          pressing = false;
-          mainButton = false;
-          document.removeEventListener("pointerup", end);
-          document.removeEventListener("pointercancel", end);
-        };
-        document.addEventListener("pointerup", end);
-        document.addEventListener("pointercancel", end);
-      },
-      onFocus: (event: FocusEvent) => {
-        roving?.props.onFocus(event);
-        if (list?.activateOnFocus() && (!pressing || mainButton))
-          activate(event);
-      },
-    }),
+    props: tabProps,
   });
 }
 
@@ -625,26 +625,28 @@ const cssDimensions = (element: HTMLElement) => {
     : { width, height };
 };
 
+// Base UI's prehydration script: positions the server rendered indicator before hydration.
+const INDICATOR_SCRIPT = `(()=>{const i=document.currentScript.previousElementSibling;const l=i&&i.closest('[role="tablist"]');const t=l&&l.querySelector("[data-active]");if(!t)return;const c=getComputedStyle(t);if(c.transform!=="none"||c.translate!=="none"||c.rotate!=="none"||c.scale!=="none")return;const off=(e)=>{let x=0,y=0;for(let n=e;n;n=n.offsetParent){x+=n.offsetLeft;y+=n.offsetTop;const p=n.offsetParent;if(p){x+=p.clientLeft;y+=p.clientTop}}return{x,y}};const run=()=>{const s=getComputedStyle(t);let w=parseFloat(s.width)||0,h=parseFloat(s.height)||0;if(Math.round(w)!==t.offsetWidth||Math.round(h)!==t.offsetHeight){w=t.offsetWidth;h=t.offsetHeight}const a=off(t),b=off(l);let x=a.x-b.x-l.clientLeft,y=a.y-b.y-l.clientTop;for(let p=t.parentElement;p&&p!==l;p=p.parentElement){x-=p.scrollLeft;y-=p.scrollTop}x=Math.min(x,l.scrollWidth-w);y=Math.min(y,l.scrollHeight-h);const v={left:x,right:l.scrollWidth-x-w,top:y,bottom:l.scrollHeight-y-h,width:w,height:h};for(const k in v)i.style.setProperty("--active-tab-"+k,v[k]+"px");if(w>0&&h>0){i.removeAttribute("hidden");return true}return false};if(run())return;const o=new ResizeObserver(()=>{if(!i.isConnected||!i.hasAttribute("hidden")||!t.hasAttribute("data-active")||run()){o.disconnect();clearTimeout(z)}});o.observe(t);const z=setTimeout(()=>o.disconnect(),1e4)})()`;
+
+type Measured = { position: Tab.Position; size: Tab.Size } | null;
+
 export function Indicator(props: IndicatorProps) {
   const root = useRoot("Indicator");
   const list = useContext(ListContext);
   const rest = omit(props, "renderBeforeHydration");
-  let element: HTMLElement | undefined;
-  let position: Tab.Position | null = null;
-  let size: Tab.Size | null = null;
-  // Writes the CSS variables straight to the node, a signal here would lag the selection a frame.
-  let value: TabValue;
-  let listElement: HTMLElement | undefined;
-  const measure = () => {
-    const node = element;
-    if (!node || !listElement || value == null) return;
-    const tab = root.tabElement(value);
-    if (!tab) {
-      position = size = null;
-      node.hidden = true;
-      return;
-    }
-    const { width, height } = cssDimensions(tab);
+  // Measured while rendering like Base UI, list and tab resizes measure again.
+  const [resized, setResized] = createSignal(0);
+  onSettled(() => list?.onResize(() => setResized((count) => count + 1)));
+  const measured = createMemo((): Measured => {
+    resized();
+    const value = root.value();
+    root.tabs();
+    const listElement = list?.element();
+    const tab = value == null ? undefined : root.tabElement(value);
+    if (isServer || !listElement || !tab) return null;
+    const size = cssDimensions(tab);
+    const width = size.width;
+    const height = size.height;
     const listSize = cssDimensions(listElement);
     const tabRect = tab.getBoundingClientRect();
     const listRect = listElement.getBoundingClientRect();
@@ -658,24 +660,16 @@ export function Indicator(props: IndicatorProps) {
       (tabRect.top - listRect.top) / scaleY +
       listElement.scrollTop -
       listElement.clientTop;
-    const right = listElement.scrollWidth - left - width;
-    const bottom = listElement.scrollHeight - top - height;
-    position = { left, right, top, bottom };
-    size = { width, height };
-    const vars = { left, right, top, bottom, width, height };
-    for (const [name, px] of Object.entries(vars))
-      node.style.setProperty(`--active-tab-${name}`, `${px}px`);
-    node.hidden = !(width > 0 && height > 0);
-  };
-  createEffect(
-    () => ({ value: root.value(), tabs: root.tabs(), list: list?.element() }),
-    (current) => {
-      value = current.value;
-      listElement = current.list;
-      measure();
-    },
-  );
-  onSettled(() => list?.onResize(measure));
+    return {
+      position: {
+        left,
+        top,
+        right: listElement.scrollWidth - left - width,
+        bottom: listElement.scrollHeight - top - height,
+      },
+      size: { width, height },
+    };
+  });
   const state: IndicatorState = {
     get orientation() {
       return root.orientation();
@@ -684,10 +678,10 @@ export function Indicator(props: IndicatorProps) {
       return root.direction();
     },
     get activeTabPosition() {
-      return position;
+      return measured()?.position ?? null;
     },
     get activeTabSize() {
-      return size;
+      return measured()?.size ?? null;
     },
   };
   return (
@@ -698,13 +692,26 @@ export function Indicator(props: IndicatorProps) {
         props: {
           role: "presentation",
           // Hidden until measured, the browser cannot place it before layout.
-          hidden: true,
-          ref: (node: HTMLElement) => {
-            element = node;
-            node.hidden = true;
+          get hidden() {
+            const size = measured()?.size;
+            return !(size && size.width > 0 && size.height > 0);
+          },
+          get style(): JSX.CSSProperties {
+            const current = measured();
+            if (!current) return {};
+            const vars = { ...current.position, ...current.size };
+            return Object.fromEntries(
+              Object.entries(vars).map(([name, px]) => [
+                `--active-tab-${name}`,
+                `${px}px`,
+              ]),
+            );
           },
         },
       })}
+      <Show when={props.renderBeforeHydration}>
+        <PrehydrationScript script={isServer ? INDICATOR_SCRIPT : ""} />
+      </Show>
     </Show>
   );
 }

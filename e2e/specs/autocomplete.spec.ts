@@ -2,12 +2,16 @@ import { expect, test } from "./fixture";
 
 type Page = import("@playwright/test").Page;
 
+// Closed popups unmount, so a missing popup counts as closed.
 const isOpen = (page: Page, popup: string) =>
-  page
-    .locator(popup)
-    .evaluate(
-      (el) => el.closest("[popover]")?.matches(":popover-open") ?? false,
-    );
+  page.evaluate(
+    (selector) =>
+      document
+        .querySelector(selector)
+        ?.closest("[popover]")
+        ?.matches(":popover-open") ?? false,
+    popup,
+  );
 
 test.describe("Autocomplete", () => {
   test("does not open on click, opens on typing and filters", async ({

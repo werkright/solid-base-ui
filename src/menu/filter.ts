@@ -39,6 +39,7 @@ export function createVisibility() {
   const [entries, setEntries] = createSignal<Entry[]>([], {
     ownedWrite: true,
   });
+  const any = createMemo(() => entries().some((entry) => entry.visible()));
   return {
     entries,
     register(visible: Accessor<boolean>, node?: Entry["node"]) {
@@ -46,7 +47,7 @@ export function createVisibility() {
       setEntries((list) => [...list, entry]);
       return () => setEntries((list) => list.filter((item) => item !== entry));
     },
-    any: createMemo(() => entries().some((entry) => entry.visible())),
+    any,
   };
 }
 
@@ -80,7 +81,7 @@ export function createFilterState(options: FilterOptions) {
       return pick.item;
     const auto = options.autoHighlight ?? false;
     if (auto !== "always" && !(auto && trimmed)) return undefined;
-    return visible.sort((a, b) =>
+    return visible.toSorted((a, b) =>
       a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
     )[0];
   });

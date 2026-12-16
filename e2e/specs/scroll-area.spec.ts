@@ -116,4 +116,29 @@ test.describe("ScrollArea", () => {
       "data-has-overflow-y",
     );
   });
+
+  test("a changed overflowEdgeThreshold updates the edges without scrolling, programmatic scrolls are not marked scrolling", async ({
+    fixture,
+  }) => {
+    const page = await fixture("scroll-area");
+    const root = page.locator("#both");
+    await expect(root).toHaveAttribute("data-overflow-y-end", "");
+    await page.locator("#threshold").click();
+    await expect(root).not.toHaveAttribute("data-overflow-y-end");
+    await expect(root).not.toHaveAttribute("data-overflow-y-start");
+    await page.locator("#viewport").evaluate((el) => (el.scrollTop = 200));
+    await expect(root).toHaveAttribute("data-overflow-y-start", "");
+    await expect(root).not.toHaveAttribute("data-scrolling");
+    await page.waitForTimeout(200);
+    await page.locator("#viewport").hover();
+    await page.mouse.wheel(0, 100);
+    await expect(root).toHaveAttribute("data-scrolling", "");
+    await expect(root).not.toHaveAttribute("data-scrolling");
+    await page.waitForTimeout(300);
+    await page.locator("#viewport").evaluate((el) => (el.scrollTop = 0));
+    await expect(root).not.toHaveAttribute("data-overflow-y-start");
+    expect(await root.evaluate((el) => el.hasAttribute("data-scrolling"))).toBe(
+      false,
+    );
+  });
 });
