@@ -25,7 +25,7 @@ test.describe("Popup handles, nesting and extras", () => {
     const widthA = (await box(page, "#pop")).width;
     await page.locator("#pop-b").click();
     await expect(page.locator("[data-current] #pop-title")).toHaveText(
-      "Beta, a much longer title",
+      "Beta, a much longer title that widens the popup",
     );
     await expect(page.locator("#pop")).toHaveAttribute(
       "data-instant",
@@ -63,7 +63,7 @@ test.describe("Popup handles, nesting and extras", () => {
       "popover:true:imperative-action",
     );
     await expect(page.locator("[data-current] #pop-title")).toHaveText(
-      "Beta, a much longer title",
+      "Beta, a much longer title that widens the popup",
     );
   });
 
@@ -74,6 +74,11 @@ test.describe("Popup handles, nesting and extras", () => {
     await page.locator("#modal-trigger").click();
     await expect.poll(() => shown(page, "#modal")).toBe(true);
     await expect(page.locator("main")).toHaveAttribute("aria-hidden", "true");
+    // Outside elements get no hover while it is open, like Base UI's internal backdrop.
+    const outside = await box(page, "#tip-a");
+    await page.mouse.move(outside.x + 5, outside.y + 5);
+    await page.waitForTimeout(100);
+    expect(await shown(page, "#tip")).toBe(false);
     await page.locator("#nested-tip-trigger").hover();
     await expect.poll(() => shown(page, "#nested-tip")).toBe(true);
     await page.locator("#nested-tip").click();

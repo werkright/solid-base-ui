@@ -145,7 +145,13 @@ export default function ToastFixture() {
         <button
           id="anchor-edge"
           type="button"
-          style={{ position: "fixed", top: "100px", left: "0" }}
+          style={{
+            position: "fixed",
+            top: "100px",
+            left: "0",
+            width: "12px",
+            padding: "0",
+          }}
           onClick={(event) =>
             anchoredManager.add({
               title: "Edge toast with a long title",

@@ -31,7 +31,7 @@ export default function PopupExtrasFixture() {
         <Popover.Trigger
           id="pop-b"
           handle={popoverHandle}
-          payload={{ title: "Beta, a much longer title" }}
+          payload={{ title: "Beta, a much longer title that widens the popup" }}
         >
           Pop B
         </Popover.Trigger>

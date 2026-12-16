@@ -6,6 +6,7 @@ import {
   merge,
   omit,
   onSettled,
+  Show,
   useContext,
 } from "solid-js";
 import {
@@ -398,16 +399,44 @@ export type PositionerProps = AnchoredPositionerProps;
 
 export function Positioner(props: PositionerProps) {
   const popover = usePopover("Positioner");
-  return renderPositioner(popover.popup, props, "bottom", {
-    onPointerEnter: (event: PointerEvent) => {
-      if (popover.openOnHover())
-        popover.hover.current?.floating.onPointerEnter(event);
-    },
-    onPointerLeave: (event: PointerEvent) => {
-      if (popover.openOnHover())
-        popover.hover.current?.floating.onPointerLeave(event);
-    },
-  });
+  const popup = popover.popup;
+  // Like Base UI's internal backdrop, outside elements get no hover or press while a modal popover is open.
+  const blocking = () =>
+    popup.store.open() &&
+    popover.modal() === true &&
+    popup.reason() !== "trigger-hover";
+  const cutout = () => {
+    const trigger = popup.store.trigger();
+    if (!trigger) return undefined;
+    const r = trigger.getBoundingClientRect();
+    return `polygon(0% 0%,100% 0%,100% 100%,0% 100%,0% 0%,${r.left}px ${r.top}px,${r.left}px ${r.bottom}px,${r.right}px ${r.bottom}px,${r.right}px ${r.top}px,${r.left}px ${r.top}px)`;
+  };
+  return (
+    <>
+      <Show when={blocking()}>
+        <div
+          role="presentation"
+          style={{
+            position: "fixed",
+            inset: "0",
+            "user-select": "none",
+            "-webkit-user-select": "none",
+            "clip-path": cutout(),
+          }}
+        />
+      </Show>
+      {renderPositioner(popup, props, "bottom", {
+        onPointerEnter: (event: PointerEvent) => {
+          if (popover.openOnHover())
+            popover.hover.current?.floating.onPointerEnter(event);
+        },
+        onPointerLeave: (event: PointerEvent) => {
+          if (popover.openOnHover())
+            popover.hover.current?.floating.onPointerLeave(event);
+        },
+      })}
+    </>
+  );
 }
 
 export namespace Positioner {

@@ -14,6 +14,16 @@ export function clearAlignment(positioner: HTMLElement, popup: HTMLElement) {
 }
 
 function unsetTransforms(element: HTMLElement) {
+  // WebKit lets a running animation override the important inline values, so delay it out of effect.
+  const timings = element
+    .getAnimations()
+    .flatMap((animation) =>
+      animation.effect
+        ? [[animation.effect, animation.effect.getTiming()] as const]
+        : [],
+    );
+  for (const [effect] of timings)
+    effect.updateTiming({ delay: 1e9, fill: "none" });
   const saved = ["transform", "scale", "translate"].map(
     (key) => [key, element.style.getPropertyValue(key)] as const,
   );
@@ -24,6 +34,8 @@ function unsetTransforms(element: HTMLElement) {
     for (const [key, value] of saved)
       if (value) element.style.setProperty(key, value);
       else element.style.removeProperty(key);
+    for (const [effect, timing] of timings)
+      effect.updateTiming({ delay: timing.delay, fill: timing.fill });
   };
 }
 
@@ -66,8 +78,9 @@ export function alignWithTrigger(options: {
       textCenter = text.top - box.top + text.height / 2;
       idealTop = value.top + value.height / 2 - textCenter;
     }
-    const top = Math.max(idealTop, MARGIN);
-    const scroll = top - idealTop;
+    // WebKit only scrolls to whole pixels, so the scroll is rounded and the top takes the fraction.
+    const scroll = Math.max(0, Math.ceil(MARGIN - idealTop));
+    const top = idealTop + scroll;
     const height = Math.min(viewportHeight - MARGIN - top, box.height - scroll);
     if (height + 1 < Math.min(MIN_HEIGHT, box.height)) return false;
     style.left = `${clamp(left, PADDING, viewportWidth - PADDING - box.width)}px`;
