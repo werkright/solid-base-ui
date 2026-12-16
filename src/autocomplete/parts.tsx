@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, merge } from "solid-js";
 import { getFilter, stringifyAsLabel } from "../internals/filter";
-import { renderRoot } from "../combobox/parts";
+import { renderRoot } from "../combobox/store";
 import {
   createCombobox,
   useCombobox,

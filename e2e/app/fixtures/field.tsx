@@ -53,6 +53,7 @@ function ShadowFields() {
 
 export default function FieldFixture() {
   const [validated, setValidated] = createSignal(0);
+  const [bio, setBio] = createSignal("");
   return (
     <>
       <Field.Root id="name-field" validationMode="onBlur">
@@ -103,6 +104,18 @@ export default function FieldFixture() {
           Always shown
         </Field.Error>
       </Field.Root>
+      <Field.Root id="bio-field" validationMode="onChange">
+        <Field.Label>Bio</Field.Label>
+        <Field.Control
+          id="bio"
+          required
+          minlength={5}
+          render={(props) => <textarea {...props} />}
+          onValueChange={(value) => setBio(value)}
+        />
+        <Field.Error id="bio-error" />
+      </Field.Root>
+      <p id="bio-value">{bio()}</p>
       <ShadowFields />
     </>
   );

@@ -38,6 +38,7 @@ import Tooltip from "./tooltip";
 import PreviewCard from "./preview-card";
 import NavigationMenu from "./navigation-menu";
 import PopupExtras from "./popup-extras";
+import PopupParity from "./popup-parity";
 import NavigationMenuNested from "./navigation-menu-nested";
 
 export const fixtures: Record<string, Component> = {
@@ -80,5 +81,6 @@ export const fixtures: Record<string, Component> = {
   "preview-card": PreviewCard,
   "navigation-menu": NavigationMenu,
   "popup-extras": PopupExtras,
+  "popup-parity": PopupParity,
   "navigation-menu-nested": NavigationMenuNested,
 };

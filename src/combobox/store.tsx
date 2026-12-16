@@ -5,6 +5,7 @@ import {
   createMemo,
   createSignal,
   flush,
+  For,
   onSettled,
   useContext,
 } from "solid-js";
@@ -22,6 +23,8 @@ import {
   type Closing,
   type FocusTarget,
   type InteractionType,
+  VISUALLY_HIDDEN,
+  VISUALLY_HIDDEN_INPUT,
 } from "../internals/listbox";
 import { createPopupStore, type OpenChangeReason } from "../internals/popup";
 import type { TransitionStatus } from "../internals/render";
@@ -1023,4 +1026,88 @@ export function useCombobox(part: string): Combobox {
       `Base UI: <Combobox.${part}> must be placed within <Combobox.Root>.`,
     );
   return combobox;
+}
+
+/** Provides the context and renders the form inputs. Shared with Autocomplete.Root. */
+export function renderRoot(combobox: Combobox) {
+  const ownsFormValue = () =>
+    combobox.mode() === "none" &&
+    (combobox.inline() || !combobox.insidePopup());
+  const hiddenName = () =>
+    combobox.multiple() || ownsFormValue() ? undefined : combobox.name();
+  const serialized = () => {
+    const value = combobox.fieldValue();
+    return Array.isArray(value) ? "" : combobox.stringifyValue(value);
+  };
+  const onAutofill = (event: Event) => {
+    const target = event.currentTarget;
+    if (
+      !(target instanceof HTMLInputElement) ||
+      combobox.disabled() ||
+      combobox.readOnly() ||
+      combobox.multiple()
+    )
+      return;
+    const next = target.value;
+    const details = changeDetails("none", event);
+    if (combobox.mode() === "none") {
+      combobox.setInputValue(next, details);
+      return;
+    }
+    const lower = next.toLowerCase();
+    const match = combobox
+      .options()
+      .find(
+        (element) =>
+          combobox.stringifyValue(combobox.valueOf(element)).toLowerCase() ===
+            lower ||
+          combobox.label(combobox.valueOf(element)).toLowerCase() === lower ||
+          element.textContent?.trim().toLowerCase() === lower,
+      );
+    if (match) combobox.setSelectedValue(combobox.valueOf(match), details);
+  };
+  return (
+    <ComboboxContext value={combobox}>
+      {combobox.props.children}
+      <input
+        ref={combobox.setHiddenInput}
+        id={hiddenName() == null ? `${combobox.id()}-hidden-input` : undefined}
+        form={combobox.props.form}
+        name={hiddenName()}
+        autocomplete={combobox.props.formAutoComplete}
+        disabled={combobox.disabled()}
+        required={
+          (combobox.props.required ?? false) &&
+          !(combobox.multiple() && combobox.selectedArray().length > 0)
+        }
+        readonly={combobox.readOnly()}
+        value={serialized()}
+        style={hiddenName() ? VISUALLY_HIDDEN_INPUT : VISUALLY_HIDDEN}
+        tabindex={-1}
+        aria-hidden="true"
+        onFocus={() =>
+          (combobox.insidePopup()
+            ? combobox.els.trigger
+            : (combobox.els.input ?? combobox.els.trigger)
+          )?.focus()
+        }
+        onInput={onAutofill}
+      />
+      <For
+        each={
+          combobox.multiple() && combobox.name() ? combobox.selectedArray() : []
+        }
+      >
+        {(value) => (
+          <input
+            type="hidden"
+            form={combobox.props.form}
+            name={combobox.name()}
+            value={combobox.stringifyValue(value)}
+            disabled={combobox.disabled()}
+          />
+        )}
+      </For>
+    </ComboboxContext>
+  );
 }

@@ -60,9 +60,7 @@ export namespace Root {
   export type ChangeEventDetails = DialogChangeDetails<ChangeEventReason>;
 }
 
-export class AlertDialogHandle<
-  Payload = unknown,
-> extends DialogHandle<Payload> {
+class AlertDialogHandle<Payload = unknown> extends DialogHandle<Payload> {
   declare private readonly alertDialogBrand: never;
 }
 

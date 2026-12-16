@@ -23,6 +23,8 @@ import {
 } from "../internals/field";
 import {
   Portal as PopupPortal,
+  type PortalProps as CorePortalProps,
+  type PortalState,
   createPopupStore,
   positionerStyle,
   renderBackdrop,
@@ -958,6 +960,7 @@ export function Trigger(props: TriggerProps) {
       "data-readonly": (s: TriggerState) => s.readOnly,
       "data-popup-side": (s: TriggerState) => s.popupSide ?? undefined,
       "data-placeholder": (s: TriggerState) => s.placeholder,
+      "data-required": () => ctx.required(),
     },
     props: triggerProps,
   });
@@ -1046,23 +1049,20 @@ export namespace Icon {
 
 // Portal, Backdrop
 
-export type PortalProps = {
-  children?: JSX.Element;
-  container?: unknown;
-  keepMounted?: boolean;
-};
+export type PortalProps = Omit<CorePortalProps, "keepMounted">;
 
 export function Portal(props: PortalProps) {
   const ctx = useSelect("Portal");
   return (
-    <Show when={ctx.store.mounted() || ctx.forceMount() || props.keepMounted}>
-      <PopupPortal container={props.container}>{props.children}</PopupPortal>
+    <Show when={ctx.store.mounted() || ctx.forceMount()}>
+      <PopupPortal {...props} />
     </Show>
   );
 }
 
 export namespace Portal {
   export type Props = PortalProps;
+  export type State = PortalState;
 }
 
 export type BackdropState = {
@@ -1131,6 +1131,13 @@ export function Positioner(props: PositionerProps) {
     "disableAnchorTracking",
   );
   createEffect(
+    () => props.arrowPadding ?? 5,
+    (padding) => {
+      store.arrowPadding.current = padding;
+    },
+  );
+
+  createEffect(
     () => props.alignItemWithTrigger ?? true,
     (preference) => {
       ctx.setAlignPreference(preference);
@@ -1197,11 +1204,14 @@ export function Positioner(props: PositionerProps) {
     get align() {
       return store.align();
     },
-    anchorHidden: false,
+    get anchorHidden() {
+      return store.anchorHidden();
+    },
   };
   const positioner = renderElement("div", rest, {
     state,
     attributes: {
+      "data-anchor-hidden": (s) => s.anchorHidden,
       ...openAttributes<PositionerState>(),
       "data-side": (s) => s.side,
       "data-align": (s) => s.align,
@@ -1889,13 +1899,16 @@ export function Arrow(props: ArrowProps) {
     get align() {
       return store.align();
     },
-    uncentered: false,
+    get uncentered() {
+      return store.arrowUncentered();
+    },
   };
   return (
     <Show when={!ctx.aligned()}>
       {renderElement("div", props, {
         state,
         attributes: {
+          "data-uncentered": (s) => s.uncentered,
           ...openAttributes<ArrowState>(),
           "data-side": (s) => s.side,
           "data-align": (s) => s.align,

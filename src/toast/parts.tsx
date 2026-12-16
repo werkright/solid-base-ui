@@ -16,6 +16,9 @@ import { BUTTON_HANDLERS, buttonProps } from "../internals/button";
 import { visuallyHidden } from "../internals/number";
 import {
   Portal as PopupPortal,
+  isClipped,
+  type PortalProps,
+  type PortalState,
   positionerStyle,
   type Align,
   type PositionerOptions,
@@ -137,23 +140,16 @@ export function useToastManager<
 
 // Portal
 
-export type ToastPortalProps = Div &
-  BaseProps<Record<string, never>> & {
-    container?: HTMLElement | ShadowRoot | null;
-  };
+export type ToastPortalProps = Omit<PortalProps, "keepMounted">;
 
 /** Renders the viewport into `document.body`, on the client only like Base UI's portals. */
 export function Portal(props: ToastPortalProps) {
-  return (
-    <PopupPortal container={props.container}>
-      {renderElement("div", omit(props, "container"), { state: {} })}
-    </PopupPortal>
-  );
+  return <PopupPortal {...props} />;
 }
 
 export namespace Portal {
   export type Props = ToastPortalProps;
-  export type State = Record<string, never>;
+  export type State = PortalState;
 }
 
 // Viewport
@@ -1071,6 +1067,10 @@ export type ToastPositionerProps = Div &
   PositionerOptions & {
     toast: StoreToast<object>;
     anchor?: Element | null;
+    /** Accepted like Base UI, CSS anchor positioning always collides with the viewport. */
+    collisionBoundary?: unknown;
+    /** Accepted like Base UI, the browser keeps tracking the anchor. */
+    disableAnchorTracking?: boolean;
     /** Space kept between the toast and the viewport edge before it flips. @default 5 */
     collisionPadding?: number;
     /** Space kept between the arrow and the toast's edges. @default 5 */
@@ -1113,6 +1113,8 @@ export function Positioner(props: ToastPositionerProps) {
     "collisionPadding",
     "arrowPadding",
     "sticky",
+    "collisionBoundary",
+    "disableAnchorTracking",
   );
   const options = () => props.toast.positionerProps ?? {};
   const requestedSide = () => props.side ?? options().side ?? "top";
@@ -1165,11 +1167,31 @@ export function Positioner(props: ToastPositionerProps) {
         : wantedAlign === "end" && atStart && !atEnd
           ? "start"
           : wantedAlign;
-    const anchorHidden =
-      a.bottom <= 0 ||
-      a.right <= 0 ||
-      a.top >= innerHeight ||
-      a.left >= innerWidth;
+    const anchorHidden = isClipped(source, a);
+    const style = node.style;
+    style.setProperty("--anchor-width", `${a.width}px`);
+    style.setProperty("--anchor-height", `${a.height}px`);
+    style.setProperty(
+      "--available-width",
+      `${physical === "right" ? innerWidth - a.right : physical === "left" ? a.left : innerWidth}px`,
+    );
+    style.setProperty(
+      "--available-height",
+      `${physical === "bottom" ? innerHeight - a.bottom : physical === "top" ? a.top : innerHeight}px`,
+    );
+    const originX =
+      physical === "left"
+        ? p.width
+        : physical === "right"
+          ? 0
+          : a.left + a.width / 2 - p.left;
+    const originY =
+      physical === "top"
+        ? p.height
+        : physical === "bottom"
+          ? 0
+          : a.top + a.height / 2 - p.top;
+    style.setProperty("--transform-origin", `${originX}px ${originY}px`);
     const arrowElement = arrow();
     let arrowStyle: JSX.CSSProperties = {};
     let uncentered = false;

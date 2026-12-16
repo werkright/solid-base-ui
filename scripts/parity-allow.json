@@ -1,0 +1,26 @@
+{
+  "$comment": "Intentional differences from Base UI that bun scripts/parity.ts accepts as missing. Each entry names module, part, kind (module, part, type, prop, state, callback, data-attribute, css-variable) and name, with * as a wildcard, plus the reason. Add an entry only for a deliberate difference, never to silence a gap.",
+  "entries": [
+    {
+      "module": "dialog",
+      "part": "Portal",
+      "kind": "prop",
+      "name": "render",
+      "reason": "The portal element is the native <dialog> that showModal() puts in the top layer, so it cannot be replaced by another element."
+    },
+    {
+      "module": "alert-dialog",
+      "part": "Portal",
+      "kind": "prop",
+      "name": "render",
+      "reason": "Shares the dialog portal, which must stay the native <dialog> element for showModal()."
+    },
+    {
+      "module": "drawer",
+      "part": "Portal",
+      "kind": "prop",
+      "name": "render",
+      "reason": "Shares the dialog portal, which must stay the native <dialog> element for showModal()."
+    }
+  ]
+}

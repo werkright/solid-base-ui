@@ -15,13 +15,11 @@ import {
 import { BUTTON_HANDLERS, buttonProps } from "../internals/button";
 import type { FieldState } from "../internals/field";
 import { stringifyAsLabel } from "../internals/filter";
-import {
-  VISUALLY_HIDDEN,
-  VISUALLY_HIDDEN_INPUT,
-  type FocusTarget,
-} from "../internals/listbox";
+import { VISUALLY_HIDDEN_INPUT, type FocusTarget } from "../internals/listbox";
 import {
   Portal as PopupPortal,
+  type PortalProps as CorePortalProps,
+  type PortalState,
   popupAttributes,
   popupState,
   positionerAttributes,
@@ -45,9 +43,9 @@ import { useDirection } from "../direction-provider/parts";
 import { useId } from "../internals/state";
 import { createTransitionStatus } from "../internals/transition";
 import {
-  ComboboxContext,
   changeDetails,
   createCombobox,
+  renderRoot,
   flatten,
   useCombobox,
   type Actions as ComboboxActions,
@@ -55,7 +53,6 @@ import {
   type ChangeEventDetails as ComboboxChangeEventDetails,
   type ChangeEventReason as ComboboxChangeEventReason,
   type Combobox,
-  type Group as ItemGroup,
   type HighlightEventDetails as ComboboxHighlightEventDetails,
   type HighlightEventReason as ComboboxHighlightEventReason,
   type ItemCollection,
@@ -126,6 +123,8 @@ export type RootProps<
   | "isItemEqualToValue"
   | "onItemHighlighted"
   | "filter"
+  | "keepHighlight"
+  | "submitOnItemClick"
 > & {
   /** Whether multiple items can be selected. */
   multiple?: Multiple;
@@ -189,90 +188,6 @@ export namespace Root {
   export type OpenChangeEventDetails = ComboboxOpenChangeEventDetails;
   export type HighlightEventReason = ComboboxHighlightEventReason;
   export type HighlightEventDetails = ComboboxHighlightEventDetails;
-}
-
-/** Provides the context and renders the form inputs. Shared with Autocomplete.Root. */
-export function renderRoot(combobox: Combobox) {
-  const ownsFormValue = () =>
-    combobox.mode() === "none" &&
-    (combobox.inline() || !combobox.insidePopup());
-  const hiddenName = () =>
-    combobox.multiple() || ownsFormValue() ? undefined : combobox.name();
-  const serialized = () => {
-    const value = combobox.fieldValue();
-    return Array.isArray(value) ? "" : combobox.stringifyValue(value);
-  };
-  const onAutofill = (event: Event) => {
-    const target = event.currentTarget;
-    if (
-      !(target instanceof HTMLInputElement) ||
-      combobox.disabled() ||
-      combobox.readOnly() ||
-      combobox.multiple()
-    )
-      return;
-    const next = target.value;
-    const details = changeDetails("none", event);
-    if (combobox.mode() === "none") {
-      combobox.setInputValue(next, details);
-      return;
-    }
-    const lower = next.toLowerCase();
-    const match = combobox
-      .options()
-      .find(
-        (element) =>
-          combobox.stringifyValue(combobox.valueOf(element)).toLowerCase() ===
-            lower ||
-          combobox.label(combobox.valueOf(element)).toLowerCase() === lower ||
-          element.textContent?.trim().toLowerCase() === lower,
-      );
-    if (match) combobox.setSelectedValue(combobox.valueOf(match), details);
-  };
-  return (
-    <ComboboxContext value={combobox}>
-      {combobox.props.children}
-      <input
-        ref={combobox.setHiddenInput}
-        id={hiddenName() == null ? `${combobox.id()}-hidden-input` : undefined}
-        form={combobox.props.form}
-        name={hiddenName()}
-        autocomplete={combobox.props.formAutoComplete}
-        disabled={combobox.disabled()}
-        required={
-          (combobox.props.required ?? false) &&
-          !(combobox.multiple() && combobox.selectedArray().length > 0)
-        }
-        readonly={combobox.readOnly()}
-        value={serialized()}
-        style={hiddenName() ? VISUALLY_HIDDEN_INPUT : VISUALLY_HIDDEN}
-        tabindex={-1}
-        aria-hidden="true"
-        onFocus={() =>
-          (combobox.insidePopup()
-            ? combobox.els.trigger
-            : (combobox.els.input ?? combobox.els.trigger)
-          )?.focus()
-        }
-        onInput={onAutofill}
-      />
-      <For
-        each={
-          combobox.multiple() && combobox.name() ? combobox.selectedArray() : []
-        }
-      >
-        {(value) => (
-          <input
-            type="hidden"
-            form={combobox.props.form}
-            name={combobox.name()}
-            value={combobox.stringifyValue(value)}
-            disabled={combobox.disabled()}
-          />
-        )}
-      </For>
-    </ComboboxContext>
-  );
 }
 
 // Shared trigger like state of Input, Trigger and InputGroup
@@ -631,7 +546,10 @@ export function Input(props: InputProps) {
   };
   const element = renderElement("input", rest, {
     state,
-    attributes: controlAttributes,
+    attributes: (s) => ({
+      ...controlAttributes(s),
+      "data-required": combobox.props.required,
+    }),
     props: {
       ref: (node: HTMLInputElement) =>
         combobox.setInputElement(node, inPopup()),
@@ -986,7 +904,10 @@ export function Trigger(props: TriggerProps) {
   );
   return renderElement("button", rest, {
     state,
-    attributes: controlAttributes,
+    attributes: (s) => ({
+      ...controlAttributes(s),
+      "data-required": combobox.props.required,
+    }),
     props: triggerProps,
   });
 }
@@ -1243,11 +1164,7 @@ export namespace Label {
 
 // Portal, Backdrop, Positioner, Popup, Arrow
 
-export type PortalProps = {
-  children?: JSX.Element;
-  container?: unknown;
-  keepMounted?: boolean;
-};
+export type PortalProps = CorePortalProps;
 
 export function Portal(props: PortalProps) {
   const combobox = useCombobox("Portal");
@@ -1257,14 +1174,14 @@ export function Portal(props: PortalProps) {
         combobox.popup.mounted() || props.keepMounted || combobox.forceMounted()
       }
     >
-      <PopupPortal container={props.container}>{props.children}</PopupPortal>
+      <PopupPortal {...props} />
     </Show>
   );
 }
 
 export namespace Portal {
   export type Props = PortalProps;
-  export type State = Record<string, never>;
+  export type State = PortalState;
 }
 
 export type BackdropState = {
@@ -1349,6 +1266,13 @@ export function Positioner(props: PositionerProps) {
     "arrowPadding",
     "disableAnchorTracking",
   );
+  createEffect(
+    () => props.arrowPadding ?? 5,
+    (padding) => {
+      popup.arrowPadding.current = padding;
+    },
+  );
+
   const anchor = {
     resolve() {
       const element =
@@ -1371,7 +1295,9 @@ export function Positioner(props: PositionerProps) {
     get align() {
       return base.align;
     },
-    anchorHidden: false,
+    get anchorHidden() {
+      return popup.anchorHidden();
+    },
     get empty() {
       return combobox.listEmpty();
     },
@@ -1451,7 +1377,9 @@ export function Popup(props: PopupProps) {
     get transitionStatus() {
       return combobox.transitionStatus();
     },
-    anchorHidden: false,
+    get anchorHidden() {
+      return popup.anchorHidden();
+    },
     get empty() {
       return combobox.listEmpty();
     },
@@ -1459,6 +1387,7 @@ export function Popup(props: PopupProps) {
   const element = renderElement("div", rest, {
     state,
     attributes: {
+      "data-anchor-hidden": (s) => s.anchorHidden,
       ...popupAttributes,
       "data-empty": (s: ComboboxPopupState) => s.empty,
     },
@@ -1525,11 +1454,14 @@ export function Arrow(props: ArrowProps) {
     get align() {
       return popup.align();
     },
-    uncentered: false,
+    get uncentered() {
+      return popup.arrowUncentered();
+    },
   };
   return renderElement("div", props, {
     state,
     attributes: {
+      "data-uncentered": (s) => s.uncentered,
       ...openAttributes<ArrowState>(),
       "data-side": (s) => s.side,
       "data-align": (s) => s.align,
@@ -2198,7 +2130,7 @@ export function useFilteredItems(): () => readonly unknown[] {
   return useCombobox("useFilteredItems").filteredItems;
 }
 
-export type { ComboboxActions as Actions, ItemGroup as Group, ItemCollection };
+export type { ComboboxActions as Actions, ItemCollection };
 
 export type ComboboxPrimitiveValue = string | number | bigint | boolean;
 

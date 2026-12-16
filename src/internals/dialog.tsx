@@ -12,7 +12,7 @@ import {
 } from "solid-js";
 import { buttonProps } from "./button";
 import { lockScroll } from "./composite";
-import { Portal as PopupPortal, PortalMountContext } from "./popup";
+import { PortalMount, PortalMountContext } from "./popup";
 import {
   openAttributes,
   renderElement,
@@ -879,7 +879,7 @@ export function renderPortal(props: PortalProps, part: string) {
   };
   return (
     <Show when={store.mounted() || props.keepMounted}>
-      <PopupPortal container={container()}>
+      <PortalMount container={container()}>
         <PortalHost store={store}>
           {(element) =>
             renderElement("dialog", merge(rest, { render: element }), {
@@ -894,7 +894,7 @@ export function renderPortal(props: PortalProps, part: string) {
             })
           }
         </PortalHost>
-      </PopupPortal>
+      </PortalMount>
     </Show>
   );
 }

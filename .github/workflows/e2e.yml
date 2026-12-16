@@ -24,6 +24,12 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run lint
+      - if: matrix.browser == 'chromium'
+        run: git clone --quiet --depth 1 --branch v1.9.0 https://github.com/mui/base-ui.git "$RUNNER_TEMP/base-ui"
+      - if: matrix.browser == 'chromium'
+        run: bun run parity
+        env:
+          BASE_UI_DIR: ${{ runner.temp }}/base-ui
       - run: bunx playwright install --with-deps ${{ matrix.browser }}
       - run: bun run e2e -- --project ${{ matrix.browser }}
       - if: failure()

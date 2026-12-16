@@ -46,7 +46,11 @@ export type RootProps = Omit<
   | "modal"
   | "closeParentOnEsc"
   | "children"
-> & { children?: JSX.Element };
+> & {
+  children?: JSX.Element;
+  /** @deprecated Has no effect on Context Menu, like Base UI. */
+  closeParentOnEsc?: boolean;
+};
 
 /** Opens a menu at the pointer on right click or long press. */
 export function Root(props: RootProps) {
@@ -95,6 +99,7 @@ export function Root(props: RootProps) {
 }
 
 export namespace Root {
+  export type State = Record<string, never>;
   export type Props = RootProps;
   export type ChangeEventReason = MenuRoot.ChangeEventReason;
   export type ChangeEventDetails = MenuRoot.ChangeEventDetails;

@@ -1,20 +1,13 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal } from "solid-js";
-import type { Align, Side } from "../internals/popup";
+import type { ToastPositionerProps } from "./parts";
 
-export type ToastManagerPositionerProps = {
+export type ToastManagerPositionerProps = Omit<
+  ToastPositionerProps,
+  "anchor" | "toast"
+> & {
+  /** An element to position the toast against. */
   anchor?: Element | null;
-  side?: Side;
-  align?: Align;
-  sideOffset?: number;
-  alignOffset?: number;
-  positionMethod?: "absolute" | "fixed";
-  collisionAvoidance?:
-    | { side?: "flip" | "none"; align?: "shift" | "flip" | "none" }
-    | "none";
-  collisionPadding?: number;
-  arrowPadding?: number;
-  sticky?: boolean;
 };
 
 export type ToastObject<Data extends object = Record<string, unknown>> = {

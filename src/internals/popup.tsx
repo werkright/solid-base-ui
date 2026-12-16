@@ -3,6 +3,7 @@ import {
   createContext,
   createEffect,
   createSignal,
+  omit,
   onCleanup,
   useContext,
 } from "solid-js";
@@ -136,6 +137,10 @@ export function createPopupStore(
   const [arrowStyle, setArrowStyle] = createSignal<JSX.CSSProperties>({
     position: "absolute",
   });
+  const [arrowUncentered, setArrowUncentered] = createSignal(false);
+  const [anchorHidden, setAnchorHidden] = createSignal(false);
+  /** Space kept between the arrow and the popup's edges, set by the positioner. */
+  const arrowPadding = { current: 5 };
   let lastReason: OpenChangeReason = "none";
   let closing = 0;
   // Plain mirrors for imperative code, so setters never read signals inside effect callbacks.
@@ -296,23 +301,33 @@ export function createPopupStore(
           ? 0
           : a.top + a.height / 2 - p.top;
     style.setProperty("--transform-origin", `${originX}px ${originY}px`);
+    setAnchorHidden(isClipped(anchor, a));
     const arrowElement = arrow();
-    if (arrowElement)
-      setArrowStyle(
-        vertical
-          ? {
-              position: "absolute",
-              left: `${a.left + a.width / 2 - p.left - arrowElement.offsetWidth / 2}px`,
-            }
-          : {
-              position: "absolute",
-              top: `${a.top + a.height / 2 - p.top - arrowElement.offsetHeight / 2}px`,
-            },
-      );
+    if (!arrowElement) return;
+    const extent = vertical
+      ? arrowElement.offsetWidth
+      : arrowElement.offsetHeight;
+    const length = vertical ? p.width : p.height;
+    const center = vertical
+      ? a.left + a.width / 2 - p.left - extent / 2
+      : a.top + a.height / 2 - p.top - extent / 2;
+    const padding = arrowPadding.current;
+    const offset = Math.min(
+      Math.max(center, padding),
+      Math.max(padding, length - extent - padding),
+    );
+    setArrowUncentered(Math.abs(offset - center) > 0.5);
+    setArrowStyle({
+      position: "absolute",
+      [vertical ? "left" : "top"]: `${offset}px`,
+    });
   };
 
   createEffect(
-    () => (mounted() ? { anchor: trigger(), element: positioner() } : null),
+    () =>
+      mounted()
+        ? { anchor: trigger(), element: positioner(), arrow: arrow() }
+        : null,
     (targets) => {
       if (!targets) return;
       let frame = 0;
@@ -356,8 +371,39 @@ export function createPopupStore(
     align,
     setArrow,
     arrowStyle,
+    arrowUncentered,
+    arrowPadding,
+    anchorHidden,
     measure,
   };
+}
+
+/** Whether the anchor is scrolled out of view or clipped by an ancestor, like Floating UI's `hide`. */
+export function isClipped(anchor: Element, rect: DOMRect) {
+  // A `display: none` anchor measures as an empty rect at the origin.
+  if (!rect.width && !rect.height && !rect.x && !rect.y) return true;
+  let [top, right, bottom, left] = [0, innerWidth, innerHeight, 0];
+  for (let node = anchor.parentElement; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    if (style.overflowX !== "visible" || style.overflowY !== "visible") {
+      const box = node.getBoundingClientRect();
+      if (style.overflowX !== "visible") {
+        left = Math.max(left, box.left);
+        right = Math.min(right, box.right);
+      }
+      if (style.overflowY !== "visible") {
+        top = Math.max(top, box.top);
+        bottom = Math.min(bottom, box.bottom);
+      }
+    }
+    if (style.position === "fixed") break;
+  }
+  return (
+    rect.bottom <= top ||
+    rect.top >= bottom ||
+    rect.right <= left ||
+    rect.left >= right
+  );
 }
 
 export type PopupTreeNode = {
@@ -478,6 +524,7 @@ export const positionerAttributes = {
   ...openAttributes<PositionerState>(),
   "data-side": (state: PositionerState) => state.side,
   "data-align": (state: PositionerState) => state.align,
+  "data-anchor-hidden": (state: PositionerState) => state.anchorHidden,
 };
 
 export const popupAttributes = {
@@ -498,7 +545,9 @@ export const positionerState = (store: PopupStore): PositionerState => ({
   get align() {
     return store.align();
   },
-  anchorHidden: false,
+  get anchorHidden() {
+    return store.anchorHidden();
+  },
 });
 
 export const popupState = (store: PopupStore): PopupState => ({
@@ -516,23 +565,18 @@ export const popupState = (store: PopupStore): PopupState => ({
   },
 });
 
-/** Base UI renders popups into a portal. The top layer makes that unnecessary, so it only passes children through. */
 /** Where portaled popups mount when no `container` is given (a modal dialog sets itself). */
 export const PortalMountContext = createContext<Element | null>(null);
 
-export type PortalProps = {
-  children?: JSX.Element;
-  /** An element, or a function returning one, to mount into instead of `document.body`. */
-  container?: unknown;
-  keepMounted?: boolean;
-};
-
-/** Mounts popup content into the body like Base UI. Nothing is rendered on the server. */
 // Solid's event delegation loses a portal mounted inside another portal's content, and the top
 // layer already lifts nested popups, so only the outermost portal moves to the body.
 const InsidePortal = createContext(false);
 
-export function Portal(props: PortalProps) {
+/** Mounts children into `container`, the inherited mount or the body. Nothing is rendered on the server. */
+export function PortalMount(props: {
+  container?: unknown;
+  children?: JSX.Element;
+}) {
   const inherited = useContext(PortalMountContext);
   const nested = useContext(InsidePortal);
   const mount = () => {
@@ -553,6 +597,31 @@ export function Portal(props: PortalProps) {
         <SolidPortal mount={mount() ?? undefined}>{props.children}</SolidPortal>
       )}
     </InsidePortal>
+  );
+}
+
+export type PortalState = Record<string, never>;
+
+export type PortalProps = Omit<
+  JSX.HTMLAttributes<HTMLDivElement>,
+  "class" | "style"
+> &
+  BaseProps<PortalState> & {
+    /** An element, or a function returning one, to mount into instead of `document.body`. */
+    container?: unknown;
+    keepMounted?: boolean;
+  };
+
+/** Base UI's portal element: a `<div>` mounted into the body that holds the popup. */
+export function Portal(props: PortalProps) {
+  const rest = omit(props, "container", "keepMounted");
+  return (
+    <PortalMount container={props.container}>
+      {renderElement("div", rest, {
+        state: {},
+        props: { "data-base-ui-portal": "" },
+      })}
+    </PortalMount>
   );
 }
 

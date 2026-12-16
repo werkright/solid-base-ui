@@ -144,6 +144,35 @@ test.describe("Toast", () => {
     const box = (await positioner.boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(anchorBox.y);
     await expect(page.locator(".arrow")).toHaveAttribute("aria-hidden", "true");
+    await expect
+      .poll(() =>
+        positioner.evaluate((el) =>
+          el.style.getPropertyValue("--anchor-width"),
+        ),
+      )
+      .not.toBe("");
+    const vars = await positioner.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return Object.fromEntries(
+        [
+          "--anchor-width",
+          "--anchor-height",
+          "--available-width",
+          "--available-height",
+          "--transform-origin",
+        ].map((name) => [name, style.getPropertyValue(name).trim()]),
+      );
+    });
+    expect(parseFloat(vars["--anchor-width"]!)).toBeCloseTo(anchorBox.width, 0);
+    expect(parseFloat(vars["--anchor-height"]!)).toBeCloseTo(
+      anchorBox.height,
+      0,
+    );
+    expect(parseFloat(vars["--available-height"]!)).toBeCloseTo(anchorBox.y, 0);
+    expect(vars["--available-width"]).toMatch(/^\d+(\.\d+)?px$/);
+    // Above the anchor the toast grows from its bottom edge.
+    const origin = vars["--transform-origin"]!.split(" ").map(parseFloat);
+    expect(origin[1]).toBeCloseTo(box.height, 0);
   });
 
   test("anchored toast flips with collisionPadding, reports the side and clamps the arrow", async ({

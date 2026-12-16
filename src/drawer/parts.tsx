@@ -500,7 +500,7 @@ export namespace Root {
   export type SnapPoint = number | string;
 }
 
-export class DrawerHandle<Payload = unknown> extends DialogHandle<Payload> {
+class DrawerHandle<Payload = unknown> extends DialogHandle<Payload> {
   declare private readonly drawerBrand: never;
 }
 
@@ -1603,4 +1603,5 @@ export function VirtualKeyboardProvider(props: { children?: JSX.Element }) {
 
 export namespace VirtualKeyboardProvider {
   export type Props = { children?: JSX.Element };
+  export type State = Record<string, never>;
 }

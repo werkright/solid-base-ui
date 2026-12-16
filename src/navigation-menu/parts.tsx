@@ -23,6 +23,7 @@ import {
   Portal as PopupPortal,
   createPopupStore,
   type PortalProps,
+  type PortalState,
   type Align,
   type OpenChangeReason,
   type PopupStore,
@@ -870,7 +871,7 @@ export function Portal(props: Portal.Props) {
 
 export namespace Portal {
   export type Props = PortalProps;
-  export type State = Record<string, never>;
+  export type State = PortalState;
 }
 
 export type BackdropState = {
@@ -945,6 +946,13 @@ export function Positioner(props: PositionerProps) {
     "arrowPadding",
     "disableAnchorTracking",
   );
+  createEffect(
+    () => props.arrowPadding ?? 5,
+    (padding) => {
+      store.arrowPadding.current = padding;
+    },
+  );
+
   const floating = () => nav.intents.get(nav.current())?.floating;
   const state: PositionerState = {
     get open() {
@@ -956,7 +964,9 @@ export function Positioner(props: PositionerProps) {
     get align() {
       return store.align();
     },
-    anchorHidden: false,
+    get anchorHidden() {
+      return store.anchorHidden();
+    },
     get instant() {
       return nav.instant();
     },
@@ -964,6 +974,7 @@ export function Positioner(props: PositionerProps) {
   return renderElement("div", rest, {
     state,
     attributes: {
+      "data-anchor-hidden": (s) => s.anchorHidden,
       ...openAttributes<PositionerState>(),
       "data-side": (s) => s.side,
       "data-align": (s) => s.align,
@@ -1030,11 +1041,14 @@ export function Popup(
     get align() {
       return store.align();
     },
-    anchorHidden: false,
+    get anchorHidden() {
+      return store.anchorHidden();
+    },
   };
   return renderElement("nav", props, {
     state,
     attributes: {
+      "data-anchor-hidden": (s) => s.anchorHidden,
       ...openAttributes<PopupState>(),
       ...transitionAttributes<PopupState>(),
       "data-side": (s) => s.side,
@@ -1094,11 +1108,14 @@ export function Arrow(props: Div & BaseProps<ArrowState>) {
     get align() {
       return store.align();
     },
-    uncentered: false,
+    get uncentered() {
+      return store.arrowUncentered();
+    },
   };
   return renderElement("div", props, {
     state,
     attributes: {
+      "data-uncentered": (s) => s.uncentered,
       ...openAttributes<ArrowState>(),
       "data-side": (s) => s.side,
       "data-align": (s) => s.align,

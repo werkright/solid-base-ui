@@ -28,6 +28,7 @@ import {
   renderElement,
   transitionAttributes,
   type BaseProps,
+  type StateAttributes,
   type TransitionStatus,
 } from "./render";
 import { createControllable, eventDetails } from "./state";
@@ -544,11 +545,19 @@ export function renderPositioner(
     get align() {
       return store.align();
     },
-    anchorHidden: false,
+    get anchorHidden() {
+      return store.anchorHidden();
+    },
     get instant() {
       return popup.instant();
     },
   };
+  createEffect(
+    () => props.arrowPadding ?? 5,
+    (padding) => {
+      store.arrowPadding.current = padding;
+    },
+  );
   const own = merge(
     {
       id: store.id,
@@ -596,16 +605,29 @@ export function anchoredPopupState(popup: InstantSource): AnchoredPopupState {
   };
 }
 
+export type BackdropState = {
+  open: boolean;
+  transitionStatus: TransitionStatus;
+};
+
 export function renderBackdrop(
   popup: InstantSource,
-  props: Div & BaseProps<PopupState>,
+  props: Div & BaseProps<BackdropState>,
 ) {
   const store = popup.store;
+  const state: BackdropState = {
+    get open() {
+      return store.open();
+    },
+    get transitionStatus() {
+      return store.transitionStatus();
+    },
+  };
   return renderElement("div", props, {
-    state: anchoredPopupState(popup),
+    state,
     attributes: {
-      ...openAttributes<PopupState>(),
-      ...transitionAttributes<PopupState>(),
+      ...openAttributes<BackdropState>(),
+      ...transitionAttributes<BackdropState>(),
     },
     props: {
       role: "presentation",
@@ -649,28 +671,35 @@ export type ArrowState = {
   uncentered: boolean;
 };
 
-export function renderArrow(
+export const arrowState = (store: PopupStore): ArrowState => ({
+  get open() {
+    return store.open();
+  },
+  get side() {
+    return store.side();
+  },
+  get align() {
+    return store.align();
+  },
+  get uncentered() {
+    return store.arrowUncentered();
+  },
+});
+
+export function renderArrow<State extends ArrowState>(
   store: PopupStore,
-  props: Div & BaseProps<ArrowState>,
+  props: Div & BaseProps<State>,
+  state: State,
+  attributes: StateAttributes<State> = {},
 ) {
-  const state: ArrowState = {
-    get open() {
-      return store.open();
-    },
-    get side() {
-      return store.side();
-    },
-    get align() {
-      return store.align();
-    },
-    uncentered: false,
-  };
   return renderElement("div", props, {
     state,
     attributes: {
-      ...openAttributes<ArrowState>(),
+      ...openAttributes<State>(),
       "data-side": (s) => s.side,
       "data-align": (s) => s.align,
+      "data-uncentered": (s) => s.uncentered,
+      ...attributes,
     },
     props: {
       "aria-hidden": "true",

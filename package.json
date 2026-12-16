@@ -1,6 +1,6 @@
 {
   "name": "@werkright/solid-base-ui",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Base UI's API for SolidJS 2 on native web features (Popover API, dialog, anchor positioning), zero dependencies",
   "license": "MIT",
   "type": "module",
@@ -21,7 +21,8 @@
     "lint": "oxlint",
     "format": "oxfmt",
     "e2e": "playwright test --config e2e/playwright.config.ts",
-    "e2e:app": "vite --config e2e/app/vite.config.ts"
+    "e2e:app": "vite --config e2e/app/vite.config.ts",
+    "parity": "bun scripts/parity.ts"
   },
   "peerDependencies": {
     "@solidjs/web": "^2.0.0",

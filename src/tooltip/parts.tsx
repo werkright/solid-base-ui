@@ -12,6 +12,7 @@ import {
   PopupHandle,
   createAnchoredPopup,
   useTriggerRegistration,
+  arrowState,
   renderArrow,
   renderPopup,
   renderPositioner,
@@ -38,6 +39,7 @@ import {
   Portal as PopupPortal,
   type OpenChangeReason,
   type PortalProps,
+  type PortalState,
 } from "../internals/popup";
 import { renderElement, type BaseProps } from "../internals/render";
 import { eventDetails, useId } from "../internals/state";
@@ -373,7 +375,7 @@ export function Portal(props: Portal.Props) {
 
 export namespace Portal {
   export type Props = PortalProps;
-  export type State = Record<string, never>;
+  export type State = PortalState;
 }
 
 export type PositionerProps = AnchoredPositionerProps;
@@ -418,13 +420,24 @@ export namespace Popup {
   export type State = AnchoredPopupState;
 }
 
-export function Arrow(props: Div & BaseProps<ArrowState>) {
-  return renderArrow(useTooltip("Arrow").popup.store, props);
+export type TooltipArrowState = ArrowState & { instant: string | undefined };
+export type ArrowProps = Div & BaseProps<TooltipArrowState>;
+
+export function Arrow(props: ArrowProps) {
+  const popup = useTooltip("Arrow").popup;
+  const state: TooltipArrowState = merge(arrowState(popup.store), {
+    get instant() {
+      return popup.instant();
+    },
+  });
+  return renderArrow(popup.store, props, state, {
+    "data-instant": (s) => s.instant,
+  });
 }
 
 export namespace Arrow {
-  export type Props = Div & BaseProps<ArrowState>;
-  export type State = ArrowState;
+  export type Props = ArrowProps;
+  export type State = TooltipArrowState;
 }
 
 export function Viewport(props: Div & BaseProps<ViewportState>) {

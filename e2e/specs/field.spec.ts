@@ -106,4 +106,28 @@ test.describe("Field", () => {
       "",
     );
   });
+
+  test("a textarea Field.Control tracks its value, state and validation", async ({
+    fixture,
+  }) => {
+    const page = await fixture("field");
+    const bio = page.locator("#bio");
+    expect(await bio.evaluate((el) => el.localName)).toBe("textarea");
+    await expect(bio).not.toHaveAttribute("data-dirty");
+    await expect(bio).not.toHaveAttribute("data-filled");
+    await bio.fill("abc");
+    await expect(page.locator("#bio-value")).toHaveText("abc");
+    await expect(bio).toHaveAttribute("data-dirty", "");
+    await expect(bio).toHaveAttribute("data-filled", "");
+    await expect(bio).toHaveAttribute("data-invalid", "");
+    await expect(page.locator("#bio-field")).toHaveAttribute(
+      "data-invalid",
+      "",
+    );
+    await expect(page.locator("#bio-error")).not.toBeEmpty();
+    await bio.fill("long enough");
+    await expect(page.locator("#bio-value")).toHaveText("long enough");
+    await expect(bio).toHaveAttribute("data-valid", "");
+    await expect(page.locator("#bio-error")).toHaveCount(0);
+  });
 });

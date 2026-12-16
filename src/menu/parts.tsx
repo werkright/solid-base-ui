@@ -13,6 +13,7 @@ import {
 import {
   PopupHandle,
   useTriggerRegistration,
+  arrowState,
   renderArrow,
   renderViewport,
   useHandleTarget,
@@ -30,6 +31,7 @@ import {
 import {
   Portal as PopupPortal,
   type PortalProps,
+  type PortalState,
   popupAttributes,
   popupState,
   positionerAttributes,
@@ -55,7 +57,6 @@ import {
   useId,
   type ChangeEventDetails as BaseChangeEventDetails,
 } from "../internals/state";
-import { Separator as SeparatorPart } from "../separator";
 import {
   MenuContext,
   MenubarContext,
@@ -98,6 +99,7 @@ export function Root<Payload = unknown>(props: MenuRootProps<Payload>) {
 }
 
 export namespace Root {
+  export type State = Record<string, never>;
   export type Props<Payload = unknown> = MenuRootProps<Payload>;
   export type ChangeEventReason = OpenChangeReason | "cancel-open";
   export type ChangeEventDetails = AnchoredChangeEventDetails;
@@ -128,6 +130,7 @@ export function SubmenuRoot(props: SubmenuRootProps) {
 
 export namespace SubmenuRoot {
   export type Props = SubmenuRootProps;
+  export type State = Record<string, never>;
 }
 
 // Handle
@@ -336,6 +339,7 @@ export function Portal(props: Portal.Props) {
 
 export namespace Portal {
   export type Props = PortalProps;
+  export type State = PortalState;
 }
 
 export type BackdropState = {
@@ -391,9 +395,11 @@ export type PositionerProps = Div &
   BaseProps<MenuPositionerState> &
   PositionerOptions & {
     anchor?: unknown;
+    collisionBoundary?: unknown;
     collisionPadding?: number;
     sticky?: boolean;
     arrowPadding?: number;
+    disableAnchorTracking?: boolean;
   };
 
 export function Positioner(props: PositionerProps) {
@@ -408,9 +414,17 @@ export function Positioner(props: PositionerProps) {
     "collisionAvoidance",
     "positionMethod",
     "anchor",
+    "collisionBoundary",
     "collisionPadding",
     "sticky",
     "arrowPadding",
+    "disableAnchorTracking",
+  );
+  createEffect(
+    () => props.arrowPadding ?? 5,
+    (padding) => {
+      store.arrowPadding.current = padding;
+    },
   );
   const state: MenuPositionerState = merge(positionerState(store), {
     nested: menu.nested,
@@ -627,7 +641,8 @@ export namespace Viewport {
 }
 
 export function Arrow(props: Div & BaseProps<ArrowState>) {
-  return renderArrow(useMenu("Arrow").store, props);
+  const store = useMenu("Arrow").store;
+  return renderArrow(store, props, arrowState(store));
 }
 
 export namespace Arrow {
@@ -1211,6 +1226,7 @@ export function Group(props: Div & BaseProps<Record<string, never>>) {
 
 export namespace Group {
   export type Props = Div & BaseProps<Record<string, never>>;
+  export type State = Record<string, never>;
 }
 
 export function GroupLabel(props: Div & BaseProps<Record<string, never>>) {
@@ -1223,9 +1239,10 @@ export function GroupLabel(props: Div & BaseProps<Record<string, never>>) {
 
 export namespace GroupLabel {
   export type Props = Div & BaseProps<Record<string, never>>;
+  export type State = Record<string, never>;
 }
 
-export const Separator = SeparatorPart;
+export { Separator } from "../separator";
 
 // Submenu trigger
 

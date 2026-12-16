@@ -807,7 +807,7 @@ export function Control(props: ControlProps) {
     (field?.disabled() ?? false) || Boolean(props.disabled);
   const name = () => field?.name() ?? props.name;
   const id = useControlId(() => props.id || undefined);
-  const [input, setInput] = createSignal<HTMLInputElement>();
+  const [input, setInput] = createSignal<HTMLElement>();
   const serialize = (value: ControlProps["value"]) =>
     value == null ? undefined : String(value);
   const [typed, setTyped] = createSignal(
@@ -826,7 +826,11 @@ export function Control(props: ControlProps) {
   createEffect(
     () => ({ element: input(), controlled: serialize(props.value) }),
     ({ element, controlled }) => {
-      if (element && controlled !== undefined && element.value !== controlled)
+      if (
+        isValidatable(element) &&
+        controlled !== undefined &&
+        element.value !== controlled
+      )
         element.value = controlled;
     },
   );
@@ -854,9 +858,9 @@ export function Control(props: ControlProps) {
       return serialize(props.defaultValue);
     },
     onInput: (event: InputEvent) => {
-      if (!(event.currentTarget instanceof HTMLInputElement)) return;
-      const next = event.currentTarget.value;
       const element = event.currentTarget;
+      if (!isValidatable(element)) return;
+      const next = element.value;
       props.onValueChange?.(next, eventDetails("none", event));
       if (props.value === undefined) {
         setTyped(next);
@@ -879,7 +883,7 @@ export function Control(props: ControlProps) {
       if (event.key !== "Enter" || !field) return;
       field.setTouched(true);
       const owner = event.currentTarget;
-      const formElement = owner instanceof HTMLInputElement ? owner.form : null;
+      const formElement = isValidatable(owner) ? owner.form : null;
       if (!formElement || formElement !== form?.element()) {
         field.validate();
         return;

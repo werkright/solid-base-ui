@@ -15,8 +15,10 @@ import {
   hideOthers,
   interactionType,
   useTriggerRegistration,
+  arrowState,
   renderArrow,
   renderBackdrop,
+  type BackdropState,
   renderPopup,
   renderPositioner,
   renderViewport,
@@ -40,8 +42,8 @@ import { createHoverIntent, tabbables } from "../internals/hover-intent";
 import {
   Portal as PopupPortal,
   type OpenChangeReason,
-  type PopupState,
   type PortalProps,
+  type PortalState,
 } from "../internals/popup";
 import { renderElement, type BaseProps } from "../internals/render";
 import { eventDetails, useId } from "../internals/state";
@@ -381,10 +383,10 @@ export function Portal(props: Portal.Props) {
 
 export namespace Portal {
   export type Props = PortalProps;
-  export type State = Record<string, never>;
+  export type State = PortalState;
 }
 
-export type BackdropProps = Div & BaseProps<PopupState>;
+export type BackdropProps = Div & BaseProps<BackdropState>;
 
 export function Backdrop(props: BackdropProps) {
   return renderBackdrop(usePopover("Backdrop").popup, props);
@@ -392,7 +394,7 @@ export function Backdrop(props: BackdropProps) {
 
 export namespace Backdrop {
   export type Props = BackdropProps;
-  export type State = PopupState;
+  export type State = BackdropState;
 }
 
 export type PositionerProps = AnchoredPositionerProps;
@@ -529,7 +531,8 @@ export namespace Popup {
 }
 
 export function Arrow(props: Div & BaseProps<ArrowState>) {
-  return renderArrow(usePopover("Arrow").popup.store, props);
+  const store = usePopover("Arrow").popup.store;
+  return renderArrow(store, props, arrowState(store));
 }
 
 export namespace Arrow {
