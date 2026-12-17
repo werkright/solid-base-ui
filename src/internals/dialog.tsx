@@ -172,7 +172,7 @@ export class DialogHandle<Payload = unknown> {
   openWithPayload(payload: Payload) {
     const store = this.#store;
     if (!store) return;
-    if (store.setOpen(true, eventDetails("imperative-action")))
+    if (store.openBy(null, eventDetails("imperative-action")))
       store.setPayload(payload);
   }
 
@@ -328,7 +328,7 @@ export function createDialogStore<Payload>(
   const [viewport, setViewport] = createSignal<HTMLElement>();
   const [titleId, setTitleId] = createSignal<string>();
   const [descriptionId, setDescriptionId] = createSignal<string>();
-  const [payload, setPayloadValue] = createSignal<Payload>();
+  const [ownPayload, setPayloadValue] = createSignal<Payload>();
   // Nested roots register while rendering, so the counts derive in the same flush.
   const [children, setChildren] = createSignal<DialogStore[]>([], {
     ownedWrite: true,
@@ -367,7 +367,9 @@ export function createDialogStore<Payload>(
     open: "mouse",
     close: "mouse",
   };
+  // Plain mirrors, so `setOpen` reads no signal when an effect calls it.
   let isOpenNow = false;
+  let triggerNow: HTMLElement | undefined;
   let keepOnClose = false;
   let finishClose: (() => void) | undefined;
 
@@ -380,7 +382,7 @@ export function createDialogStore<Payload>(
     const full: DialogChangeDetails = Object.assign(details, {
       preventUnmountOnClose: () => (keep = true),
     });
-    if (!next && !full.trigger) full.trigger = activeTrigger();
+    if (!next && !full.trigger) full.trigger = triggerNow;
     props.onOpenChange?.(next, full);
     if (full.isCanceled) return false;
     keepOnClose = keep;
@@ -396,8 +398,15 @@ export function createDialogStore<Payload>(
     if (trigger && !details.trigger) details.trigger = trigger.element;
     if (!setOpen(true, details)) return false;
     setLocalTriggerId(triggerId);
-    if (trigger) setPayload(trigger.payload());
     return true;
+  };
+
+  // The active trigger owns the payload, so a controlled `triggerId` applies it too.
+  const payload = () => {
+    triggerIds();
+    const key = activeTriggerId();
+    const trigger = key ? triggers.get(key) : undefined;
+    return trigger ? trigger.payload() : ownPayload();
   };
 
   const setPayload = (value: Payload | undefined) => {
@@ -443,6 +452,7 @@ export function createDialogStore<Payload>(
     }),
     ({ current, element, kind, trigger }) => {
       isOpenNow = current.open;
+      triggerNow = trigger;
       if (current.open) {
         if (!element || (handledOpen === current.opens && element.open)) return;
         handledOpen = current.opens;

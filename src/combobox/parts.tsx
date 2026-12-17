@@ -411,7 +411,6 @@ export function Input(props: InputProps) {
   const rest = omit(props, "disabled", "id");
   const generatedId = useId("base-ui-combobox-input");
   const field = combobox.field;
-  const inPopup = () => inPositioner || combobox.inline();
   const direction = useDirection();
   if (!isServer) combobox.registerInput(inPositioner);
   const disabled = () => combobox.disabled() || (props.disabled ?? false);
@@ -482,7 +481,7 @@ export function Input(props: InputProps) {
     if (combobox.readOnly()) {
       if (event.key === "Enter" && open && combobox.current())
         event.preventDefault();
-      if (event.key === "Escape" && open) {
+      if (event.key === "Escape" && open && !combobox.inline()) {
         event.preventDefault();
         event.stopPropagation();
         combobox.setOpen(false, changeDetails("escape-key", event));
@@ -490,7 +489,10 @@ export function Input(props: InputProps) {
       return;
     }
     if (event.key === "Escape") {
-      if (combobox.popup.mounted() || open) {
+      const shown = combobox.popup.mounted() || open;
+      // An inline list has no popup to dismiss, so Escape reaches the surrounding one.
+      if (shown && combobox.inline()) return;
+      if (shown) {
         const details = changeDetails("escape-key", event);
         combobox.setOpen(false, details);
         if (open && !details.isPropagationAllowed) {
@@ -552,8 +554,7 @@ export function Input(props: InputProps) {
       "data-required": combobox.props.required,
     }),
     props: {
-      ref: (node: HTMLInputElement) =>
-        combobox.setInputElement(node, inPopup()),
+      ref: (node: HTMLInputElement) => combobox.setInputElement(node),
       get id() {
         return (
           props.id ??
@@ -1275,9 +1276,10 @@ export function Positioner(props: PositionerProps) {
     resolve() {
       const element =
         resolveAnchor(props.anchor) ??
-        (combobox.els.input && combobox.insidePopupNow()
-          ? combobox.els.trigger
-          : (combobox.els.inputGroup ?? combobox.els.input));
+        // An input inside the popup has not rendered before the first open.
+        (combobox.insidePopupNow() ? combobox.els.trigger : undefined) ??
+        combobox.els.inputGroup ??
+        combobox.els.input;
       return element instanceof HTMLElement ? element : undefined;
     },
   };
@@ -1590,6 +1592,8 @@ export function Item(props: ItemProps) {
   const rest = omit(props, "value", "index", "disabled", "nativeButton");
   const itemId = useId("base-ui-combobox-item");
   const [element, setElement] = createSignal<HTMLElement>();
+  // Props read the plain node, so writing the signal from the ref never feeds back into them.
+  let node: HTMLElement | undefined;
   const disabled = () => combobox.disabled() || (props.disabled ?? false);
   const value = () => props.value ?? null;
   const selectable = () => combobox.mode() !== "none";
@@ -1617,7 +1621,7 @@ export function Item(props: ItemProps) {
       return at !== undefined && combobox.activeIndex() === at;
     }
     const current = combobox.highlighted();
-    return current !== undefined && current === element();
+    return current !== undefined && current === node;
   };
   const commit = (event: Event) => {
     if (disabled() || combobox.readOnly()) return;
@@ -1651,6 +1655,7 @@ export function Item(props: ItemProps) {
           role: row ? "gridcell" : "option",
           ref: (own: HTMLElement) => {
             combobox.values.set(own, value);
+            node = own;
             setElement(own);
           },
           get "aria-selected"() {

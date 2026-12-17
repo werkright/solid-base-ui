@@ -295,8 +295,9 @@ export function createCombobox(props: AriaProps) {
       props.inputValue === undefined ? undefined : String(props.inputValue),
     defaultValue: () => {
       if (hasInputValue()) return String(props.defaultInputValue ?? "");
-      // The server renders no popup input, so an input there is the outside one.
-      return single() && (isServer || !insidePopup()) ? selectedLabel() : "";
+      // The server renders no popup input, so an input there is outside or inline.
+      const outside = isServer ? !inline() : !insidePopup();
+      return single() && outside ? selectedLabel() : "";
     },
   });
 
@@ -980,9 +981,8 @@ export function createCombobox(props: AriaProps) {
       set: (element: Element | null) => (pointerDownItem = element),
     },
     inputElement,
-    setInputElement: (element: HTMLInputElement, inPopup: boolean) => {
+    setInputElement: (element: HTMLInputElement) => {
       els.input = element;
-      if (inPopup && !hasInputValue()) setInputValue("", changeDetails("none"));
       setInputElement(element);
     },
     insidePopup,

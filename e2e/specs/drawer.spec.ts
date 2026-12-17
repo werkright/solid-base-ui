@@ -133,6 +133,9 @@ test.describe("Drawer", () => {
     await expect(page.locator("#snap-popup")).not.toHaveAttribute(
       "data-expanded",
     );
+    await expect
+      .poll(() => cssVar(page, "#snap-backdrop", "--drawer-swipe-progress"))
+      .toBe("1");
     await drag(page, "#snap-handle", -120);
     await page.waitForTimeout(150);
     await page.mouse.up();
@@ -144,6 +147,9 @@ test.describe("Drawer", () => {
     await expect
       .poll(() => cssVar(page, "#snap-popup", "--drawer-snap-point-offset"))
       .toBe("0px");
+    await expect
+      .poll(() => cssVar(page, "#snap-backdrop", "--drawer-swipe-progress"))
+      .toBe("0");
   });
 
   test("nested drawer reports to its parent", async ({ hydrated }) => {

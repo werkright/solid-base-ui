@@ -199,7 +199,8 @@ export function Trigger<Payload = unknown>(props: TriggerProps<Payload>) {
     const anchor = menuOf()?.store.trigger();
     return anchor !== undefined && anchor === node;
   };
-  const isOpen = () => active() && (menuOf()?.store.open() ?? false);
+  // Open first, like Base UI's `isOpenedByTrigger`, so a closed menu's triggers do not track the anchor.
+  const isOpen = () => (menuOf()?.store.open() ?? false) && active();
   const disabled = () =>
     (props.disabled ?? false) || (menuOf()?.disabled() ?? false);
   const state: TriggerState = {

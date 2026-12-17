@@ -141,35 +141,36 @@ const closestIndex = (values: number[], target: number) => {
 
 type VisualState = { swipeProgress: number; frontmostHeight: number };
 
+/** An open drawer reports its resting visual state, a gesture overrides it while it runs. */
+type ProviderEntry = { open: () => boolean; visual: () => VisualState };
+
 type ProviderContext = {
   active: () => boolean;
-  setDrawerOpen: (drawer: object, open: boolean) => void;
+  register: (entry: ProviderEntry) => () => void;
   visual: () => VisualState;
-  setVisual: (state: VisualState) => void;
+  setVisual: (state: VisualState | null) => void;
 };
 
 const ProviderContext = createContext<ProviderContext | null>(null);
 
 export function Provider(props: { children?: JSX.Element }) {
-  // Nested drawers unmount with their parent's portal and unregister while being disposed.
-  const [open, setOpenSet] = createSignal<ReadonlySet<object>>(new Set(), {
+  // Drawers register while rendering, nested ones unregister while their parent's portal is disposed.
+  const [entries, setEntries] = createSignal<ProviderEntry[]>([], {
     ownedWrite: true,
   });
-  const [visual, setVisual] = createSignal<VisualState>({
-    swipeProgress: 0,
-    frontmostHeight: 0,
-  });
+  const [gesture, setVisual] = createSignal<VisualState | null>(null);
   const context: ProviderContext = {
-    active: () => open().size > 0,
-    setDrawerOpen: (drawer, isOpen) =>
-      setOpenSet((current) => {
-        if (current.has(drawer) === isOpen) return current;
-        const next = new Set(current);
-        if (isOpen) next.add(drawer);
-        else next.delete(drawer);
-        return next;
-      }),
-    visual,
+    active: () => entries().some((entry) => entry.open()),
+    register: (entry) => {
+      setEntries((list) => [...list, entry]);
+      return () =>
+        setEntries((list) => list.filter((other) => other !== entry));
+    },
+    visual: () =>
+      gesture() ??
+      entries()
+        .find((entry) => entry.open() && entry.visual().swipeProgress > 0)
+        ?.visual() ?? { swipeProgress: 0, frontmostHeight: 0 },
     setVisual,
   };
   return <ProviderContext value={context}>{props.children}</ProviderContext>;
@@ -259,10 +260,12 @@ type DrawerContext = {
   setSwiping: (swiping: boolean) => void;
   nestedSwiping: () => boolean;
   setNestedSwiping: (swiping: boolean) => void;
+  /** Swipe progress of this drawer, nested or not. */
+  ownProgress: () => number;
   progress: () => number;
-  setProgress: (progress: number) => void;
+  /** A gesture's progress, `null` returns to the resting one. */
+  setProgress: (progress: number | null) => void;
   nestedProgress: () => number;
-  setNestedProgress: (progress: number) => void;
   swipeStrength: () => number;
   setSwipeStrength: (strength: number) => void;
   swipeDismissed: () => boolean;
@@ -372,8 +375,7 @@ export function Root<Payload = unknown>(props: RootProps<Payload>) {
     );
   const [swiping, setSwiping] = createSignal(false);
   const [nestedSwiping, setNestedSwiping] = createSignal(false);
-  const [progress, setProgress] = createSignal(0);
-  const [nestedProgress, setNestedProgress] = createSignal(0);
+  const [gestureProgress, setProgress] = createSignal<number | null>(null);
 
   const resolvedSnapPoints = createMemo<ResolvedSnapPoint[]>(() => {
     const points = props.snapPoints;
@@ -420,6 +422,24 @@ export function Root<Payload = unknown>(props: RootProps<Payload>) {
     );
   });
 
+  // At rest on a snap point the backdrop still follows the offset.
+  const restProgress = createMemo(() => {
+    const offsets = resolvedSnapPoints()
+      .map((point) => point.offset)
+      .toSorted((a, b) => a - b);
+    const [min = 0, next = 0] = offsets;
+    const offset = activeOffset();
+    if (
+      offsets.length < 2 ||
+      !vertical(props.swipeDirection ?? "down") ||
+      !store.open() ||
+      offset === null
+    )
+      return 0;
+    return clamp((offset - min) / (next - min), 0, 1);
+  });
+  const ownProgress = () => gestureProgress() ?? restProgress();
+
   const drawer: DrawerContext = {
     store,
     parent,
@@ -448,10 +468,16 @@ export function Root<Payload = unknown>(props: RootProps<Payload>) {
     setSwiping,
     nestedSwiping,
     setNestedSwiping,
-    progress,
+    ownProgress,
+    progress: () => (store.nested ? 0 : ownProgress()),
     setProgress,
-    nestedProgress,
-    setNestedProgress,
+    nestedProgress: () =>
+      Math.max(
+        0,
+        ...children().map((child) =>
+          child.store.open() ? child.ownProgress() : 0,
+        ),
+      ),
     swipeStrength,
     setSwipeStrength,
     swipeDismissed,
@@ -460,16 +486,19 @@ export function Root<Payload = unknown>(props: RootProps<Payload>) {
   };
 
   if (parent && !isServer) onCleanup(parent.addChild(drawer));
-  if (provider) {
-    const key = {};
-    createEffect(
-      () => store.open(),
-      (open) => {
-        provider.setDrawerOpen(key, open);
-      },
+  if (provider && !isServer)
+    onCleanup(
+      provider.register({
+        open: () => store.open(),
+        visual: () => {
+          const progress = restProgress();
+          return {
+            swipeProgress: store.nested ? 0 : progress,
+            frontmostHeight: progress > 0 ? drawer.frontmostHeight() : 0,
+          };
+        },
+      }),
     );
-    if (!isServer) onCleanup(() => provider.setDrawerOpen(key, false));
-  }
 
   return (
     <DialogContext value={store}>
@@ -655,30 +684,17 @@ export function Viewport(props: Div & BaseProps<ViewportState>) {
       : null;
   };
 
-  const report = (progress: number, frontmost = drawer.frontmostHeight()) => {
-    drawer.setProgress(store.nested ? 0 : progress);
-    drawer.parent?.setNestedProgress(progress);
-    drawer.provider?.setVisual({
-      swipeProgress: store.nested ? 0 : progress,
-      frontmostHeight: progress > 0 ? frontmost : 0,
-    });
+  const report = (progress: number | null) => {
+    drawer.setProgress(progress);
+    drawer.provider?.setVisual(
+      progress === null
+        ? null
+        : {
+            swipeProgress: store.nested ? 0 : progress,
+            frontmostHeight: progress > 0 ? drawer.frontmostHeight() : 0,
+          },
+    );
   };
-
-  // At rest on a snap point the backdrop still follows the offset.
-  createEffect(
-    () => {
-      const range = snapRange();
-      const offset = drawer.activeOffset();
-      const frontmost = drawer.frontmostHeight();
-      if (!range || drawer.swiping() || !store.open() || offset === null)
-        return { progress: 0, frontmost };
-      return {
-        progress: clamp((offset - range.min) / range.range, 0, 1),
-        frontmost,
-      };
-    },
-    (value) => report(value.progress, value.frontmost),
-  );
 
   createEffect(
     () => (store.mounted() ? undefined : store.popup()),
@@ -796,7 +812,7 @@ export function Viewport(props: Div & BaseProps<ViewportState>) {
 
   const settle = () => {
     resetMovement();
-    report(0);
+    report(null);
   };
 
   const close = (event: Event, remaining: number, velocity: number) => {
@@ -807,7 +823,7 @@ export function Viewport(props: Div & BaseProps<ViewportState>) {
       settle();
       return false;
     }
-    report(0);
+    report(null);
     return true;
   };
 
@@ -1250,8 +1266,8 @@ export function SwipeArea(props: SwipeAreaProps) {
         popup.style.transition = current.transition;
     }
     drawer.setSwiping(false);
-    drawer.setProgress(0);
-    drawer.provider?.setVisual({ swipeProgress: 0, frontmostHeight: 0 });
+    drawer.setProgress(null);
+    drawer.provider?.setVisual(null);
   };
 
   const start = (x: number, y: number) => {

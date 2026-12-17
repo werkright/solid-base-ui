@@ -132,9 +132,22 @@ export function Root<Payload = unknown>(props: RootProps<Payload>) {
   const group = useContext(DelayGroupContext);
   const instantPhase = () =>
     group !== null &&
-    ((group.current !== null && group.current !== popup) ||
+    ((group.current !== null &&
+      group.current !== popup &&
+      group.current.store.open()) ||
       performance.now() - group.closedAt < group.timeout());
-  const popup: AnchoredPopup = createAnchoredPopup(props, {
+  // Like Base UI, a disabled tooltip is closed, derived so it closes in the same flush.
+  let wasDisabled = false;
+  const effectiveProps = merge(props, {
+    get open() {
+      return props.disabled ? false : props.open;
+    },
+    get defaultOpen() {
+      if (props.disabled) wasDisabled = true;
+      return wasDisabled ? false : props.defaultOpen;
+    },
+  });
+  const popup: AnchoredPopup = createAnchoredPopup(effectiveProps, {
     // Tooltips never take a CloseWatcher, which would also close an open menu or popover.
     dismissible: () => false,
     returnsFocus: () => false,
@@ -195,12 +208,6 @@ export function Root<Payload = unknown>(props: RootProps<Payload>) {
         close: () => popup.close(eventDetails("imperative-action")),
         isOpen: () => popup.store.open(),
       }),
-  );
-  createEffect(
-    () => tooltip.disabled() && popup.store.open(),
-    (close) => {
-      if (close) popup.close(eventDetails("none"));
-    },
   );
   createDismiss({
     active: () => popup.store.open(),

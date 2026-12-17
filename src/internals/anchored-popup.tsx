@@ -272,14 +272,8 @@ export function createTriggers(
 
 export type Triggers = ReturnType<typeof createTriggers>;
 
-/** Anchors the store to the active trigger, and moves an open popover when it changes. */
-export function followActiveTrigger(store: PopupStore, triggers: Triggers) {
-  createEffect(
-    () => triggers.activeEntry()?.element,
-    (element) => {
-      if (element) store.setTrigger(element);
-    },
-  );
+/** Moves an open popover when its anchor changes. */
+export function followActiveTrigger(store: PopupStore) {
   let anchored: HTMLElement | undefined;
   createEffect(
     () => ({ trigger: store.trigger(), positioner: store.positioner() }),
@@ -351,13 +345,14 @@ export function createAnchoredPopup(
       props.onOpenChangeComplete?.(open);
     },
   };
+  const triggers = createTriggers(props, () => store);
   const store: PopupStore = createPopupStore(rootProps, {
     dismissible: options.dismissible,
     isTrigger: (target) => triggers.contains(target),
+    anchor: () => triggers.activeEntry()?.element,
   });
-  const triggers = createTriggers(props, () => store);
   const hold = createUnmountHold(() => store.popup() ?? store.positioner());
-  followActiveTrigger(store, triggers);
+  followActiveTrigger(store);
   createEffect(
     () => store.open(),
     (open) => {
@@ -381,6 +376,11 @@ export function createAnchoredPopup(
     element: HTMLElement | undefined,
     details: OpenChangeDetails,
   ) => {
+    // Like Base UI, moving to another trigger while open is an open change, so a controlled root can follow.
+    if (openNow && element && element !== active()) {
+      rootProps.onOpenChange?.(true, details);
+      if (details.isCanceled) return false;
+    }
     if (id !== undefined && element) triggers.activate(id, element);
     return store.setOpen(true, details);
   };

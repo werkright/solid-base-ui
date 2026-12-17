@@ -61,13 +61,6 @@ function SearchDialog(
               keepHighlight
               itemToStringValue={(item: SearchResult) => item.title}
               onValueChange={(value: string) => setQuery(value)}
-              onOpenChange={(
-                open: boolean,
-                details: Autocomplete.Root.ChangeEventDetails,
-              ) => {
-                if (!open && details.reason === "escape-key")
-                  props.onOpenChange(false);
-              }}
               onItemHighlighted={(item: SearchResult | undefined) => {
                 highlighted = item;
               }}

@@ -42,6 +42,9 @@ import PopupParity from "./popup-parity";
 import NavigationMenuNested from "./navigation-menu-nested";
 import PositionerShift from "./positioner-shift";
 import MenuModal from "./menu-modal";
+import ControlledTriggers from "./controlled-triggers";
+import ComboboxPopup from "./combobox-popup";
+import Teardown from "./teardown";
 
 export const fixtures: Record<string, Component> = {
   toast: Toast,
@@ -87,4 +90,7 @@ export const fixtures: Record<string, Component> = {
   "navigation-menu-nested": NavigationMenuNested,
   "positioner-shift": PositionerShift,
   "menu-modal": MenuModal,
+  "controlled-triggers": ControlledTriggers,
+  "combobox-popup": ComboboxPopup,
+  teardown: Teardown,
 };

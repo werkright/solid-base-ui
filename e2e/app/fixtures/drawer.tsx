@@ -48,6 +48,7 @@ export default function DrawerFixture() {
           >
             <Drawer.Trigger id="snap-trigger">Snap drawer</Drawer.Trigger>
             <Drawer.Portal>
+              <Drawer.Backdrop id="snap-backdrop" class="dialog-backdrop" />
               <Drawer.Viewport>
                 <Drawer.Popup id="snap-popup" class="drawer-popup">
                   <div id="snap-handle" class="drawer-handle" />

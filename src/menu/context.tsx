@@ -176,6 +176,7 @@ export function createMenu(
 ): MenuContext {
   const parent = options.parent ?? null;
   const menubar = parent ? null : (options.menubar ?? null);
+  const triggers = createTriggers(props, () => store);
   const store: PopupStore = createPopupStore(
     {
       get open() {
@@ -219,12 +220,17 @@ export function createMenu(
           menu.closeAll(details);
       },
     },
-    { isTrigger: (target) => triggers.contains(target) },
+    {
+      isTrigger: (target) => triggers.contains(target),
+      anchor: () => triggers.activeEntry()?.element,
+    },
   );
-  const triggers = createTriggers(props, () => store);
   const hold = createUnmountHold(() => store.popup() ?? store.positioner());
   const [openedBy, setOpenedBy] = createSignal<OpenChangeReason>("none");
-  const [list, setList] = createSignal<HTMLElement>();
+  // Menu.List clears it while unmounting, which runs inside its owner.
+  const [list, setList] = createSignal<HTMLElement | undefined>(undefined, {
+    ownedWrite: true,
+  });
   let hoverTimer = 0;
   let reported: HTMLElement | undefined;
   const menu: MenuContext = {
@@ -296,7 +302,7 @@ export function createMenu(
     },
   };
   onCleanup(() => clearTimeout(hoverTimer));
-  followActiveTrigger(store, triggers);
+  followActiveTrigger(store);
   const filter = menu.filter;
   if (filter)
     createEffect(filter.highlighted, (item) => menu.reportHighlight(item));

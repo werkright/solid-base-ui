@@ -85,6 +85,8 @@ export function createPopupStore(
     dismissible?: () => boolean;
     /** Other triggers of this popup, a press on one switches the anchor instead of closing. */
     isTrigger?: (target: Node) => boolean;
+    /** The active trigger, followed until `setTrigger` overrides it. */
+    anchor?: () => HTMLElement | undefined;
   } = {},
 ) {
   const id = useId("popup");
@@ -128,7 +130,9 @@ export function createPopupStore(
       : lingering()
         ? "ending"
         : undefined;
-  const [trigger, setTrigger] = createSignal<HTMLElement>();
+  const [trigger, setTrigger] = createSignal<HTMLElement | undefined>(
+    (previous) => options.anchor?.() ?? previous,
+  );
   const [positioner, setPositioner] = createSignal<HTMLElement>();
   const [popup, setPopup] = createSignal<HTMLElement>();
   const [side, setSide] = createSignal<Side>("bottom");
@@ -496,6 +500,9 @@ export function placePopup(
   const style = element.style;
   style.removeProperty(SHIFT_X);
   style.removeProperty(SHIFT_Y);
+  // Positioners sized by these variables are measured at their content size, like Base UI.
+  style.setProperty("--positioner-width", "max-content");
+  style.setProperty("--positioner-height", "max-content");
   const a = anchor.getBoundingClientRect();
   const p = element.getBoundingClientRect();
   const physical: Side =
