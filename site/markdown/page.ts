@@ -117,7 +117,8 @@ const rows = (table: Element, section: string) =>
 
 export function renderPage(input: PageInput): PageOutput {
   const processor = unified().use(remarkParse).use(remarkGfm);
-  const tree: MdRoot = processor.runSync(processor.parse(input.markdown));
+  // remark-gfm only extends the parser, so the parsed tree is final, no transform pass to run.
+  const tree: MdRoot = processor.parse(input.markdown);
 
   let title = "";
   let descriptionNode: Paragraph | undefined;
