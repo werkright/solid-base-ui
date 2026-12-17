@@ -30,6 +30,7 @@ function FilterMenu(props: { prefix: string }) {
 export default function TeardownFixture() {
   const [variant, setVariant] = createSignal("a");
   const [tipDisabled, setTipDisabled] = createSignal(false);
+  const [tipOpen, setTipOpen] = createSignal(false);
   const [editing, setEditing] = createSignal(false);
   const [confirming, setConfirming] = createSignal(false);
   return (
@@ -44,7 +45,11 @@ export default function TeardownFixture() {
         <FilterMenu prefix="a" />
       </Show>
 
-      <Tooltip.Root disabled={tipDisabled()}>
+      <Tooltip.Root
+        disabled={tipDisabled()}
+        open={tipOpen()}
+        onOpenChange={setTipOpen}
+      >
         <Tooltip.Trigger
           id="tip-trigger"
           delay={0}

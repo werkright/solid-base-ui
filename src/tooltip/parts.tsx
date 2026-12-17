@@ -175,6 +175,22 @@ export function Root<Payload = unknown>(props: RootProps<Payload>) {
       }
     },
   });
+  // Disabling closes through the derived props above, this only tells the app, so a controlled
+  // tooltip does not show again once enabled.
+  let shown = false;
+  createEffect(
+    () => (props.disabled ? null : popup.store.open()),
+    (open) => {
+      if (open === null && shown)
+        props.onOpenChange?.(
+          false,
+          Object.assign(eventDetails("none"), {
+            preventUnmountOnClose: () => {},
+          }),
+        );
+      shown = open ?? false;
+    },
+  );
   // Anchor positioning needs an element, so a fixed box follows the pointer.
   let cursor: HTMLDivElement | undefined;
   onCleanup(() => cursor?.remove());
