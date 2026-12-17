@@ -1,0 +1,7 @@
+/* Adapted from the Base UI docs (MIT, Copyright (c) 2019 Material-UI SAS) */
+@layer components {
+  .TableCode {
+    font-size: 0.8125rem; /* 13px */
+    line-height: 1.25rem; /* 20px */
+  }
+}

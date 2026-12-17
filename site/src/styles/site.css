@@ -1,0 +1,78 @@
+/* Additions for solid-base-ui that Base UI's docs do not have. */
+@layer components {
+  .Wordmark {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.125rem;
+    font-family: var(--font-sans-b);
+    font-size: 1.125rem;
+    font-weight: var(--font-weight-700);
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: var(--color-foreground);
+  }
+
+  .WordmarkMark {
+    color: var(--gray-p1);
+    font-weight: var(--font-weight-400);
+  }
+
+  .Footer {
+    margin-top: 4rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--color-border);
+    font-size: var(--font-size-14);
+    line-height: 1.375rem;
+    color: var(--gray-t1);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+
+    & a {
+      color: var(--color-foreground);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      text-decoration-thickness: 1px;
+      text-decoration-color: var(--gray-p1);
+    }
+
+    & a:focus-visible {
+      outline: 2px solid var(--gray-t2);
+      outline-offset: 2px;
+      border-radius: var(--radius-4);
+    }
+  }
+
+  .FooterLinks {
+    display: flex;
+    gap: 1.25rem;
+  }
+
+  .RefName {
+    color: var(--color-navy);
+  }
+
+  .RefLink {
+    color: var(--color-blue);
+  }
+
+  .RefNullish {
+    color: var(--color-docs-infra-syntax-nullish);
+  }
+
+  .MdBlockquote {
+    margin-bottom: 1rem;
+    padding-left: 1rem;
+    border-left: 2px solid var(--color-border);
+    color: var(--gray-t1);
+  }
+
+  .MdHr {
+    margin-block: 2rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .SearchContent {
+    min-width: 100%;
+  }
+}
