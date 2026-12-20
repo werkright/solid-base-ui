@@ -20,6 +20,12 @@ Peer dependencies are `solid-js` and `@solidjs/web` 2.x. The package ships sourc
 
 Every module is its own entry point, such as `@werkright/solid-base-ui/select` or `@werkright/solid-base-ui/use-render`, matching Base UI's module names.
 
+With Tailwind 4 and shadcn's Base UI styles, import the state variants (`data-open:`, `data-checked:`, `data-horizontal:` and the rest, as in shadcn's own `tailwind.css`) once in your stylesheet:
+
+```css
+@import "@werkright/solid-base-ui/tailwind.css";
+```
+
 ## Quick start
 
 ```tsx
