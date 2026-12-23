@@ -71,23 +71,29 @@ export function createListNavigation(options: {
 }
 
 let locks = 0;
-let previous = { overflow: "", gutter: "" };
+let previous = { overflow: "", gutter: "", padding: "" };
 
-/** Locks page scroll without a layout shift, counted so nested modals share one lock. */
+/**
+ * Locks page scroll without a layout shift, counted so nested modals share one lock. The scrollbar's place becomes
+ * padding, a kept gutter would leave a strip beside every overlay.
+ */
 export function lockScroll() {
   const root = document.documentElement;
   if (locks++ === 0) {
+    const gutter = window.innerWidth - root.getBoundingClientRect().width;
     previous = {
       overflow: root.style.overflow,
       gutter: root.style.scrollbarGutter,
+      padding: root.style.paddingRight,
     };
-    if (root.scrollHeight > root.clientHeight)
-      root.style.scrollbarGutter = "stable";
+    root.style.scrollbarGutter = "auto";
     root.style.overflow = "hidden";
+    if (gutter > 0) root.style.paddingRight = `${gutter}px`;
   }
   return () => {
     if (--locks > 0) return;
     root.style.overflow = previous.overflow;
     root.style.scrollbarGutter = previous.gutter;
+    root.style.paddingRight = previous.padding;
   };
 }
