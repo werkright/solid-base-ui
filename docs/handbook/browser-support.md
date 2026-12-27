@@ -23,7 +23,7 @@ Base UI supports a much older floor (Baseline Widely Available at its last major
 | Popover API, `popover="manual"` | | | | Every popup sits in the top layer, no portal or z-index math. |
 | `showPopover({ source })` and the implicit anchor | 133 | 144 (anchor 147) | 26 | Anchoring a popup to the trigger that opened it. |
 | `<dialog>` with `showModal()`, `closedby`, `requestClose()`, cancelable `cancel` | 134 | 141 | 27.3 | Dialog, AlertDialog and Drawer. Focus trap, inert page and Escape. |
-| `CloseWatcher` | 126 | 149 | 27.3 | Escape and the Android back gesture for popups. |
+| `CloseWatcher` | 126 | 149 | 27.3 | Escape and the Android back gesture for popups. Where it is missing the library listens for Escape itself, so popups also work in Safari 26 to 27.2. |
 | CSS anchor positioning (`position-area`, `position-try-fallbacks`, `anchor-size()`, `position-visibility`) | 125 | 147 | 26 | Positioner parts, instead of Floating UI. |
 | `@starting-style` and `transition-behavior: allow-discrete` | 117 | 129 | 17.5 | Enter animations. |
 | `element.getAnimations()` | | | | Waiting for exit animations before hiding a part. |

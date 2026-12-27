@@ -7,6 +7,7 @@ import {
   onCleanup,
   useContext,
 } from "solid-js";
+import { closeWatcher, type CloseWatcherLike } from "./close-watcher";
 import {
   openAttributes,
   renderElement,
@@ -56,11 +57,6 @@ export type PopupRootProps = {
 };
 
 export type PopupStore = ReturnType<typeof createPopupStore>;
-
-// CloseWatcher ships in Chrome 126, Firefox 149 and Safari 27.3, TypeScript's DOM lib lacks it.
-type CloseWatcherLike = EventTarget & { destroy(): void };
-const closeWatcher = (): CloseWatcherLike =>
-  new (Reflect.get(globalThis, "CloseWatcher"))();
 
 const nextFrame = () =>
   new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
