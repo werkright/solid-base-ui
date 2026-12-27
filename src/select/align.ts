@@ -41,8 +41,9 @@ function unsetTransforms(element: HTMLElement) {
 
 /**
  * Places the positioner over the trigger so the selected item's text lines up with the value text,
- * which anchor positioning cannot express. Returns false when the trigger is too close to an edge
- * or the popup would get too short, then the caller falls back to anchored placement.
+ * which anchor positioning cannot express. Returns false when the trigger is too close to an edge,
+ * the popup would get too short or it would be cut although it fits whole above the trigger, then
+ * the caller falls back to anchored placement.
  */
 export function alignWithTrigger(options: {
   trigger: HTMLElement;
@@ -83,6 +84,13 @@ export function alignWithTrigger(options: {
     const top = idealTop + scroll;
     const height = Math.min(viewportHeight - MARGIN - top, box.height - scroll);
     if (height + 1 < Math.min(MIN_HEIGHT, box.height)) return false;
+    // Cut off at the bottom although it fits whole above the trigger, then it goes there.
+    if (
+      scroll === 0 &&
+      height + 1 < box.height &&
+      box.height <= anchor.top - 2 * MARGIN
+    )
+      return false;
     style.left = `${clamp(left, PADDING, viewportWidth - PADDING - box.width)}px`;
     style.top = `${top}px`;
     style.height = `${height}px`;

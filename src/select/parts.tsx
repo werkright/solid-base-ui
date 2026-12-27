@@ -1184,6 +1184,17 @@ export function Positioner(props: PositionerProps) {
     },
   );
 
+  // The popup gets its last size a moment after it was placed, and again when its items change.
+  createEffect(
+    () => (store.open() ? (ctx.list() ?? store.popup()) : undefined),
+    (scroller) => {
+      if (!scroller) return;
+      const observer = new ResizeObserver(() => ctx.updateArrows(scroller));
+      observer.observe(scroller);
+      return () => observer.disconnect();
+    },
+  );
+
   const onResize = (event: UIEvent) =>
     store.setOpen(false, eventDetails("window-resize", event));
   createEffect(
